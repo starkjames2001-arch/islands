@@ -999,7 +999,8 @@ func test_refit_mark_save() -> void:
 	for q: Array in ROLE_SHIP.yard.slice(0, 3):
 		_put(s, q[0], q[1], q[2])
 	_put(s, "fore_star", "tanks")
-	RefitRules.order(s, "fore_star", "mark", "ship_tanks")
+	s.sides[0].men = 60.0
+	t.same(RefitRules.order(s, "fore_star", "mark", "ship_tanks"), "", "the fourth")
 	t.same(CrewRules.change_job(s, s.sides[0].crew.people[12].id, "gunner"), "", "somebody learns")
 	t.run(s, 10.0)
 	s.events.clear()
