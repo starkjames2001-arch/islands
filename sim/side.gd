@@ -1,0 +1,15 @@
+class_name Side
+extends RefCounted
+## One of the two sides of the war: its goods, its carrier, and what it has reached.
+
+var parts := 0.0
+var fuel := 0.0
+var carrier: Ent
+var lost := 0 ## units
+var built := 0
+var kit := {"tank": "cannon", "gunboat": "cannon", "striker": "rocket", "scout": "camera"} ## weapons for new units
+var prizes := {} ## key of the prize -> true. See Rules.PRIZES
+
+
+func has_prize(key: String) -> bool:
+	return prizes.has(key)
