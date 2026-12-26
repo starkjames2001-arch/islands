@@ -46,6 +46,7 @@ static func get_model(type: String, side := 0, kit := "") -> Dictionary:
 		var m: Dictionary
 		match type:
 			"tank": m = _tank(side, kit)
+			"soldiers": m = Soldiers.boat(side, kit)
 			"gunboat": m = _gunboat(side, kit)
 			"scout": m = _scout(side, kit)
 			"striker": m = _striker(side, kit)
