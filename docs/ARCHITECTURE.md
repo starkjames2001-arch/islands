@@ -83,3 +83,5 @@ walk(pos: Vector2, move: Vector2) -> Vector2, facing(cam_local: Transform3D) -> 
 
 ## Ui
 Emits `station(id)`, `resume`, `start(level)`, `quit`; holds no rules. Game sets `ui.mode`. See `docs/UX.md`.
+
+The ship of the player, its rooms and its people: `docs/SHIP.md`.
