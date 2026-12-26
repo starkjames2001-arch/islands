@@ -8,6 +8,7 @@ Tabs for indent. `class_name` on each script. Run `godot --headless --import` on
 | Folder | Class | Job |
 |---|---|---|
 | `sim/rules.gd` | `Rules` | All tables and geometry helpers |
+| `sim/land.gd`, `traits.gd`, `nature.gd` | `Land`, `Traits`, `Nature` | Shape, special rule and events of each island: `docs/ISLANDS.md` |
 | `sim/ent.gd` | `Ent` | One unit, building or missile |
 | `sim/sim.gd` | `Sim` | The war. More files next to it: nav, weather, islands, flight, torpedo, spot, squads, brain, save |
 | `world/world.gd` | `World` (Node3D) | Islands, sea, sky, weather, all models, effects |
@@ -64,7 +65,7 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
 flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
 crew_hurt {who, name, job, place}, crew_dead (the same), crew_saved {who, name, job, by: type of the unit}, hired {who, name, job}, fire {place, key}, fire_out {place, key, name}, repaired {side, key, name},
-found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, say {text, at: null or {x, z}, kind: info good warn}.
+found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, nature {kind, stage: warn start fall hit help end, island, x, z} (see `Nature`), gift {id, side}, say {text, at: null or {x, z}, kind: info good warn}.
 `Game` takes them out of `sim.events` each frame and gives each one to `world.event(e)`, `audio.event(e)` and `ui.event(e)`.
 
 ## World

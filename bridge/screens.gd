@@ -406,9 +406,9 @@ func chart(c: Control) -> void:
 	if shapes.is_empty():
 		for q in l:
 			var s := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
-			for i in 72:
-				var d := Vector2.from_angle(TAU * i / 72)
-				var r := Rules.shore(q.x, q.z, q.r, TAU * i / 72)
+			for i in 120:
+				var d := Vector2.from_angle(TAU * i / 120)
+				var r := Rules.shore(q.x, q.z, q.r, TAU * i / 120)
 				for j in 3: s[j].append((Vector2(q.x, q.z) + d * (r + [0.0, 22.0, 60.0][j])) * K)
 			shapes[q.id] = s
 	for q in l: c.draw_colored_polygon(shapes[q.id][2], Color("0d303b"))

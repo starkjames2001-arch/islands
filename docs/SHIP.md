@@ -60,5 +60,5 @@ Pictures without the rooms: `ship/dev/people.tscn` and `ship/dev/figures.tscn`.
 
 ## Render layers: a trap in Godot 4.7.2
 Never change `layers` of a visible model that a lamp shines on: when the lamp is freed later, the game crashes ("indexing did not unpair geometries from light", then signal 11).
-`ShipFigure.light()` hides the body in the renderer for the change. Headless tests cannot find this fault. After a change to rooms, people or lamps, run:
+`ShipFigure.light()` hides the body in the renderer for the change. The same goes for `light_cull_mask` of a lamp that is in use (torches in `ship/people.gd`). Headless tests cannot find this fault. After a change to rooms, people or lamps, run:
 `godot --path . --fixed-fps 10 --resolution 320x180 res://main/dev/rooms_test.tscn -- 200`. It must end with "ok: ...".

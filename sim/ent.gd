@@ -176,6 +176,8 @@ func set_kit(new_kit: String) -> void:
 func refresh_spec() -> void:
 	base = Spec.of(type, "", false)
 	spec = Spec.of(type, gun if type == "carrier" else kit, long_air, more_air)
+	if Traits.reach(self) != 1.0:
+		spec = Spec.high(type, Traits.reach(self))
 	cls = base.cls
 	flies = kind == "unit" and base.air > 0.0
 	plane = flies and type != "lifter"

@@ -47,6 +47,8 @@ func setup(isles: Array, noise: Texture2D) -> void:
 		for j in range(maxi(0, int((q.cz - e + 200) / 4)), mini(h, int((q.cz + e + 200) / 4))):
 			for i in range(maxi(0, int((q.cx - e + 200) / 4)), mini(w, int((q.cx + e + 200) / 4))):
 				var d := -Rules.land_depth(q.cx, q.cz, q.r, i * 4.0 - 198.0, j * 4.0 - 198.0)
+				if d < 0.0 and q.height(i * 4.0 - 198.0, j * 4.0 - 198.0) < Y: # a lake or a marsh: no waves break there
+					d = 9.0
 				b[j * w + i] = mini(b[j * w + i], int(clampf(d / 80.0, 0, 1) * 255))
 	mat.set_shader_parameter("coast", ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_R8, b)))
 

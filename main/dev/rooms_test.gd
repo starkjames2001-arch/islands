@@ -19,6 +19,9 @@ func _ready() -> void:
 	var s := g.sim
 	var rebuilt := 0
 	var moves := 0
+	var welds := 0
+	var masks := 0
+	var mask := {}
 	var keys := {}
 	var layers := {}
 	var end := s.t + seconds
@@ -27,6 +30,10 @@ func _ready() -> void:
 		s.sides[0].steel = 500.0
 		s.sides[0].men = 50.0
 		g.feet = Vector3(-38, ShipPlan.MAIN, 0) # in the passage, both rooms are beside it
+		for w in g.people.walkers: # or beside somebody who welds
+			if w.done() and w.body.act in ["weld", "weld_low"]:
+				g.feet = w.at
+				break
 		g.yaw += 0.05
 		for id: String in RefitRules.SLOTS:
 			var one: Dictionary = s.sides[0].refit.slots[id]
@@ -42,9 +49,16 @@ func _ready() -> void:
 			if keys.has(id) and keys[id] != body.get_instance_id():
 				rebuilt += 1
 			keys[id] = body.get_instance_id()
+		for n in g.people._torches:
+			if n.visible:
+				welds += 1
+				var now: int = n.get_child(1).light_cull_mask
+				if mask.get(n, now) != now:
+					masks += 1
+				mask[n] = now
 		for w in g.people.walkers:
 			if layers.has(w.p.id) and layers[w.p.id] != w.body._body.layers:
 				moves += 1
 			layers[w.p.id] = w.body._body.layers
-	print("ok: %d rooms with a new model, %d times a person changed the room, %d s" % [rebuilt, moves, seconds])
+	print("ok: %d rooms with a new model, %d times a person changed the room, %d pictures with a torch, its lamps changed %d times, %d s" % [rebuilt, moves, welds, masks, seconds])
 	get_tree().quit()

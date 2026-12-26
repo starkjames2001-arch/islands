@@ -178,7 +178,10 @@ static func _frame_ground(s: Sim, u: Ent, dt: float) -> void:
 	var h: Dictionary = u.hand
 	var d := u.spec
 	var tank := u.type == "tank"
-	var top := d.water if tank and s.island_at(u.x, u.z) == null else d.speed
+	var top := d.speed
+	if tank:
+		var at := s.island_at(u.x, u.z)
+		top = d.water if at == null else top * Traits.going(s, at, u, u.a if u.sp >= 0.0 else u.a + PI)
 	u.sp += clampf(h.get("gas", 0.0) * top - u.sp, -20.0 * dt, 12.0 * dt)
 	var turn := 1.7
 	if not tank:

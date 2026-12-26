@@ -33,10 +33,8 @@ func _init() -> void:
 		if d.has("side"):
 			i.owner = 1
 			i.known = 1
-		for k in 8:
-			var th: float = d.dock + PI / 8 + k * PI / 4
-			var s := Rules.shore(d.x, d.z, d.r, th) * 0.6
-			i.pads.append({"x": d.x + cos(th) * s, "z": d.z + sin(th) * s, "b": 0})
+		for p: Vector2 in Land.pads(Land.coast(d.x)):
+			i.pads.append({"x": d.x + p.x, "z": d.z + p.y, "b": 0})
 		islands.append(i)
 	for s in 2:
 		var q := MockSide.new()

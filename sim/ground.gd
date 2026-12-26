@@ -28,13 +28,12 @@ static func step(s: Sim, u: Ent) -> void:
 static func _repair(s: Sim, u: Ent) -> void:
 	if s.t - u.hurt <= 4.0 or u.hp >= u.hp_max:
 		return
-	if u.dist_to(s.carrier(u.side)) < 70.0:
-		u.hp = minf(u.hp_max, u.hp + 8.0 * Sim.DT)
-		return
+	var speed := 8.0 if u.dist_to(s.carrier(u.side)) < 70.0 else 0.0
 	for one in s.islands:
 		if one.owner == u.side and one.dist_to(u) < one.r + 20.0:
-			u.hp = minf(u.hp_max, u.hp + 4.0 * Sim.DT)
-			return
+			speed = maxf(speed, 4.0 * Traits.repair_speed(one.id))
+			break
+	u.hp = minf(u.hp_max, u.hp + speed * Sim.DT)
 
 
 ## Back into the carrier.
@@ -239,7 +238,10 @@ static func _drive(s: Sim, u: Ent, x: float, z: float) -> void:
 	var tank := u.type == "tank"
 	u.a = Rules.turn_to(u.a, want, (3.2 if tank else 2.0) * Sim.DT)
 	var off := absf(Rules.turn_diff(u.a, want))
-	var top := d.water if tank and s.island_at(u.x, u.z) == null else d.speed
+	var top := d.speed
+	if tank:
+		var at := s.island_at(u.x, u.z)
+		top = d.water if at == null else d.speed * Traits.going(s, at, u, u.a)
 	if u.pace > 0.0:
 		top = minf(u.pace, top)
 	move(u, top * clampf(1.25 - off * 0.8, 0.12, 1.0), Sim.DT)
@@ -347,7 +349,7 @@ static func _push_tank(u: Ent, at: Island, k: float) -> void:
 		if absf(u.x - b.x) < 12.0:
 			_push_from(u, b.x, b.z, b.r, k)
 	for rock in at.solid:
-		if absf(u.x - rock.x) < 12.0:
+		if absf(u.x - rock.x) < rock.r + u.r:
 			_push_from(u, rock.x, rock.z, rock.r, k)
 
 

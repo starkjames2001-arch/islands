@@ -450,6 +450,7 @@ func _draw() -> void:
 		draw_rect(r, T.TEAL, false, 1.5)
 	elif inside:
 		_pointer()
+	_nature()
 	_help()
 
 
@@ -469,6 +470,28 @@ func _grid() -> void:
 			draw_line(p, q, Color(T.TEXT, a * (2.0 if i in [0, 4] else 1.0)), 1)
 
 
+## The thing that happens on an island now: the marked zone, the places where lava falls, and a name with the seconds.
+func _nature() -> void:
+	var n = ui.sim.get("nature")
+	if not n is Dictionary or n.get("kind", "") == "":
+		return
+	var good: bool = n.kind == "signal"
+	var c := T.ORANGE_HI if good else T.DANGER
+	var one: Object = ui.sim.island(n.island)
+	if n.r > 0.0:
+		_ring(n.x, n.z, n.r, Color(c, 0.6 + 0.35 * sin(ui.time * 5.0)), 2.5, 44, ui.view.height.call(n.x, n.z) if ui.view.has("height") else 0.5)
+	for f: Dictionary in n.falls:
+		var y: float = ui.view.height.call(f.x, f.z) if ui.view.has("height") else 0.5
+		_ring(f.x, f.z, Nature.BOMB_R, Color(T.DANGER, 0.9), 2.0, 24, y)
+		_ring(f.x, f.z, Nature.BOMB_R * clampf((f.at - ui.sim.t) / Nature.BOMB_TIME, 0.05, 1.0), Color(T.DANGER, 0.6), 1.5, 24, y)
+	if labels.has(one.id):
+		var r: Rect2 = labels[one.id]
+		var left: float = n.at + Nature.WARN - ui.sim.t if n.stage == "warn" else n.end - ui.sim.t
+		var row: Dictionary = Nature.KINDS[n.kind]
+		var text := ("%s in %d s" if n.stage == "warn" else "%s, %d s") % [row.name, maxi(0, ceili(left))]
+		D.chip(self, Vector2(r.get_center().x, r.position.y - 11 * T.k), text, "nature" if not good else "star", c, 16, Color(T.BG, 0.9))
+
+
 func _ring(x: float, z: float, r: float, color: Color, w := 1.5, n := 44, y := 0.5) -> void:
 	var pts := PackedVector2Array()
 	for k in n + 1:
@@ -482,9 +505,9 @@ func _ring(x: float, z: float, r: float, color: Color, w := 1.5, n := 44, y := 0
 func _island(i: Object) -> void:
 	if not _coast.has(i.id):
 		var l := PackedVector2Array()
-		for k in 32:
-			var th := TAU * k / 32
-			l.append(Vector2(i.x, i.z) + Vector2.from_angle(th) * (Rules.shore(i.x, i.z, i.r, th) + 5))
+		for k in 96:
+			var th := TAU * k / 96
+			l.append(Vector2(i.x, i.z) + Vector2.from_angle(th) * (Rules.shore(i.x, i.z, i.r, th) + 3))
 		_coast[i.id] = l
 	var pts := PackedVector2Array()
 	var y := 1e9
@@ -509,7 +532,7 @@ func _island(i: Object) -> void:
 	if open or hot and ui.sel.size():
 		for b: Ent in ui.sim.buildings: # how far its guns reach
 			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak"]:
-				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range, Color(T.DANGER, 0.55))
+				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.DANGER, 0.55))
 
 
 func shields(i: Object) -> int:
