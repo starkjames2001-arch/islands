@@ -1100,6 +1100,11 @@ func _near(p: Vector3) -> float: # how strong the camera feels it: 0 to 1
 	return maxf(0.0, 1.0 - p.distance_to(camera.global_position) / 500.0) if camera else 0.0
 
 
+## Hits on the ship: full strength on board, and none far away with a tank or a plane.
+func _on_ship(p: Vector3) -> float:
+	return clampf(1.0 - (p.distance_to(camera.global_position) - 60.0) / 440.0, 0.0, 1.0) if camera else 0.0
+
+
 func _boom(p: Vector3, s: float) -> void:
 	if land:
 		land.blast(p, s)
@@ -1305,7 +1310,7 @@ func _shells() -> void: # shells that arrive now
 				_flash(v)
 			if v.e.type == "carrier":
 				if v.side == 0:
-					shake = maxf(shake, 0.3 + s * 0.3)
+					shake = maxf(shake, (0.3 + s * 0.3) * _on_ship(v.n.position))
 				if randf() < 0.4: # some fall next to the ship
 					var q := v.n.transform * Vector3(randf_range(-40, 40), 0, (22.0 + randf() * 12.0) * signf(randf() - 0.5))
 					fx.splash(q.x, q.z, 1.0)

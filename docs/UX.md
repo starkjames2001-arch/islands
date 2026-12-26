@@ -9,7 +9,9 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
    A small plate under it gives the reason of the goal and the aim of the war. In danger the red line takes its place.
    C, or a click on the goods, opens the list Supplies: where each good comes from, and where the boats are.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
-   Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
+   V, or a short right click = zoom on and off in 3D views. Holding right zooms while it is down, a pinch zooms by any amount.
+   Leaving the station ends the zoom. On the map the right button gives an order. E = use, and leave. Esc = one step back, always:
+   from a vehicle that was opened from the map, both go back to the map.
    1 to 8 = stations. Tab = next vehicle. Space = pause. B = bring it home. R = missile. H = show the keys of the station.
    One key has one job in all stations. All else is a button on the screen of the station.
    The table is in `ui/keys.gd`. No other file names a key: texts write `{home}`, and `Keys.fill` puts in the present key of the player.
@@ -23,7 +25,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 6. **No hard cuts.** The camera glides (0.45 s) between the bridge and a station.
 7. **Direct control answers at once.** The carrier at the helm and a driven vehicle move each frame, not each rule step.
 8. **Mac trackpad is a first class input.** Two fingers = pan, pinch = zoom, Control and click = right click.
-   No function may need a mouse wheel or a middle button.
+   No function may need a mouse wheel, a middle button, or two buttons at one time.
+   A click shorter than a step of the rules still fires: it is remembered until a step has read it, at most 0.25 s. One click = one shot.
 9. **Help at the moment of need.** One line at the bottom centre, at most 3 key hints. One short goal line in the top line.
    Later the key H, or the last cell of the station strip, shows all keys of the station. The menu has a page Controls.
 10. One name for one thing, everywhere: Power (station), Engines (system), Hull, Scout plane, Attack plane, Lifter.
@@ -36,10 +39,10 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | Key | Station | Mouse | What the player does |
 |---|---|---|---|
 | Esc / E | Bridge | captured | Walk, look at a console, E to use it |
-| 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). Any W, S, A, D ends the autopilot |
+| 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). The view turns first to the island of the goal, and F takes that one while it is on the screen. Any W, S, A, D ends the autopilot |
 | 2 | Map | pointer | The command view. See below |
 | 3 | Hangar | pointer | Build units, choose the weapon of the next unit on its card, see the deck |
-| 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
+| 4 | Weapons | captured | Left = deck gun, V = zoom. W, S, A, D = lever and rudder like at the helm, shown small over the weapons. Broken or no power: one line with the cure, no other hints. R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
 | 6 | Power | pointer | Power and repair |
 | 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
@@ -63,6 +66,11 @@ Bottom: one row of cards for the units, in groups by type, also those on board. 
 ## Driving
 - Tank and gunboat: W/S throttle, A/D turn the hull. The gun follows the mouse on its own. Camera behind, smooth.
 - Planes: the aircraft flies to where the mouse looks (also up and down). W/S = faster, slower. No rudder work.
+
+- A hit on the driven vehicle: red edge, red arc on the side of the attacker, shake, sound. Hits on the carrier shake the view less when it is far away.
+- After a loss the view stays at the wreck and says what was lost and who did it. After 3.5 s it offers the nearest other vehicle (Tab) and the map.
+  Nothing jumps alone.
+- "E use" stands at 68% of the height, under the sign that the player looks at. No island names during a talk.
 
 ## Look
 Blocky low-poly like Carrier Command 2. Grey ships with orange (#e07b2a) for the player, dark red (#9c2420) for the enemy.

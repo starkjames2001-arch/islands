@@ -24,7 +24,7 @@ The game is made with [Godot 4.7](https://godotengine.org/download/).
 | F (helm) | sail to the island that you look at |
 | Click, then right click (map) | select units, then send them |
 | Tab | the next vehicle |
-| Right mouse button | zoom. In a plane: the camera under it, which aims the deck gun |
+| V, or a short right click, or a pinch | zoom. Holding right zooms while it is down. In a plane a right click opens the camera under it, which aims the deck gun |
 | R | cruise missile (weapons, vehicles, map) |
 | G | torpedo (weapons) |
 | Z | decoys |

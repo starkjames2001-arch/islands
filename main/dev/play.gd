@@ -296,6 +296,209 @@ func _aboard() -> void:
 	want(g.inside.here == "bridge", "back on the bridge: " + g.inside.here)
 
 
+## Puts the war in a known state: open water, no enemy, a gun that works.
+func _calm() -> Ent:
+	g.sim.brains.clear()
+	for e: Ent in g.sim.units.duplicate():
+		if e.side == 1 and e.type != "carrier":
+			Combat.kill(g.sim, e)
+	var c := g.sim.carrier(0)
+	c.x = 1150.0
+	c.z = 790.0
+	c.a = 0.0
+	c.order = {"t": "idle"}
+	c.clear_path()
+	c.snapshot()
+	g._events()
+	await frames(3)
+	return c
+
+
+## Clicks of some pictures, shorter than one step of the rules. Returns how many shells left the gun.
+func _clicks(u: Ent, long: int, count: int) -> int:
+	var shots := 0
+	for i in count:
+		await frames(4 + i % 7)
+		for k in 22: # it is loaded again at once: a second shot of the same click would show
+			if k == 0 or k == long:
+				button(MOUSE_BUTTON_LEFT, k < long or long == 0 and k == 0)
+			if long == 0 and k == 0:
+				button(MOUSE_BUTTON_LEFT, false)
+			await frames(1)
+			shots += int(u.cd > 0.3)
+			u.cd = 0.0
+	g.sim.shots.clear()
+	return shots
+
+
+func pinch(factor: float) -> void:
+	var e := InputEventMagnifyGesture.new()
+	e.position = Vector2(720, 405)
+	e.factor = factor
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## The zoom without holding a button.
+func _zoom(where: String) -> void:
+	await frames(30)
+	var wide := g.cam.fov
+	await tap(KEY_V)
+	await frames(40)
+	want(g.zoomed and g.cam.fov < wide * 0.6, "%s: V zooms and stays: %.0f to %.0f" % [where, wide, g.cam.fov])
+	await tap(KEY_V)
+	await frames(40)
+	want(not g.zoomed and absf(g.cam.fov - wide) < 1.0, "%s: V again ends it" % where)
+	for i in 10:
+		pinch(1.05)
+	await frames(40)
+	want(g.cam.fov < wide * 0.75 and g.zoom < 0.7, "%s: a pinch zooms a part of the way: %.0f" % [where, g.cam.fov])
+	for i in 14:
+		pinch(0.95)
+	await frames(40)
+	want(not g.zoomed and absf(g.cam.fov - wide) < 1.0, "%s: and back" % where)
+	button(MOUSE_BUTTON_RIGHT, true)
+	await frames(4)
+	button(MOUSE_BUTTON_RIGHT, false)
+	await frames(30)
+	want(g.zoomed, "%s: a short right click keeps the zoom" % where)
+	button(MOUSE_BUTTON_RIGHT, true)
+	await frames(4)
+	button(MOUSE_BUTTON_RIGHT, false)
+	want(not g.zoomed, "%s: the next one ends it" % where)
+	button(MOUSE_BUTTON_RIGHT, true)
+	await frames(30)
+	want(g.zoomed, "%s: holding right zooms" % where)
+	button(MOUSE_BUTTON_RIGHT, false)
+	want(not g.zoomed, "%s: until the button is up" % where)
+
+
+## Guns, zoom, steering, hits and losses by hand.
+func _feel() -> void:
+	# the first look at the helm goes to the island of the goal
+	var s := g.sim
+	g.ui.goals.reset()
+	g.ui.goals.update(g.ui)
+	if g.ui.goals.id != "sail" and g.ui.goals.id != "helm": # late in the war: any goal with an island
+		g.ui.goals.steps = [{"id": "test", "text": "", "why": "", "isle": "foundry", "done": func(_u: Ui) -> bool: return false}]
+		g.ui.goals.reset()
+	await tap(KEY_1)
+	await settle("helm")
+	await frames(90)
+	var goal: Island = s.island(g.ui.goals.isle) if g.ui.goals.isle != "" else null
+	if goal != null:
+		var c0 := s.carrier(0)
+		var off := Rules.turn_diff(c0.a + g.yaw, atan2(goal.z - c0.z, goal.x - c0.x))
+		want(absf(off) < 0.05 and g.look_island() == goal, "the helm looks at the goal %s, %.2f beside it" % [goal.name, off])
+		await shot("feel_helm")
+		move(Vector2(120, 0))
+		await frames(30)
+		want(absf(Rules.turn_diff(c0.a + g.yaw, atan2(goal.z - c0.z, goal.x - c0.x))) > 0.05 and g.look_island() == goal, "the player looks beside it, and F still takes the goal")
+		await tap(KEY_F)
+		want(g.autopilot_name() == goal.name, "F sails to the goal: " + g.autopilot_name())
+	else:
+		want(false, "the goal has an island: " + g.ui.goals.id)
+	await tap(KEY_E)
+	await settle("bridge")
+	var c := await _calm()
+	var few := 20 if headless else 2
+	# the deck gun
+	await tap(KEY_4)
+	await settle("weapons")
+	g.yaw = c.a
+	g.pitch = -0.06
+	await frames(60)
+	var n := await _clicks(c, 0, few)
+	want(n == few, "%d taps of the deck gun: %d shells" % [few, n])
+	n = await _clicks(c, 2, few)
+	want(n == few, "%d clicks of 33 ms: %d shells" % [few, n])
+	await _zoom("weapons")
+	await shot("feel_weapons")
+	await tap(KEY_V)
+	await tap(KEY_W)
+	await tap(KEY_W)
+	want(c.helm != null and c.helm.gas > 0.5, "W at the gun moves the engine lever")
+	await war(5)
+	var a := c.a
+	await hold(KEY_D, true)
+	await war(3)
+	await shot("feel_steer")
+	await hold(KEY_D, false)
+	want(Rules.turn_diff(a, c.a) > 0.1, "D at the gun turns the ship: %.2f" % Rules.turn_diff(a, c.a))
+	want(g.zoomed, "still zoomed")
+	g.yaw = c.a + PI
+	await tap(KEY_V)
+	await war(3)
+	await shot("feel_blocked")
+	s.sail_to(1300.0, 790.0)
+	c.helm = null
+	await tap(KEY_S)
+	want(c.helm != null and g.autopilot_name() == "", "S ends the autopilot")
+	c.helm.gas = 0.0
+	c.sys.guns.out = true
+	c.sys.guns.hp = 5.0
+	await war(1)
+	await shot("feel_broken")
+	c.sys.guns.out = false
+	c.sys.guns.hp = 100.0
+	await tap(KEY_V)
+	await tap(KEY_E)
+	await settle("bridge")
+	want(not g.zoomed, "leaving ends the zoom")
+	# a tank and a boat that are driven from the map
+	var u := s.add_unit("tank", 0, 1150.0, 660.0, 0.0)
+	var boat := s.add_unit("gunboat", 0, 1250.0, 640.0, 0.0)
+	await tap(KEY_2)
+	await settle("map")
+	g.ui.drive.emit(u)
+	await settle("vehicles")
+	await tap(KEY_E)
+	await settle("map")
+	g.ui.drive.emit(u)
+	await settle("vehicles")
+	g.yaw = 0.0
+	n = await _clicks(u, 1, few)
+	want(n == few, "%d clicks of the tank: %d shells" % [few, n])
+	await _zoom("tank")
+	var foe := s.add_unit("tank", 1, 1150.0, 690.0, 0.0)
+	foe.order = {"t": "hold"}
+	g.world.shake = 0.0
+	var hud := g.ui.hud
+	hud.struck_t = 9.0
+	Combat.hit(s, u, 10.0, foe.id)
+	await frames(2)
+	want(hud.struck_t < 0.2 and hud.struck.size() == 1 and absf(hud.struck[0][0] - PI / 2) < 0.1 and g.world.shake > 0.3, "a hit: red arc to the right, shake %.2f" % g.world.shake)
+	await shot("feel_struck")
+	g.world.shake = 0.0
+	Combat.hit(s, c, 10.0, foe.id)
+	Combat.hit(s, u, 1000.0, foe.id)
+	await war(0.3)
+	want(g.pilot.lost_view().get("text", "") == "Tank lost. An enemy tank hit it", "true words: %s" % g.pilot.lost_view())
+	want(not g.pilot.lost_view().ready, "first only the wreck")
+	Combat.kill(s, foe)
+	await shot("feel_lost")
+	await frames(400)
+	var l := g.pilot.lost_view()
+	want(g.pilot.driven() == null and g.mode == "vehicles" and l.ready and l.next == boat, "no jump, and the boat is offered at %d m" % l.far)
+	await shot("feel_offer")
+	await tap(KEY_TAB)
+	want(g.pilot.driven() == boat, "Tab takes it")
+	for one: Ent in s.units.duplicate():
+		if one.side == 0 and one.type != "carrier" and one != boat:
+			Combat.kill(s, one)
+	Combat.kill(s, boat)
+	await war(0.3)
+	await frames(260)
+	want(g.pilot.lost_view().get("next", boat) == null, "no vehicle is left, and it says so")
+	await shot("feel_none")
+	await tap(KEY_TAB)
+	want(g.mode == "vehicles" and g.pilot.driven() == null, "Tab does nothing then")
+	await tap(KEY_ESCAPE)
+	await settle("map")
+	await tap(KEY_ESCAPE)
+	await settle("bridge")
+
+
 func _play() -> void:
 	await frames(5)
 	await war(5 if parts in [["walk"], ["ship"]] else 30)
@@ -313,6 +516,12 @@ func _play() -> void:
 	if parts == ["ship"]:
 		await shot("ship_goal")
 		await _ship()
+		return
+	if parts == ["feel"]:
+		g.sim.sides[0].refit.slots.port_room.item = "sick_bay" # the lesson of the ship is done
+		g.sim.sides[0].refit.slots.port_room.state = "ok"
+		await frames(20)
+		await _feel()
 		return
 	if parts == ["walk"]: # only the rooms of the ship
 		await _aboard()
@@ -478,6 +687,8 @@ func _play() -> void:
 	button(MOUSE_BUTTON_RIGHT, true)
 	button(MOUSE_BUTTON_RIGHT, false)
 	await frames(2)
+	u.hp = 4000.0 # the tower and the fuel do not end this test
+	u.air = 90.0
 	want(g.pilot.spotting, "camera under the plane (hull %.0f)" % u.hp)
 	var foe: Ent = null
 	for b in g.sim.buildings:
@@ -492,6 +703,18 @@ func _play() -> void:
 		await frames(1)
 	want(g.pilot.track != 0, "the camera follows the tower")
 	await shot("spot")
+	await frames(20)
+	var wide := g.cam.fov
+	pinch(1.5)
+	await frames(30)
+	want(g.cam.fov < wide * 0.8 and g.cam.fov > wide * 0.6 and g.pilot.spotting, "a pinch zooms the camera of the plane: %.0f to %.0f" % [wide, g.cam.fov])
+	await tap(KEY_V)
+	await frames(30)
+	want(absf(g.cam.fov - wide) < 1.0, "V ends it")
+	await tap(KEY_V)
+	await frames(30)
+	want(g.cam.fov < wide * 0.4, "V again zooms: %.0f" % g.cam.fov)
+	u.hp = u.hp_max
 	button(MOUSE_BUTTON_RIGHT, true)
 	button(MOUSE_BUTTON_RIGHT, false)
 	await tap(KEY_B)
@@ -511,6 +734,7 @@ func _play() -> void:
 	want(absf(g.sim.t - t) < 1.0, "loaded the same war")
 	want(g.feet.distance_to(ShipPlan.POINTS.hangar) < 0.1, "stands in the hangar again")
 	want(not g.ui.opening.visible, "no opening card in a loaded war")
+	await _feel()
 	# the end
 	g.sim.over = {"win": true, "t": g.sim.t}
 	await frames(4)

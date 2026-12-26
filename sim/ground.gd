@@ -94,7 +94,7 @@ static func _fight(s: Sim, u: Ent) -> void:
 		return
 	# nobody drives after a plane, except with an order
 	if e != null and (kind == "attack" or not e.flies and e.kind != "missile"):
-		_chase(s, u, e, gap, d.range * (0.8 if u.type == "tank" else 0.9))
+		_chase(s, u, e, gap, _stand_off(u, e))
 		return
 	if kind == "move":
 		if u.path.is_empty():
@@ -175,6 +175,17 @@ static func _next_tower(u: Ent, at: Island) -> Ent:
 			near = gap
 			best = b
 	return best
+
+
+## How near a unit goes to its target. A tank with a longer range stays where the target cannot reach it.
+static func _stand_off(u: Ent, e: Ent) -> float:
+	var reach := u.spec.range
+	if u.type != "tank":
+		return reach * 0.9
+	if e.spec.dmg <= 0.0 or not Combat.can_hit(e, u):
+		return reach * 0.8
+	var safe := e.spec.range * Traits.reach(e) + u.r - e.r + 3.0
+	return safe if safe > reach * 0.8 and safe < reach - 0.5 else reach * 0.8
 
 
 static func _chase(s: Sim, u: Ent, e: Ent, gap: float, want: float) -> void:

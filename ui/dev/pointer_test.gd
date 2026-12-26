@@ -295,6 +295,8 @@ func _keys() -> void:
 	Keys.own.clear()
 	s.load_file()
 	check("the keys are saved", Keys.key("home") == KEY_R and Keys.key("missile") == KEY_J)
+	Keys.own["home"] = KEY_V
+	check("the choice of the player comes before a standard key", Keys.action(KEY_V) == "home")
 	await press("Reset all keys")
 	s.load_file()
 	check("reset brings the standard keys back", Keys.own.is_empty() and Keys.key("home") == KEY_B)

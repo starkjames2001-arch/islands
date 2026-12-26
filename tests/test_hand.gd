@@ -479,3 +479,24 @@ func test_other_guns_aim_too() -> void:
 		t.run(s, 2.0)
 		var ends := s.events.filter(func(e: Dictionary) -> bool: return e.type == "impact")
 		t.check(ends.size() == 1 and _off(ends[0], p) < 1.0, "%s with %s: %s, want %s" % [row[0], row[1], ends, p])
+
+
+# ---------- the computer leads a tank ----------
+
+func test_long_range_tank_stays_out_of_reach() -> void:
+	for kit: String in ["missile", "cannon"]:
+		var s: Sim = t.quiet()
+		var at := s.island("foundry")
+		t.remove_guns(s, at)
+		var tower := s.place("tower", 1, at, 0, true)
+		tower.known = true
+		var way := (Vector2(tower.x, tower.z) - Vector2(at.x, at.z)).normalized()
+		var from := Vector2(tower.x, tower.z) + way * 130.0
+		var u := s.add_unit("tank", 0, from.x, from.y, 0.0)
+		u.set_kit(kit)
+		s.order([u], {"t": "attack", "target": tower.id})
+		var won: float = t.until(s, 90.0, func() -> bool: return tower.hp <= 0.0 or u.hp <= 0.0)
+		if kit == "missile":
+			t.check(won > 0.0 and tower.hp <= 0.0 and u.hp == u.hp_max, "missiles beat the tower without a scratch: tower %.0f, tank %.0f" % [tower.hp, u.hp])
+		else:
+			t.check(u.hp < u.hp_max, "a short range has to go near")
