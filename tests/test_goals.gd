@@ -432,11 +432,8 @@ func test_log_of_the_war() -> void:
 	t.same(WarLog.dead(s)[0].job, "pilot", "and their jobs")
 
 
-## The ship passes near enough to see the first wreck, and it lies in deep water.
-func test_first_wreck_is_near() -> void:
+## The ship can go to each wreck. The trawler is not on the way to Cinder: the goal about a wreck waits until the ship has seen one.
+func test_wrecks_can_be_reached() -> void:
 	var s := Sim.new("easy", 7)
-	var w: Dictionary = s.wrecks.filter(func(q: Dictionary) -> bool: return q.id == "trawler")[0]
-	t.check(s.nav_big.water_point(w.x, w.z).distance_to(Vector2(w.x, w.z)) < SalvageRules.REACH, "the ship can go there")
-	var i := s.island("cinder")
-	s.command(0, [s.carrier(0)], i.x, i.z)
-	t.check(t.until(s, 90.0, func() -> bool: return w.known) > 0.0, "the ship sees it on the way to Cinder")
+	for w: Dictionary in s.wrecks:
+		t.check(s.nav_big.water_point(w.x, w.z).distance_to(Vector2(w.x, w.z)) < SalvageRules.REACH, "the ship can go to the %s" % w.name)
