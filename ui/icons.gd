@@ -28,6 +28,8 @@ const D := {
 	"factory": "<path d='M2 21V11l6 4v-4l6 4V3h4l1 8 3 1v9z'/>",
 	"tower": "<path d='M6 13h12l2 9H4z M7 6h8v6H7z M15 7.500h8v2.500h-8z'/>",
 	"flak": "<path d='M6 15h12l2 7H4z M8 10h8v4H8z M12.500 9l6-8 1.700 1.200-6 8z M8.500 9l6-8 1.700 1.200-6 8z'/>",
+	"trench": "<path d='M1 15h6v-3h4v3h2v-3h4v3h6v3H1z M2 19.500h20V22H2z M8 4.500a2.500 2.500 0 1 1 0 .1z M9 9.500h9V8h-9z M7 8h4v3H7z'/>",
+	"house": "<path fill-rule='evenodd' d='M12 2l11 9h-3v11H4V11H1z M10 14v8h4v-8z'/>",
 	"command": "<path d='M4 11h16v11H4z M8 6h8v4H8z M11 1h1.500v5H11z M12.500 1H18v3h-5.500z'/>",
 	# stations
 	"bridge": "<path d='M2 5h20l-2 9H4z M4 16h16v5H4z'/>",

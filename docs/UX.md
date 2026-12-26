@@ -15,7 +15,9 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 3. **One order model.** Select, then right click on the target. The game picks the right order from what is under the
    pointer: water or own land = move, enemy = attack, free or enemy island = attack and take it, own carrier = come back.
    Units that are still inside the carrier can be selected and ordered too. They launch alone. There is no separate launch step.
-4. **No precision work.** Buildings go to the best free place alone: click the island, click "Pump". No small green circles.
+4. **No precision work.** The player chooses where a building stands (James asked for this): click the island, click "Gun tower", click the ground.
+   A see-through model shows it. Within 9 m of a bad place it moves to a good one alone. Hold and drag = turn. Shift = build more.
+   A second click on the card takes the best free place. Code: `ui/placer.gd`.
 5. **No second click to look.** The 3D views capture the mouse at once. Map, hangar and power show the pointer.
 6. **No hard cuts.** The camera glides (0.45 s) between the bridge and a station.
 7. **Direct control answers at once.** The carrier at the helm and a driven vehicle move each frame, not each rule step.

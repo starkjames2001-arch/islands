@@ -58,7 +58,21 @@ func _run() -> void:
 	await tick()
 	var n := sim.buildings.size()
 	await press("Anti-air gun")
-	check("the card builds", sim.buildings.size() == n + 1)
+	check("the card waits for a place", ui.placer.type == "flak" and sim.buildings.size() == n)
+	var cinder: Object = sim.island("cinder")
+	await click(at(cinder.x + 30, cinder.z + 40))
+	var new: Ent = sim.buildings[-1]
+	check("a click on the island builds there", sim.buildings.size() == n + 1 and Vector2(new.x - cinder.x, new.z - cinder.z).distance_to(Vector2(30, 40)) < 3.0 and not ui.placer.active())
+	await press("Trench")
+	await drag(at(cinder.x - 40, cinder.z), at(cinder.x - 40, cinder.z + 60), MOUSE_BUTTON_LEFT)
+	new = sim.buildings[-1]
+	check("a drag turns it", new.type == "trench" and absf(new.a - PI / 2) < 0.2)
+	await press("House")
+	check("Esc puts it away and keeps the card", ui.back() and not ui.placer.active() and ui.isle == "cinder")
+	n = sim.buildings.size()
+	await press("House")
+	await press("House")
+	check("a second click on the card takes the best place", sim.buildings.size() == n + 1 and last()[2] == null)
 	check("Esc closes the card first", ui.back() and ui.isle == "" and not ui.back())
 
 	var g := InputEventPanGesture.new()
@@ -81,6 +95,7 @@ func _run() -> void:
 
 	await click(centre(ui.tray.cards.tank[0]))
 	check("a card of the row selects the type, also on board", ui.sel.size() == 5)
+	got.look = 0
 	await click(centre(ui.tray.cards.gunboat[0]), MOUSE_BUTTON_LEFT, false, true)
 	check("a double click on a card goes there", got.look == 1)
 	await click(centre(ui.strip.cells.hangar[0]))

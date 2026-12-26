@@ -83,6 +83,7 @@ static func damage(s: Sim, e: Ent, from: Ent, dmg: float) -> float:
 ## How fast a tank drives on this island, 0.4 to 1.
 static func going(s: Sim, at: Island, u: Ent, a: float) -> float:
 	var k := IslandHeight.of(at).going(u.x, u.z, a)
+	k *= SiteRules.crossing(at, u.side, u.x, u.z)
 	return minf(k, Nature.TIDE) if Nature.runs(s, "tide") and at.id == s.nature.island else k
 
 
@@ -100,7 +101,7 @@ static func on(s: Sim, e: Ent, id: String) -> bool:
 ## A building of a war that was saved before the islands had rules.
 static func fit(b: Ent) -> void:
 	var d := Spec.of(b.type)
-	b.sight = sight(b.island, 125.0)
+	b.sight = sight(b.island, SiteRules.SIGHT.get(b.type, 125.0))
 	if b.hp_max == d.hp and strength(b.island, d.hp) != d.hp:
 		b.hp *= STRONG
 		b.hp_max *= STRONG

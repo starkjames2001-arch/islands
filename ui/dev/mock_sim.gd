@@ -28,6 +28,8 @@ class MockIsland:
 	var look := ""
 	var dock := 0.0
 	var owner := -1
+	var folk := 0.0
+	var buildings: Array[Ent] = []
 	var known = null
 	var cap := 0.0
 	var cap_side := 0
@@ -287,11 +289,21 @@ func set_power(side: int, key: String, d: int) -> bool:
 		o.power -= 1
 	y[key].power += d
 	return true
-func build(_side: int, i: Object, type: String) -> String:
+func why_no_build(_side: int, _i: Object, type: String) -> String:
+	return "You need %d Steel." % Rules.BUILDINGS[type].steel if sides[0].steel < Rules.BUILDINGS[type].steel else ""
+func fit_place(i: Object, _type: String, x: float, z: float, a, _reach: float) -> Array:
+	return [x, z, atan2(z - i.z, x - i.x) if a == null else a, ""]
+func build(_side: int, i: Object, type: String, to = null, a = null) -> String:
+	calls.append(["build", type, to, a])
 	if sides[0].steel < Rules.BUILDINGS[type].steel:
 		return "You need %d Steel." % Rules.BUILDINGS[type].steel
 	sides[0].steel -= Rules.BUILDINGS[type].steel
-	put(type, 0, i, 4).prog = 0.0
+	var b := put(type, 0, i, 4)
+	b.prog = 0.0
+	if to != null:
+		b.x = to.x
+		b.z = to.y
+		b.a = a
 	return ""
 func order(list: Array, o: Dictionary, _add := false) -> void:
 	calls.append(["order", list.size(), o])

@@ -54,6 +54,7 @@ func sync(dt: float) -> void:
 		hover = null
 		hover_isle = null
 		hover_wreck = {}
+	ui.placer.sync()
 	queue_redraw()
 
 
@@ -248,6 +249,10 @@ func _button(b: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			if b.pressed and b.ctrl_pressed: # Control and click is a right click on a Mac
 				_order(b.shift_pressed)
+			elif b.pressed and ui.placer.active():
+				ui.placer.press()
+			elif ui.placer.held:
+				ui.placer.release(b.shift_pressed)
 			elif b.pressed:
 				_held = true
 				_box = false
@@ -268,6 +273,7 @@ func _notification(what: int) -> void:
 		_held = false
 		_box = false
 		_mid = false
+		ui.placer.held = false
 
 
 func _click(add: bool) -> void:
@@ -333,6 +339,9 @@ func _select_box(r: Rect2, add: bool) -> void:
 
 
 func _order(add: bool) -> void:
+	if ui.placer.active():
+		ui.placer.stop()
+		return
 	if ui.armed != "":
 		ui.armed = ""
 		return
@@ -368,6 +377,8 @@ func _sail(w: Dictionary) -> void:
 
 ## What a right click does here: [text, icon, colour]
 func intent() -> Array:
+	if ui.placer.active():
+		return ui.placer.words()
 	if ui.armed == "missile":
 		if hover and hover.side != 0:
 			return ["Fire at the %s" % Ui.title(hover).to_lower(), "missile", T.DANGER]
@@ -396,6 +407,8 @@ func intent() -> Array:
 				return ["Protect this supply boat", "shield", T.TEAL]
 			if lift and hover.type == "tank":
 				return ["Pick up the tank", "lifter", T.TEAL]
+			if tank and hover.type == "trench":
+				return ["Take cover in the trench", "trench", T.TEAL]
 		elif ui.sim.shielded(hover):
 			return ["Shield is on. Take Kettle first", "shield", T.MUTED]
 		else:
@@ -444,6 +457,7 @@ func _draw() -> void:
 	for m in marks:
 		_mark(m)
 	_effects()
+	_place()
 	if _box:
 		var r := Rect2(_press, Vector2.ZERO).expand(mouse)
 		draw_rect(r, Color(T.TEAL, 0.12))
@@ -531,8 +545,31 @@ func _island(i: Object) -> void:
 		draw_polyline(pts, Color(T.TEXT if open else c, a), 2.0 if open or hot else 1.5, true)
 	if open or hot and ui.sel.size():
 		for b: Ent in ui.sim.buildings: # how far its guns reach
-			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak"]:
+			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak", "trench"]:
 				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.DANGER, 0.55))
+
+
+## The building in the hand of the player: the ground that it takes, how far it shoots, and the direction it faces.
+func _place() -> void:
+	var q := ui.placer
+	if not q.active() or not q.on:
+		return
+	var c := T.TEAL if q.why == "" else T.DANGER
+	var y: float = ui.view.height.call(q.x, q.z) + 0.4 if ui.view.has("height") else 0.5
+	for f in SiteRules.circles(q.type, q.x, q.z, q.a):
+		_ring(f.x, f.y, f.z, Color(c, 0.9), 2.0, 28, y)
+	var reach: float = Rules.BUILDINGS[q.type].get("range", 0.0)
+	if reach > 0.0:
+		_ring(q.x, q.z, reach, Color(c, 0.6), 1.5, 60)
+		for b: Ent in ui.sim.buildings: # what the other guns here already cover
+			if b.island == q.isle and b.side == 0 and Rules.BUILDINGS[b.type].get("range", 0.0) > 0.0:
+				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.TEXT, 0.25), 1.2)
+	var from = ui.project(q.x, y, q.z)
+	var to = ui.project(q.x + cos(q.a) * 13.0, y, q.z + sin(q.a) * 13.0)
+	if from != null and to != null and q.type in ["trench", "house"] and from.distance_to(to) > 8.0:
+		var way: Vector2 = (to - from).normalized()
+		draw_line(from, to, Color(c, 0.9), 2.5, true)
+		draw_colored_polygon(PackedVector2Array([to + way * 9, to + way.orthogonal() * 6, to - way.orthogonal() * 6]), c)
 
 
 func shields(i: Object) -> int:
@@ -819,7 +856,9 @@ func _pointer() -> void:
 ## One line of help, only while it is needed.
 func _help() -> void:
 	var s := ""
-	if ui.armed != "":
+	if ui.placer.active():
+		s = ui.placer.help()
+	elif ui.armed != "":
 		s = "Click an enemy to fire. Esc: cancel"
 	elif ui.sel.size() and not ui.used.has("order"):
 		s = "Right click a place, an enemy or an island"

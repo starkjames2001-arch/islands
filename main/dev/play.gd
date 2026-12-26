@@ -242,7 +242,7 @@ func _ship() -> void:
 	want(lifts == 1, "with the lift")
 	g.feet = Vector3(-44.9, ShipPlan.BRIDGE, 2.6)
 	await face(-46.25, 1.4, 0)
-	await shot("lift_view")
+	await shot("view_lift")
 	for stop: Array in [[4, 9, "lift_front"], [9, 6, "lift_engine"]]: # to the bow and to the engine room
 		g.feet = ShipLift.STOPS[stop[0]][3]
 		g.yaw = ShipLift.STOPS[stop[0]][4]
@@ -381,6 +381,26 @@ func _play() -> void:
 	await shot("map_near")
 	var why := g.sim.build(0, i, "pump")
 	want(why == "", "pump " + why)
+	g.sim.sides[0].steel += 40.0
+	g.sim.sides[0].men += 10.0
+	for q: String in ["tower", "trench", "house"]: # the player chooses the place
+		var n := i.buildings.size()
+		g.ui.open_island("cinder")
+		await frames(3)
+		g.ui.placer.start(i, q)
+		await frames(45) # the camera glides
+		var spot := SiteRules.best(i, q, i.dock + 0.6)
+		var point: Vector2 = g.project(spot[0], g.world.ground_y(spot[0], spot[1]), spot[1])
+		g.ui.map.mouse = point
+		g.ui.map.inside = true
+		await frames(2)
+		await shot("place_" + q)
+		want(g.world.ghost.get("type", "") == q, "the %s shows on the ground" % q)
+		g.ui.placer.press()
+		g.ui.placer.release(false)
+		want(i.buildings.size() == n + 1 and i.buildings[-1].type == q, "the %s stands there: %s" % [q, g.ui.placer.why])
+	await war(12)
+	await shot("place_done")
 	await war(12)
 	await tap(KEY_C)
 	want(g.ui.supplies.panel.visible, "C opens the Supplies list")

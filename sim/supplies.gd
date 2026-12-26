@@ -53,7 +53,7 @@ static func boat_lost(s: Sim, u: Ent) -> void:
 	one.boat = 0
 	one.boat_t = NEXT_BOAT
 	if u.side == 0:
-		s.emit("boat_lost", {"island": one.id, "load": u.load, "good": u.cargo, "x": u.x, "z": u.z})
+		s.emit("boat_lost", {"island": one.id, "load": u.load, "folk": u.folk, "good": u.cargo, "x": u.x, "z": u.z})
 
 
 static func step_boat(s: Sim, u: Ent) -> void:
@@ -74,13 +74,18 @@ static func step_boat(s: Sim, u: Ent) -> void:
 		GroundRules.follow(s, u)
 		return
 	u.clear_path()
+	if u.folk > 0.0:
+		var walk := minf(HANDS * Sim.DT, u.folk)
+		u.folk -= walk
+		s.sides[u.side].men += walk
 	var give := minf(HANDS * Sim.DT, u.load)
 	if give > 0.0:
 		u.load -= give
 		var side := s.sides[u.side]
 		side.set(u.cargo, side.get(u.cargo) + give)
-	if u.load <= 0.001:
+	if u.load <= 0.001 and u.folk <= 0.001:
 		u.load = 0.0
+		u.folk = 0.0
 		if ours:
 			u.task = "load"
 			GroundRules.route(s, u, one.dock_at.x, one.dock_at.y)
@@ -100,8 +105,10 @@ static func _load(s: Sim, u: Ent, one: Island) -> void:
 	var take := minf(minf(HANDS * Sim.DT, one.stock), room - u.load)
 	one.stock -= take
 	u.load += take
+	u.folk += one.folk
+	one.folk = 0.0
 	u.wait += Sim.DT
-	if u.load >= room - 0.01 or u.wait > WAIT and u.load >= LEAST:
+	if u.load >= room - 0.01 or u.wait > WAIT and u.load + u.folk * 2.0 >= LEAST:
 		u.wait = 0.0
 		u.task = "home"
 
@@ -140,6 +147,13 @@ static func flow(s: Object, good: String) -> Dictionary:
 			row.boat = {"load": u.load, "home": u.task == "home", "time": arrives(s, u)}
 			row.n = brings(s, i) if row.pump else 0.0
 		out["in"].append(row)
+	if good == "men":
+		for i: Object in s.islands:
+			var n := SiteRules.houses(i) if i.owner == 0 else 0
+			if n > 0:
+				var u := boat_of(s, i)
+				out["in"].append({"name": "%s on %s" % ["House" if n == 1 else "%d houses" % n, i.name], "n": n * SiteRules.HOUSE_MEN if u != null else 0.0,
+					"isle": i.id, "pump": true, "wait": i.folk, "boat": {"load": u.folk, "home": u.task == "home", "time": arrives(s, u)} if u != null else null, "new": i.boat_t})
 	var r: ShipRefit = s.sides[0].get("refit") # the test war of the UI has none
 	if r != null:
 		for id: String in r.slots:

@@ -556,6 +556,7 @@ func _process(real: float) -> void:
 	_run(game_dt)
 	if mode == "bridge" and _next == "":
 		_walk(dt)
+	world.ghost = ui.placer.ghost() if mode == "map" and not demo else {}
 	world.sync(sim.alpha(), game_dt)
 	if _next != "":
 		_glide += dt / GLIDE

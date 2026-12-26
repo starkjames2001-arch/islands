@@ -35,6 +35,12 @@ var wrecks: SeaWrecks ## old ships that stick out of the sea
 
 var nature: NatureFx ## eruptions, tides and falling rocks
 
+var ghost := {} ## the building that the player is about to place: {type, x, z, a, ok}. Game writes it
+
+const FIELD := ["trench", "house"] ## the player turns them
+var _ghost: Node3D
+var _ghost_type := ""
+var _ghost_mat := StandardMaterial3D.new()
 var _views := {} ## id -> View
 var _hidden := {}
 var _wrecks: Array[View] = []
@@ -119,6 +125,8 @@ func _init_nodes() -> void:
 	sky.thunder.connect(func(v: float) -> void: thunder.emit(v))
 	add_child(fx)
 	add_child(sea)
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	_cut.shader = load("res://world/kit_cut.gdshader")
 	_tree_mat.shader = load("res://world/kit_tree.gdshader")
 	_flag_mat.shader = load("res://world/flag.gdshader")
@@ -133,6 +141,8 @@ func setup(s: Variant) -> void:
 	sim = s
 	if _root:
 		_root.queue_free()
+		_ghost = null
+		_ghost_type = ""
 	_views.clear(); _wrecks.clear(); _hits.clear(); _isl_nodes.clear(); _hidden.clear(); isles.clear(); marks.clear()
 	_sees_all = false
 	shake = 0.0
@@ -338,6 +348,7 @@ func sync(alpha: float, dt: float) -> void:
 			fx.puff(Vector3(q.x + cos(a) * r, 0.2, q.z + sin(a) * r), Vector3(0, 5.0 + randf() * 3.0, 0), 0.7, 0.7, 0xeaf6f6, 0.6, 12)
 			if randf() < 0.3:
 				fx.puff(Vector3(q.x, 0.2, q.z), Vector3.ZERO, 6.0, 1.5, 0xd9eef0, 0.3, 0, Fx.FLAT)
+	_show_ghost()
 	_islands(dt)
 	for mark: Landmarks in marks.values():
 		mark.sync(dt, night, cam)
@@ -431,6 +442,8 @@ func _view(e: Variant) -> View:
 	var res: String = e.kit
 	if e.type == "pump" and isles.has(e.island):
 		res = sim.island(e.island).res
+	elif e.type == "house":
+		res = str(e.id % 3)
 	v.m = Models.get_model("torp" if e.kind == "torp" else e.type, e.side, res)
 	v.n = Node3D.new()
 	v.body = _part(v.n, v.m.body)
@@ -826,6 +839,43 @@ func _missile(e: Variant, alpha: float, dt: float) -> void:
 			fx.puff(p + f * 0.8, -f * 6.0, 0.6, 0.1, 0xffb347, 0.1, 0, Fx.GLOW)
 
 
+## The place of a building. A trench lies on the slope of the ground, all others stand straight.
+func _stand(type: String, x: float, z: float, a: float) -> Transform3D:
+	var at := Vector3(x, ground_y(x, z) + 0.1, z)
+	var turn := Basis(Vector3.UP, -a)
+	if type != "trench":
+		return Transform3D(turn, at)
+	var f := Vector2.from_angle(a)
+	var along := Vector3(-f.y * 18.0, ground_y(x - f.y * 9.0, z + f.x * 9.0) - ground_y(x + f.y * 9.0, z - f.x * 9.0), f.x * 18.0).normalized()
+	var ahead := Vector3(f.x * 6.0, ground_y(x + f.x * 3.0, z + f.y * 3.0) - ground_y(x - f.x * 3.0, z - f.y * 3.0), f.y * 6.0).normalized()
+	var up := along.cross(ahead).normalized()
+	at.y = maxf(at.y, (ground_y(x - f.y * 9.0, z + f.x * 9.0) + ground_y(x + f.y * 9.0, z - f.x * 9.0)) * 0.5 - 0.3)
+	return Transform3D(Basis(up.cross(along).normalized(), up, along), at)
+
+
+## A see-through building at the place that the player points at. ghost: {type, x, z, a, ok}, or empty.
+func _show_ghost() -> void:
+	var key: String = ghost.get("type", "")
+	if key != _ghost_type:
+		_ghost_type = key
+		if _ghost:
+			_ghost.queue_free()
+			_ghost = null
+		if key != "":
+			_ghost = Node3D.new()
+			var m := Models.get_model(key, 0, {"pump": "steel", "house": "0"}.get(key, ""))
+			for part: String in ["body", "gun"]:
+				if m.has(part):
+					var i := _part(_ghost, m[part], m.gun_at if part == "gun" else Vector3.ZERO)
+					i.material_override = _ghost_mat
+					i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_root.add_child(_ghost)
+	if _ghost == null:
+		return
+	_ghost_mat.albedo_color = Color(0.36, 0.95, 0.9, 0.5) if ghost.ok else Color(1.0, 0.3, 0.22, 0.5)
+	_ghost.transform = _stand(key, ghost.x, ghost.z, ghost.a if key in FIELD else 0.0)
+
+
 func _building(v: View, e: Variant, alpha: float, dt: float) -> void:
 	v.e = e
 	v.seen = e.side == 0 or e.known or _sees_all
@@ -835,10 +885,15 @@ func _building(v: View, e: Variant, alpha: float, dt: float) -> void:
 		v.y = ground_y(e.x, e.z) + 0.1
 		v.x = e.x
 		v.z = e.z
-		v.a = 0.0 if v.gun or not q else atan2(q.cz - e.z, q.cx - e.x)
-		v.n.transform = Transform3D(Basis(Vector3.UP, -v.a), Vector3(e.x, v.y, e.z))
+		v.a = e.a if e.type in FIELD else 0.0 if v.gun or not q else atan2(q.cz - e.z, q.cx - e.x)
+		v.n.transform = _stand(e.type, e.x, e.z, v.a)
+		if land:
+			for c in SiteRules.circles(e.type, e.x, e.z, v.a):
+				land.clear(c.x, c.y, c.z + 1.0)
 		if e.prog < 1:
 			v.scaf = _part(v.n, Models.get_model("scaffold").body)
+			v.scaf.visible = e.type != "trench"
+			v.scaf.scale = Vector3(0.75, 1, 0.75) if e.type == "house" else Vector3.ONE
 			v.body.material_override = _cut
 	if not v.seen:
 		return
@@ -856,6 +911,7 @@ func _building(v: View, e: Variant, alpha: float, dt: float) -> void:
 	if v.flash > 0:
 		v.flash -= dt
 		_param(v, "flash", 0.28 if v.flash > 0 else 0.0)
+	v.ta = e.ta
 	if v.gun:
 		v.gun.visible = e.prog >= 1
 		v.ta = e.pta + Rules.turn_diff(e.pta, e.ta) * alpha
@@ -870,7 +926,9 @@ func _building(v: View, e: Variant, alpha: float, dt: float) -> void:
 			for i in 4:
 				fx.puff(p, Vector3(randf_range(-3, 3), randf_range(1, 4), randf_range(-3, 3)), 0.12, 0.5, 0xbfe4ff, 0, 12, Color(4, 0, 0, 0))
 		return
-	if e.type == "factory" and randf() < dt * (4.0 if e.queue.size() else 0.8):
+	if e.type == "house" and randf() < dt * 0.8:
+		fx.smoke(v.n.transform * Vector3(-1.8, 7.4 if e.id % 3 != 1 else 9.0, 1.3), 0.4, 4.0, 0xc9cbca)
+	elif e.type == "factory" and randf() < dt * (4.0 if e.queue.size() else 0.8):
 		fx.smoke(v.n.transform * Vector3(-5.4 if randf() < 0.5 else -3.5, 12, -4.1), 1.0, 4.0, 0x8b8f92)
 	elif e.type == "pump" and v.n.position.distance_squared_to(camera.global_position if camera else Vector3.ZERO) < 640000.0 and randf() < dt * 2.0:
 		var r := v.m
@@ -1058,7 +1116,7 @@ func _muzzle_of(v: View) -> Vector3:
 
 
 func _middle(v: View) -> Vector3:
-	var up: float = {"carrier": 9.0, "tower": 6.0, "factory": 5.0, "pump": 5.0, "flak": 4.0}.get(v.e.type, 0.0 if AIR.has(v.e.type) or v.e.kind == "missile" else 1.8)
+	var up: float = {"carrier": 9.0, "tower": 6.0, "factory": 5.0, "pump": 5.0, "flak": 4.0, "house": 3.0, "trench": 1.0}.get(v.e.type, 0.0 if AIR.has(v.e.type) or v.e.kind == "missile" else 1.8)
 	return v.n.position + Vector3(0, up, 0)
 
 
@@ -1169,6 +1227,8 @@ func _shot(e: Dictionary) -> void:
 		return
 	f.rec = 1.0
 	var a2 := _muzzle_of(f)
+	if f.e.type == "trench": # one of the soldiers
+		a2 = f.n.transform * Vector3(2.3, 1.7, [-7.0, -1.4, 0.0, 1.4, 7.0, 10.0].pick_random())
 	var dir := (p - a2).normalized()
 	var big: bool = e.get("big", false)
 	var kit: String = e.get("kit", f.kit)
