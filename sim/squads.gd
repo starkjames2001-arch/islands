@@ -295,7 +295,7 @@ func _behind(x: float, z: float, from: Ent, at: Island) -> int:
 		if _hides(at.solid[i].x, at.solid[i].z, at.solid[i].r, x, z, nx, nz, gap):
 			return 2
 	for b in at.buildings:
-		if b != from and _hides(b.x, b.z, b.r, x, z, nx, nz, gap):
+		if b != from and b.type != "trench" and _hides(b.x, b.z, b.r, x, z, nx, nz, gap):
 			return 2
 	var deep := at.depth(x, z)
 	if deep > -3.0 and deep < 7.0 and at.depth(x + nx * 8.0, z + nz * 8.0) > deep + 3.0:
@@ -331,7 +331,7 @@ static func _free_line(x: float, z: float, e: Ent, at: Island) -> bool:
 		if _stops(at.solid[i].x - x, at.solid[i].z - z, at.solid[i].r, nx, nz, gap - e.r):
 			return false
 	for b in at.buildings:
-		if b != e and _stops(b.x - x, b.z - z, b.r, nx, nz, gap - e.r):
+		if b != e and b.type != "trench" and _stops(b.x - x, b.z - z, b.r, nx, nz, gap - e.r):
 			return false
 	return true
 
@@ -346,7 +346,7 @@ static func _touches_things(at: Island, x: float, z: float, room: float) -> bool
 		if Rules.dist(at.solid[i].x, at.solid[i].z, x, z) < at.solid[i].r + room:
 			return true
 	for b in at.buildings:
-		if b.dist_xz(x, z) < b.r + room:
+		if b.type != "trench" and b.dist_xz(x, z) < b.r + room:
 			return true
 	return false
 
@@ -404,7 +404,7 @@ func _foes(s: Sim, x: float, z: float, reach: float) -> Array[Ent]:
 ## The reach of its gun against ground units, 0 = no gun.
 static func _gun(e: Ent) -> float:
 	if e.kind == "building":
-		return e.spec.range if e.type == "tower" and e.prog >= 1.0 else 0.0
+		return e.spec.range if (e.type == "tower" or e.type == "trench") and e.prog >= 1.0 else 0.0
 	return e.spec.range if e.spec.dmg > 0.0 else 0.0
 
 
@@ -888,7 +888,7 @@ static func _covers(at: Island, u: Ent, e: Ent) -> PackedVector2Array:
 	for i in range(1, at.solid.size()):
 		things.append(Vector3(at.solid[i].x, at.solid[i].z, at.solid[i].r))
 	for b in at.buildings:
-		if b != e:
+		if b != e and b.type != "trench":
 			things.append(Vector3(b.x, b.z, b.r))
 	for thing in things:
 		var gap := maxf(e.dist_xz(thing.x, thing.y), 0.001)

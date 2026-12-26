@@ -99,3 +99,7 @@ static func _base(s: Sim, base: Island) -> void:
 	s.add_unit("tank", 1, base.x - 40.0, base.z - 30.0, PI).guard = true
 	s.add_unit("tank", 1, base.x - 40.0, base.z + 30.0, PI).guard = true
 	s.add_unit("gunboat", 1, base.dock_at.x, base.dock_at.y - 14.0, PI).guard = true
+	for turn: float in [-0.7, 0.7]: # trenches on the side of the dock
+		var spot := SiteRules.best(base, "trench", base.dock + turn)
+		if not spot.is_empty():
+			s.place_at("trench", 1, base, spot[0], spot[1], spot[2], true)

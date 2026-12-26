@@ -76,6 +76,7 @@ var climb := 0.0 ## metres each second up, or down
 # barge
 var load := 0.0
 var cargo := ""
+var folk := 0.0 ## people from the houses of its island
 
 # tank with robots
 var bots := 0.0

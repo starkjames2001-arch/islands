@@ -61,6 +61,8 @@ static func get_model(type: String, side := 0, kit := "") -> Dictionary:
 			"robot": m = _robot(side)
 			"missile": m = _missile(side)
 			"torp": m = _torp(side)
+			"trench": m = FieldModels.trench(side)
+			"house": m = FieldModels.house(side, kit)
 			"scaffold": m = _scaffold()
 			_:
 				push_error("No model: " + type)

@@ -346,7 +346,7 @@ static func _part(part: float, steps: float) -> float:
 
 static func _push_tank(u: Ent, at: Island, k: float) -> void:
 	for b in at.buildings:
-		if absf(u.x - b.x) < 12.0:
+		if absf(u.x - b.x) < 12.0 and b.type != "trench":
 			_push_from(u, b.x, b.z, b.r, k)
 	for rock in at.solid:
 		if absf(u.x - rock.x) < rock.r + u.r:

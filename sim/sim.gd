@@ -334,34 +334,43 @@ func leave(u: Ent) -> void:
 	by_id.erase(u.id)
 
 
-## Puts a building on an island. Returns null when it cannot. free: at the start of the war.
+## Puts a building on one of the building places of an island. Returns null when it cannot. free: at the start of the war.
 func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
-	var d := Spec.of(type)
 	if pad < 0 or pad >= at.pads.size() or at.pads[pad].b != 0:
 		return null
+	var x: float = at.pads[pad].x
+	var z: float = at.pads[pad].z
+	return place_at(type, side, at, x, z, SiteRules.facing(at, x, z), free, pad)
+
+
+## Puts a building anywhere on an island. a: the direction it faces. SiteRules.why_not() tells if the ground is good, this does not.
+func place_at(type: String, side: int, at: Island, x: float, z: float, a: float, free := false, pad := -1) -> Ent:
+	var d := Spec.of(type)
 	if not free:
-		if at.owner != side or sides[side].steel < d.steel or siege(at, side):
+		if at.owner != side or sides[side].steel < d.steel or sides[side].men < d.men or siege(at, side):
 			return null
 		sides[side].steel -= d.steel
+		sides[side].men -= d.men
 	var b := Ent.new()
 	b.id = new_id()
 	b.kind = "building"
 	b.type = type
 	b.side = side
-	b.x = at.pads[pad].x
-	b.z = at.pads[pad].z
+	b.x = x
+	b.z = z
+	b.a = a
 	b.hp_max = Traits.strength(at.id, d.hp)
 	b.hp = b.hp_max if free else b.hp_max * 0.2
 	b.prog = 1.0 if free else 0.0
-	b.r = 8.0
-	b.sight = Traits.sight(at.id, 125.0)
+	b.r = SiteRules.RADIUS.get(type, 8.0)
+	b.sight = Traits.sight(at.id, SiteRules.SIGHT.get(type, 125.0))
 	b.known = side == 0
 	b.island = at.id
 	b.pad = pad
 	b.set_kit("aa" if type == "flak" else "")
 	b.snapshot()
-	at.pads[pad].b = b.id
 	at.buildings.append(b)
+	SiteRules.count_pads(at)
 	buildings.append(b)
 	by_id[b.id] = b
 	version += 1
@@ -522,8 +531,19 @@ func command(side: int, list: Array, x: float, z: float, target: Ent = null, add
 	return Orders.command(self, side, list, x, z, target, add)
 
 
-func build(side: int, at: Island, type: String) -> String:
-	return Orders.build(self, side, at, type)
+## to: null = the best free place, or a Vector2. a: the direction it faces, or null = to the sea.
+func build(side: int, at: Island, type: String, to = null, a = null) -> String:
+	return Orders.build(self, side, at, type, to, a)
+
+
+## "" or the reason why this side cannot build one more of this type here now. The place does not count.
+func why_no_build(side: int, at: Island, type: String) -> String:
+	return Orders.why_no_build(self, side, at, type)
+
+
+## The good place next to this point: [x, z, a, why not]. a: null = to the sea. reach: how many metres it may move.
+func fit_place(at: Island, type: String, x: float, z: float, a, reach: float) -> Array:
+	return SiteRules.near(at, type, x, z, a, reach)
 
 
 ## The autopilot of the player carrier.

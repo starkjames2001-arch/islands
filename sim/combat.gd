@@ -56,7 +56,7 @@ static func _search(s: Sim, gun: Ent, reach: float, at: Ent) -> Ent:
 			best = e
 	if (hits & Ent.LAND) != 0:
 		for e: Ent in s.foe_buildings(gun.side):
-			if e.hp <= 0.0:
+			if e.hp <= 0.0 or e.type == "house" and gun.type == "tank": # tanks do not stop for houses without an order
 				continue
 			var dx := e.x - x
 			var dz := e.z - z
@@ -65,7 +65,7 @@ static func _search(s: Sim, gun: Ent, reach: float, at: Ent) -> Ent:
 				near = gap
 			if gap >= reach:
 				continue
-			var value := gap if e.type == "tower" else gap + 16.0
+			var value := gap if e.type == "tower" else gap + (16.0 if e.type != "house" else 60.0)
 			if value < score:
 				score = value
 				best = e
@@ -141,7 +141,7 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 		dmg *= s.squads.shield(e, from)
 	if e.type == "tank" and s.has_prize(e.side, "armour"):
 		dmg *= 0.8
-	dmg = Traits.damage(s, e, from, dmg)
+	dmg = SiteRules.cover(s, e, from, Traits.damage(s, e, from, dmg))
 	var blow := dmg # without the plates
 	if e.type == "carrier":
 		dmg = RefitRules.armour(s, e, dmg)
@@ -188,8 +188,7 @@ static func kill(s: Sim, e: Ent) -> void:
 		s.buildings.erase(e)
 		var at := s.island(e.island)
 		at.buildings.erase(e)
-		if at.pads[e.pad].b == e.id:
-			at.pads[e.pad].b = 0
+		SiteRules.count_pads(at)
 		return
 	s.leave(e)
 	if e.type == "barge":

@@ -79,6 +79,8 @@ static func _make(type: String, kit: String, long_air: bool, more_air: bool) -> 
 	out.big_shot = type in ["carrier", "tower"] or kit in ["missile", "torpedo", "bomb"]
 	if type == "flak":
 		out.hits = Ent.AIR | Ent.MISSILE
+	elif type == "trench":
+		out.hits = Ent.LAND
 	elif kit == "robots" or kit == "none":
 		out.hits = 0
 	elif only == "ship":

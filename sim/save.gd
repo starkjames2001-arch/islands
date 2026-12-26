@@ -150,9 +150,12 @@ static func _wake(sim: Sim) -> void:
 	for one in sim.islands: # the ground can be newer than the save
 		Setup.shape(one)
 		for b in one.buildings:
-			b.x = one.pads[b.pad].x
-			b.z = one.pads[b.pad].z
+			if b.pad >= 0:
+				b.x = one.pads[b.pad].x
+				b.z = one.pads[b.pad].z
+				b.a = SiteRules.facing(one, b.x, b.z)
 			Traits.fit(b)
+		SiteRules.count_pads(one)
 	if sim.nature.is_empty(): # a war from before things happened on the islands
 		Nature.start(sim)
 	var all: Array[Ent] = sim.units + sim.buildings + sim.missiles

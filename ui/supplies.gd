@@ -86,11 +86,12 @@ static func boat_words(own: Ui, i: Object) -> String:
 	var u := SupplyRules.boat_of(own.sim, i)
 	if u == null:
 		return "A new supply boat is ready in %d s" % ceili(maxf(0.0, i.boat_t))
+	var also := " and %d people" % int(u.folk) if u.folk >= 1.0 else ""
 	if u.task == "home":
-		return "Boat brings %d, here in %d s" % [int(u.load), ceili(SupplyRules.arrives(own.sim, u))]
+		return "Boat brings %d%s, here in %d s" % [int(u.load), also, ceili(SupplyRules.arrives(own.sim, u))]
 	if u.dist_xz(i.dock_at.x, i.dock_at.y) > SupplyRules.AT_DOCK:
 		return "Boat goes back for more. %d wait at the dock" % int(i.stock)
-	return "Boat loads at the dock: %d" % int(u.load)
+	return "Boat loads at the dock: %d%s" % [int(u.load), also]
 
 
 static func _num(v: float) -> String:

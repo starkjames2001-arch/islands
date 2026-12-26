@@ -57,6 +57,8 @@ func threat(s: Sim, at: Island) -> Dictionary:
 	var towers := 0
 	var force := 0.0
 	for b in at.buildings:
+		if b.side != side and b.type == "trench" and b.prog >= 1.0 and (side == 1 or b.known):
+			force += 0.5
 		if b.side != side and b.type == "tower" and b.prog >= 1.0 and (side == 1 or b.known):
 			towers += 1
 	for u: Ent in s.foe_units(side):

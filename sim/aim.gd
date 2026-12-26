@@ -31,6 +31,8 @@ const SHAPES := {
 	"flak": [AABB(Vector3(-5, -3, -5), Vector3(10, 11, 10))],
 	"pump": [AABB(Vector3(-6, -3, -6), Vector3(12, 13, 12))],
 	"factory": [AABB(Vector3(-7, -3, -7), Vector3(14, 13, 14))],
+	"trench": [AABB(Vector3(-3.5, -1, -12), Vector3(7, 2.6, 24))],
+	"house": [AABB(Vector3(-4.5, -1, -4), Vector3(9, 8.5, 8))],
 }
 ## The ship of the player, for its own deck gun: flight deck with all below it and the aircraft on it, front part, house, bridge, funnel, two cranes with their arms.
 const OWN_SHIP := [
@@ -215,7 +217,7 @@ static func _near_way(s: Sim, shot: Dictionary, p0: Vector3, p1: Vector3, known:
 		var at := Vector2(e.x, e.z)
 		var room := (55.0 if e.type == "carrier" else 12.0) + 9.0
 		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_squared_to(at) < room * room:
-			out.append([e, SHAPES[e.type], place(s, e), speed(e), e.a if e.kind != "building" else 0.0])
+			out.append([e, SHAPES[e.type], place(s, e), speed(e), turn_of(e)])
 	for one in s.islands: # the command building and old houses stop shells too
 		var mid := Vector2(one.x, one.z)
 		if Geometry2D.get_closest_point_to_segment(mid, a, b).distance_to(mid) > one.reach:
@@ -237,6 +239,11 @@ static func _foes(s: Sim, side: int) -> Array[Ent]:
 			if e.side != side and e.hp > 0.0 and not e.deck:
 				out.append(e)
 	return out
+
+
+## Guns and pumps stand straight on the map. Trenches and houses are turned.
+static func turn_of(e: Ent) -> float:
+	return e.a if e.kind != "building" or e.type == "trench" or e.type == "house" else 0.0
 
 
 static func _is_known(s: Sim, e: Ent) -> bool:
@@ -356,7 +363,7 @@ static func _burst(s: Sim, shot: Dictionary, at: Vector3, e: Ent) -> void:
 			continue
 		var k := 1.0
 		if o != e:
-			var p := _local(at, place(s, o), o.a if o.kind != "building" else 0.0)
+			var p := _local(at, place(s, o), turn_of(o))
 			k = 0.5 * (1.0 - p.distance_to(_into(SHAPES[o.type], p)) / size)
 		if k <= 0.0:
 			continue
@@ -416,7 +423,7 @@ static func look(s: Sim, u: Ent, eye: Vector3, dir: Vector3, far: float) -> Dict
 			continue
 		var foot := place(s, e, true)
 		var away := (foot - eye).dot(dir)
-		var turn := e.a if e.kind != "building" else 0.0
+		var turn := turn_of(e)
 		var room := 0.6 + maxf(away, 0.0) * 0.006
 		var moves: bool = speed(e).length() > 2.0 and GUNS.has(u.type) and Combat.can_hit(u, e) and e.dist_to(u) < reach(u)
 		if away < start - 60.0 or (foot - eye - dir * away).length() > 70.0 + room + (speed(e).length() * 5.0 if moves else 0.0):

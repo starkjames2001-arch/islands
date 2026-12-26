@@ -405,28 +405,50 @@ static func _plan_fetch(u: Ent, tank: Ent) -> Dictionary:
 # ---------- buildings ----------
 
 ## Puts a building on the best free place of an island of this side.
-static func build(s: Sim, side: int, at: Island, type: String) -> String:
+## The reason why this side cannot build one more of this type here now, or "".
+static func why_no_build(s: Sim, side: int, at: Island, type: String) -> String:
 	if at == null or not Rules.BUILDINGS.has(type):
 		return "Choose an island first."
 	if at.owner != side:
 		return "Take this island first."
-	if type == "pump" and at.buildings.any(func(b: Ent) -> bool: return b.type == "pump"):
-		return "%s already has a pump." % at.name
-	var pad := best_pad(s, side, at, type)
-	if pad < 0:
-		return "%s is full." % at.name
+	var why := SiteRules.full(at, type)
+	if why != "":
+		return why
 	if s.siege(at, side):
 		return "You cannot build there. Enemies are too near."
-	var price := Spec.of(type).steel
-	if s.sides[side].steel < price:
-		return "You need %d Steel." % price
-	return "" if s.place(type, side, at, pad) != null else "You cannot build there."
+	var d := Spec.of(type)
+	if s.sides[side].steel < d.steel:
+		return "You need %d Steel." % d.steel
+	if s.sides[side].men < d.men:
+		return "You need %d Manpower." % d.men
+	return ""
+
+
+## to: null = the best free place, or a Vector2 that the player chose. a: the direction it faces, or null = to the sea.
+static func build(s: Sim, side: int, at: Island, type: String, to = null, a = null) -> String:
+	var why := why_no_build(s, side, at, type)
+	if why != "":
+		return why
+	var spot := []
+	if to != null:
+		spot = [to.x, to.y, SiteRules.facing(at, to.x, to.y) if a == null else a]
+		why = SiteRules.why_not(at, type, spot[0], spot[1], spot[2])
+		if why != "":
+			return why
+	else:
+		var pad := best_pad(s, side, at, type) if type != "trench" and type != "house" else -1
+		if pad >= 0:
+			return "" if s.place(type, side, at, pad) != null else "You cannot build there."
+		spot = SiteRules.best(at, type, threat_angle(s, side, at))
+		if spot.is_empty():
+			return "%s is full." % at.name
+	return "" if s.place_at(type, side, at, spot[0], spot[1], spot[2]) != null else "You cannot build there."
 
 
 ## Guns stand on the side of the threat, with some space between them. Other buildings stand behind.
 static func best_pad(s: Sim, side: int, at: Island, type: String) -> int:
 	var gun: bool = type == "tower" or type == "flak"
-	var angle := _threat_angle(s, side, at)
+	var angle := threat_angle(s, side, at)
 	var best := -1
 	var score := -INF
 	for i in at.pads.size():
@@ -446,7 +468,7 @@ static func best_pad(s: Sim, side: int, at: Island, type: String) -> int:
 
 
 ## Where the enemy comes from: its carrier if we see it, or its nearest island. Else the dock.
-static func _threat_angle(s: Sim, side: int, at: Island) -> float:
+static func threat_angle(s: Sim, side: int, at: Island) -> float:
 	var foe := s.carrier(1 - side)
 	if s.seen(side, foe) and at.dist_to(foe) < 700.0:
 		return atan2(foe.z - at.z, foe.x - at.x)

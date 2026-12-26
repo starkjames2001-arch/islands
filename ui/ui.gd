@@ -35,6 +35,7 @@ var goals: UiGoals
 var sel := {} ## id -> true. The selected units
 var isle := "" ## id of the island with the open card
 var armed := "" ## "missile": the next click on the map picks its target
+var placer := UiPlacer.new() ## the building that the player puts on an island now
 var used := {} ## what the player did, for the goals: helm, map, hangar, engine, order, drive
 var mine: Array[Ent] = [] ## all units of the player, also those on board. Fresh five times a second
 var aboard := {} ## ids of the units that are inside or on the deck
@@ -92,6 +93,8 @@ func setup(new_sim: Object) -> void:
 	used = {}
 	isle = ""
 	armed = ""
+	placer.ui = self
+	placer.stop()
 	_t = -1.0
 	goals.reset()
 	if root:
@@ -185,6 +188,7 @@ func _set_mode(m: String) -> void:
 		return
 	if old != m:
 		armed = ""
+		placer.stop()
 		used[m] = true
 	var shell := m in SHELL
 	map.visible = m == "map"
@@ -234,6 +238,9 @@ func back() -> bool:
 		menu.open("settings" if menu.page == "keys" else "")
 		return true
 	if mode == "map":
+		if placer.active():
+			placer.stop()
+			return true
 		if armed != "":
 			armed = ""
 			return true
@@ -467,6 +474,7 @@ func select(ids: Array, add := false) -> void:
 
 
 func open_island(id: String) -> void:
+	placer.stop()
 	sel.clear()
 	armed = ""
 	isle = id

@@ -21,7 +21,7 @@ static func step(s: Sim, b: Ent) -> void:
 			s.produce(b)
 		"flak":
 			_step_flak(s, b)
-		"tower":
+		"tower", "trench":
 			_step_tower(s, b)
 
 

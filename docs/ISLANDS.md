@@ -30,3 +30,18 @@ A warning comes 20 s before the start. A hit takes at most 25% of the full stren
 
 ## Add an island
 Add a row to `Rules.ISLANDS` (each x must be different) and `Rules.ISLAND_START`, a row to `Land.SPEC`, and a row to `Traits.OF`. A new landscape needs a row in `IslandMesh.LOOK` and `SHAPE`.
+
+## Buildings, trenches and houses
+Rules: `sim/site.gd` (`SiteRules`). A building can stand anywhere on an own island where `why_not()` returns "". The eight building places (`Island.pads`)
+stay: the computer and `Orders.best_pad` use them. A place is taken when any building covers a part of it (`count_pads`).
+
+| | Steel | Manpower | What it does |
+|---|---|---|---|
+| Trench | 3 | 2 | Soldiers shoot at tanks and robots up to 40 m. An own tank in it takes 45% less damage, and the trench takes a part. Planes hit the tank fully. Enemy tanks and robots cross it at 45% speed |
+| House | 5 | 0 | 1 Manpower each minute, by supply boat |
+
+- At most 6 guns (gun towers and anti-air guns together), 4 trenches, 4 houses, 1 pump and 1 factory on an island.
+- The enemy can hit all of it: shells, bombs, missiles and eruptions. Tanks shoot at a house only with an order, so they do not stop for it.
+- Who takes the island gets the buildings that are left.
+- Trenches and houses are turned (`Ent.a`), other buildings stand straight. `AimRules.turn_of` and `World._stand` know this.
+- Pictures: `world/dev/field.tscn`. Tests: `tests/test_site.gd`.

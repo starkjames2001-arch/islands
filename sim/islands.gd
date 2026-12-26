@@ -128,10 +128,12 @@ static func step_robot(s: Sim, u: Ent) -> void:
 	u.a = atan2(at.z - u.z, at.x - u.x)
 	u.ta = u.a
 	u.v = u.spec.speed * (1.4 if s.has_prize(u.side, "robots") else 1.0)
+	u.v *= SiteRules.crossing(at, u.side, u.x, u.z)
 	u.x += cos(u.a) * u.v * Sim.DT
 	u.z += sin(u.a) * u.v * Sim.DT
 	for b in at.buildings:
-		_around(u, b.x, b.z, b.r)
+		if b.type != "trench":
+			_around(u, b.x, b.z, b.r)
 	for i in range(1, at.solid.size()):
 		_around(u, at.solid[i].x, at.solid[i].z, at.solid[i].r)
 
@@ -185,9 +187,13 @@ static func step(s: Sim) -> void:
 			if at != null:
 				_add(tanks, at, u.side)
 	for one in s.islands:
-		if one.owner >= 0 and s.has_pump(one):
-			one.stock = minf(SupplyRules.STORE, one.stock + SupplyRules.PUMP[one.res] / 60.0 * Sim.DT)
-			SupplyRules.step_dock(s, one)
+		if one.owner >= 0:
+			var pump := s.has_pump(one)
+			if pump:
+				one.stock = minf(SupplyRules.STORE, one.stock + SupplyRules.PUMP[one.res] / 60.0 * Sim.DT)
+			SiteRules.step(one)
+			if pump or one.folk >= 1.0:
+				SupplyRules.step_dock(s, one)
 		_capture(s, one, tanks.get(one, [0, 0]), robots.get(one, [0, 0]))
 
 

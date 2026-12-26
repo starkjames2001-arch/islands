@@ -128,6 +128,16 @@ func _trees(q: IslandMesh, x: float, z: float, far: float) -> PackedInt32Array:
 	return out
 
 
+## Somebody builds here: the trees go away.
+func clear(x: float, z: float, r: float) -> void:
+	var q := _isle_at(x, z)
+	if q == null:
+		return
+	for i in _trees(q, x, z, r):
+		_state[q.id][i] = FALLEN
+		(q.plants[i].node as MultiMesh).set_instance_transform(q.plants[i].i, GONE)
+
+
 # ---------- explosions ----------
 
 ## An explosion at this place. size: as in World._boom (1 = a tank shell, 4 = a missile)

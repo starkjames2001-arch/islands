@@ -17,6 +17,7 @@ var _next_wave := 0.0
 var _next_order := 0.0
 var _next_air := -1.0
 var _next_raid := 0.0
+var _dig_t := 0.0 ## no new trench or house before this time
 var _next_hunt := -1.0
 var _hunts := 0
 var _next_rocket := -1.0
@@ -135,6 +136,15 @@ func _build(s: Sim, at: Island, type: String) -> void:
 		if at.pads[i].b == 0:
 			s.place(type, side, at, i)
 			return
+	s.build(side, at, type) # no building place is free: open ground
+
+
+## Trenches and houses stand on open ground.
+func _dig(s: Sim, at: Island, type: String) -> void:
+	if s.t < _dig_t:
+		return
+	_dig_t = s.t + 20.0
+	s.build(side, at, type)
 
 
 ## Returns true when an island still needs a pump. Then all Steel is for the pump.
@@ -153,10 +163,21 @@ func _build_bases(s: Sim, mine: Array[Island]) -> void:
 			if _count(one, "tower") == 0:
 				_build(s, one, "tower")
 				break
+	var spare := 10.0 if side == 0 else 0.0 # the player also builds the ship
+	if me.steel > 22.0 + spare and me.men > 8.0:
+		for one in mine:
+			if _count(one, "tower") > 0 and _count(one, "trench") < one.level - side:
+				_dig(s, one, "trench")
+				break
 	if me.steel > 26.0:
 		for one in mine:
 			if _count(one, "tower") < 3 and one.pads.any(func(p: Dictionary) -> bool: return p.b == 0):
 				_build(s, one, "tower")
+				break
+	if me.steel > 45.0:
+		for one in mine:
+			if _count(one, "tower") > 0 and _count(one, "house") < 1:
+				_dig(s, one, "house")
 				break
 	if me.steel > 34.0:
 		for one in mine:

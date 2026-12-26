@@ -302,9 +302,9 @@ func _guns(i: Object) -> void:
 	for k in 3:
 		h.add_child(K.icon("shield", 16, Color("e8c25a") if k < s else T.LINE))
 	var words := []
-	for t in ["tower", "flak", "pump", "factory"]:
+	for t in ["tower", "flak", "trench", "pump", "factory", "house"]:
 		if n.has(t):
-			words.append("%d %s%s" % [n[t], Rules.BUILDINGS[t].name.to_lower(), "s" if n[t] > 1 else ""])
+			words.append("%d %s%s" % [n[t], Rules.BUILDINGS[t].name.to_lower(), ("es" if t == "trench" else "s") if n[t] > 1 else ""])
 	h.add_child(K.gap(0, 5))
 	h.add_child(K.wrap(", ".join(words) if words.size() else "Send a scout to see its guns" if i.known == null else "No guns", 16, T.TEXT))
 	box.add_child(h)
@@ -318,7 +318,7 @@ func _builds(i: Object) -> void:
 		have[b.type].append(b)
 	var list := K.col(6)
 	box.add_child(list)
-	for t in ["pump", "factory", "tower", "flak"]:
+	for t in ["pump", "factory", "tower", "flak", "trench", "house"]:
 		if not Rules.BUILDINGS.has(t):
 			continue
 		var d: Dictionary = Rules.BUILDINGS[t]
@@ -337,10 +337,16 @@ func _builds(i: Object) -> void:
 		else:
 			cost = K.label("%d" % int(d.steel), 18, T.TEXT, "num")
 			right = K.row(5, [cost, K.icon("steel", 16, T.ON_ORANGE if first else T.ORANGE_HI)])
+			var men := int(d.get("men", 0.0))
+			if men > 0:
+				var people := K.label("%d" % men, 18, T.TEXT, "num")
+				right.add_child(people)
+				right.add_child(K.icon("men", 16, T.GOOD))
+				live.append(func(): K.tint(people, T.DANGER if ui.me().men < men else T.TEXT))
 			if l.size() and not once:
 				right.add_child(K.label("%d here" % l.size(), 16, T.MUTED, "cond"))
-				right.move_child(right.get_child(2), 0)
-		var c := UiCard.make(K.row(10, [K.icon(t, 24, T.ON_ORANGE if first else T.TEXT), K.grow(name), right]), Callable(), Vector2(12, 6))
+				right.move_child(right.get_child(-1), 0)
+		var c := UiCard.make(K.row(10, [K.icon(t, 24, T.ON_ORANGE if first else T.TEXT), K.grow(K.col(-2, [name, K.label(_does(i, t), 15, T.ON_ORANGE if first else T.MUTED)])), right]), Callable(), Vector2(12, 6))
 		c.tooltip_text = d.text
 		if first:
 			c.tab = true
@@ -348,7 +354,9 @@ func _builds(i: Object) -> void:
 		if once and not work:
 			c.off = true
 		else:
-			c.pressed.connect(func(_s): ui.result(ui.sim.build(0, i, t)))
+			c.pressed.connect(func(_s): ui.placer.start(i, t))
+			live.append(func():
+				c.selected = first or ui.placer.type == t)
 			live.append(func(): K.tint(cost, (Color("7a1f10") if first else T.DANGER) if ui.me().steel < d.steel else T.ON_ORANGE if first else T.TEXT))
 		list.add_child(c)
 		if work:
@@ -357,6 +365,22 @@ func _builds(i: Object) -> void:
 			live.append(func(): b.put(work.prog))
 		if t == "factory" and once and not work and l[0].side == 0:
 			list.add_child(_factory(l[0]))
+
+
+## What a building does, in a few words.
+func _does(i: Object, t: String) -> String:
+	match t:
+		"pump":
+			return "%d %s each minute, by boat" % [roundi(SupplyRules.PUMP[i.res]), SupplyRules.NAMES[i.res]]
+		"factory":
+			return "Builds tanks and gunboats"
+		"tower":
+			return "Hits ships, tanks, planes"
+		"flak":
+			return "Hits missiles and planes"
+		"trench":
+			return "Soldiers, cover for tanks"
+	return "%d Manpower each minute" % int(SiteRules.HOUSE_MEN)
 
 
 func _factory(f: Ent) -> Control:

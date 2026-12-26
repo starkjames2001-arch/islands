@@ -24,7 +24,7 @@ func _init() -> void:
 	_check_scripts("res://ship/")
 	_check_scripts("res://tests/")
 	var filter := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
-	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestIsles.new()]:
+	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestIsles.new(), TestSite.new()]:
 		suite.set("t", self)
 		for method in suite.get_method_list():
 			var name: String = method.name
