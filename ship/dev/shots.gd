@@ -1,6 +1,6 @@
 extends Node3D
 ## Saves pictures of the rooms at the height of the eyes, and prints what each picture costs.
-## gshot . res://ship/dev/shots.tscn -- <folder> [names, or all] [fire, alarm]
+## gshot . res://ship/dev/shots.tscn -- <folder> [names, or all] [fire, alarm, open]
 ## A rough model of the cargo ship stands outside, until the real one is here.
 
 const SHOTS := { ## name: [feet, place to look at (height over the floor), angle]
@@ -71,6 +71,8 @@ func _ready() -> void:
 	if "fire" in extra:
 		for place in ["engine_room", "gun_room", "radar", "hangar", "mess"]: sim.sides[0].crew.fires[place] = {"key": "engine", "heat": 0.8, "since": 0.0}
 		for key in sim.carrier(0).sys: sim.carrier(0).sys[key].out = true
+	if "open" in extra and "doors" in sim.carrier(0): # the side doors
+		for i in 4: sim.carrier(0).doors[i] = 1e9
 	world.setup(sim)
 	add_child(bridge)
 	bridge.setup(sim)
