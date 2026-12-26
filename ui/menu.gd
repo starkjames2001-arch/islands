@@ -13,7 +13,7 @@ const HELP := [
 	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
 	["take", "Take islands", "Tanks take an island. A pump then makes Parts, Fuel or Food, and barges bring it to your ship."],
 	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
-	["bridge", "Stations", "Keys 1 to 6 open the stations. E or Esc goes back to the bridge."],
+	["bridge", "Stations", "Keys 1 to 7 open the stations. E or Esc goes back to the bridge."],
 	["vehicles", "Drive", "W A S D moves, the mouse aims, click fires. Tab takes the next vehicle."],
 	["pause", "Time", "Space stops the time. You can still give orders."],
 ]

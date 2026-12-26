@@ -1,6 +1,6 @@
 class_name UiStrip
 extends Control
-## The six stations, always at the bottom right. The number is the key.
+## The seven stations, always at the bottom right. The number is the key.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")

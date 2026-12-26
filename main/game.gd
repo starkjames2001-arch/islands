@@ -2,9 +2,9 @@ class_name Game
 extends Node3D
 ## Joins the war, the 3D world, the bridge, the sound and the UI. Owns the input, the camera and the state.
 
-const INDOOR := ["bridge", "helm", "engine"] ## the camera is in the room
+const INDOOR := ["bridge", "helm", "engine", "crew"] ## the camera is in the room
 const LOOK := ["bridge", "helm", "weapons", "vehicles"] ## the mouse turns the view
-const KEYS := {KEY_1: "helm", KEY_2: "map", KEY_3: "hangar", KEY_4: "weapons", KEY_5: "vehicles", KEY_6: "engine"}
+const KEYS := {KEY_1: "helm", KEY_2: "map", KEY_3: "hangar", KEY_4: "weapons", KEY_5: "vehicles", KEY_6: "engine", KEY_7: "crew"}
 const GAS: Array[float] = [-0.3, 0.0, 0.33, 0.66, 1.0] ## steps of the engine lever
 const SAVE_FILE := "user://war.json"
 const GLIDE := 0.32 ## seconds of the way between the bridge and a console
@@ -581,11 +581,11 @@ func _camera(dt: float) -> void:
 		var from := _from
 		cam.global_transform = room * from.interpolate_with(goal, k)
 		cam.near = 0.05
-		want_fov = Bridge.FOV if _next in ["map", "hangar", "engine"] else base_fov
+		want_fov = Bridge.FOV if _next in ["map", "hangar", "engine", "crew"] else base_fov
 	elif mode in INDOOR:
 		cam.global_transform = room * _room_cam()
 		cam.near = 0.05
-		if mode == "engine":
+		if mode in ["engine", "crew"]:
 			want_fov = Bridge.FOV
 		elif zoomed:
 			want_fov = 24.0

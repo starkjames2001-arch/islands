@@ -56,6 +56,7 @@ static func view(from: Vector3, to: Vector3) -> Transform3D:
 
 
 static func station(id: String) -> Dictionary:
+	if id == "crew": id = "engine" # the crew list is on the screen of Engineering, until the ship has its own place for it
 	for s in STATIONS: if s.id == id: return s
 	return {}
 

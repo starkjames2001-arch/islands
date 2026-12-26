@@ -259,10 +259,11 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 			u.lock = true
 			u.ph = "park"
 			return
-	u.hp = minf(u.hp_max, u.hp + 7.0 * Sim.DT)
-	u.air = minf(d.air, u.air + 8.0 * Sim.DT)
+	var dt := Sim.DT * CrewRules.deck_rate(s, u)
+	u.hp = minf(u.hp_max, u.hp + 7.0 * dt)
+	u.air = minf(d.air, u.air + 8.0 * dt)
 	if d.ammo > 0.0:
-		u.ammo = minf(d.ammo, u.ammo + 0.11 * d.ammo * Sim.DT)
+		u.ammo = minf(d.ammo, u.ammo + 0.11 * d.ammo * dt)
 	if u.hand != null:
 		if u.hand.get("gas", 0.0) > 0.0 and u.air > d.air * 0.5 and (d.ammo <= 0.0 or u.ammo >= 1.0):
 			_take_off(s, u)

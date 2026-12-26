@@ -15,7 +15,7 @@ The game is made with [Godot 4.7](https://godotengine.org/download/).
 | --- | --- |
 | Mouse | look, aim, point at things |
 | W A S D | walk, steer the ship, drive, fly, move the map |
-| 1 to 6 | helm, map, hangar, weapons, vehicles, power |
+| 1 to 7 | helm, map, hangar, weapons, vehicles, power, crew |
 | E | use the console in front of you, or leave a station |
 | Esc | one step back, then pause |
 | F (helm) | sail to the island that you look at |

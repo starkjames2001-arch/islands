@@ -8,7 +8,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
    The only thing that is always there is a thin top line: Parts, Fuel, Units, time, speed, danger.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
    Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
-   1 to 6 = stations. Tab = next vehicle. Space = pause. All else is a button on the screen of the station.
+   1 to 7 = stations. Tab = next vehicle. Space = pause. All else is a button on the screen of the station.
 3. **One order model.** Select, then right click on the target. The game picks the right order from what is under the
    pointer: water or own land = move, enemy = attack, free or enemy island = attack and take it, own carrier = come back.
    Units that are still inside the carrier can be selected and ordered too. They launch alone. There is no separate launch step.
@@ -31,6 +31,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. R = send it home |
 | 6 | Engineering | pointer | Power and repair |
+| 7 | Crew | pointer | See the 24 people and what they do. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
 
 ## Map: one zoom from chart to battle
 The real 3D world seen from above, with one continuous zoom. Far away it reads like a chart (icons, names, range circles).

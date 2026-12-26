@@ -116,6 +116,7 @@ static func hit_part(s: Sim, e: Ent, dmg: float, from: Ent) -> bool:
 static func hurt_part(s: Sim, e: Ent, key: String, n: float) -> void:
 	var part: Dictionary = e.sys[key]
 	part.hp = maxf(0.0, part.hp - n)
+	CrewRules.hit(s, e, key, n)
 	if part.hp <= 0.0 and not part.out:
 		part.out = true
 		s.emit("system", {"side": e.side, "key": key})
