@@ -126,31 +126,63 @@ All have `text`: a finished sentence for the player. No `say` comes with them. A
 | `learned` | who, name, job, text: ready for the new job |
 
 ### Balance
-`godot --headless --path . --script tests/balance.gd -- normal 1 16`: the computer plays both sides and builds with `ShipBrain`. `bare_normal`: it does not build. `normal@gun` (`plane`, `yard`, `none`): the plan for the upgrades, else the seed chooses. Results: 
+**1. What each upgrade does** (measured 2026-12-26 with `tests/measure.gd`; no wars, so nearly no luck in it). All ships have the same equipment; only the upgrades differ. 1.35 = 35% more than the same ship without upgrades. Empty = no difference.
 
-With upgrades and posts, level normal, seeds 1 to 12 (`none`: 1 to 18):
+| Ship | Deck gun near | Salvos far | Anti-air | Damage of 4 planes | Tanks a minute | Hull repair | Equipment built | Speed | Speed with heavy armour | Fuel burnt | Sight | Air time |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| none, real units | 2291 a min | 515 a min | 756 a min | 543 a min | 6.5 | 270 a min | 21 in 10 min | 63 s for 1000 m | 87 s | 4.5 a min | 270 m | 124 s |
+| Shell workshop | 1.17 | 1.17 | 1.15 | | | 0.80 | 0.85 | | | | | |
+| Dock workshop | | | | | | 1.43 | 1.20 | | | | | |
+| Race engine | | | | | | | | 1.17 | 1.18 | 1.44 | | |
+| Tug engine | | | | | | | | 0.91 | 1.15 | | | |
+| Twin barrel | 1.34 | 1.34 | | | | | | 0.94 | 0.94 | | | |
+| Long barrel | 0.91 | 1.25 | | | | | | | | | | |
+| Gun radar | | | 1.40 | | | | | | | | 0.85 | |
+| Search radar | | | 0.80 | | | | | | | | 1.19 | |
+| Flight store | | | | 1.25 | | | | | | | | |
+| Assembly line | | | | | 1.37 | | | | | | | |
+| Plane tanks | | | | | | | | 0.96 | 0.96 | | | 1.23 |
+| Ship tanks | | | | | | | | | | 0.60 | | 0.77 |
+| **Gun ship**, 4 | **1.87** | **1.93** | **2.01** | | | 0.80 | 0.85 | 1.10 | 1.12 | 1.44 | 0.85 | |
+| **Plane ship**, 4 | 0.91 | 1.25 | 0.80 | **1.88** | | | | 0.96 | 0.96 | | 1.19 | 1.23 |
+| **Yard ship**, 4 | | | | | **1.91** | 1.43 | 1.20 | 0.91 | 1.15 | 0.60 | | 0.77 |
 
-| Plan | With upgrades | The same things without upgrades (`gun0` ...) |
-|---|---|---|
-| gun | 10 of 12 | 9 of 12 |
-| yard | 7 of 12 | 8 of 12 |
-| plane | 6 of 12 | 8 of 12 |
-| all three | 23 of 36 (64%) | 25 of 36 (69%) |
-| `none` (the old plan) | | 12 of 18 (67%) |
+- With 3 upgrades the main number of each role is the same as with 4.
+- **Faster work on the deck does not give more starts.** Four planes with one target start 4.5 times a minute with any upgrade: they wait until the others have landed. So the plane upgrades also give damage. The faster work helps a pilot who flies alone.
 
-**What this says, and what not:** one row of 12 wars can be wrong by 28 points, the sums of 36 by 16. No upgrade effect can be seen in these wars, and the difference between the roles is not proved.
-The computer wins more than before because it now shares the power well, builds the large engine before the heavy gun, and fires salvos at far targets. Without the far salvos it won 11 of 32. It uses planes badly, so the plane ship is probably better for a person.
+**2. Goods that the player has not spent**, average of wars that still go on, normal, seeds 1 to 18. Before: 20 Steel for each upgrade and 4.8 Fuel on board. After: rising prices and 6 Fuel. The levels were the same in both.
 
-Before upgrades and posts (0.7.1):
-
-| Level | Won | Usual length | Places in use at the end |
+| Minute | Steel | Manpower | Fuel |
 |---|---|---|---|
-| easy | 14 of 16 | 12 to 22 min | 3 to 11 |
-| normal | 28 of 48 | 15 to 32 min, average about 28 | 8 on average, 10 in wins |
-| hard | 4 of 16 | 10 to 37 min | 2 to 12 |
-| normal, builds nothing | 5 of 16 | 15 to 32 min | |
+| 5 | 19 → 12 | 8 → 3 | 4 → 4 |
+| 10 | 17 → 16 | 32 → 27 | 8 → 6 |
+| 15 | 30 → 14 | 27 → 26 | 24 → 20 |
+| 20 | 54 → 26 | 43 → 42 | 46 → 42 |
+| 25 | 90 → 29 | 78 → 80 | 101 → 52 |
+| 30 | 187 → 69 | 136 → 129 | 155 → 86 |
 
-Seeds 1 to 32 of normal were used to choose the numbers (19 won). Seeds 33 to 48 were only measured (9 won). With 16 wars a result can be wrong by 12 points or more.
+(18 wars at minute 5, 9 to 10 at minute 30. In "after" the prices were 3, 6, 9, 12 Manpower; now 3, 8, 13, 18.)
+
+With the levels of today, seeds 100 to 143, 72 wars: Steel 8, 12, 22, 41, 56, 122. Manpower 6, 7, 10, 18, 25, 49. Fuel 7, 32, 57, 94, 136, 205 (minute 5 to 30). The enemy takes the islands with people sooner, so now Manpower is what the player lacks, and Fuel is left over.
+
+**3. Wars.** `godot --headless --path . --script tests/balance.gd -- normal 1 16`: the computer plays both sides and builds with `ShipBrain`. `bare_normal`: it does not build. `normal@gun` (`plane`, `yard`, `none`): the plan for the upgrades, else the seed chooses. `gun0`: the same things without upgrades.
+
+Final check with today's numbers, on seeds that were not used to choose them (2026-12-26):
+
+| Level | Seeds | Won | 95% range |
+|---|---|---|---|
+| easy | 100 to 114 | 12 of 15 (80%) | 55 to 93% |
+| normal, plan by the seed | 100 to 129 | 14 of 30 (47%) | 30 to 64% |
+| hard | 100 to 114 | 4 of 15 (27%) | 11 to 52% |
+
+| Plan, normal | Seeds 100 to 129 (by the seed) | Seeds 130 to 143 (the same for each plan) | Together |
+|---|---|---|---|
+| gun | 6 of 12 | 9 of 14 | 15 of 26 (58%) |
+| plane | 7 of 9 | 2 of 14 | 9 of 23 (39%) |
+| yard | 1 of 9 | 6 of 14 | 7 of 23 (30%) |
+
+**What this says, and what not:** one row of about 25 wars can be wrong by 20 points. The two samples of the plane ship do not agree (78% and 14%). The 28 points between gun and yard are more than we want, but they are hardly proved, and they come mostly from the order in which `ShipBrain` builds: in most of these wars it lost or won before the ship had its role (about minute 21, in 22 of 72 wars). So this is not a comparison of the roles. For that see table 1.
+The levels were chosen on seeds 1 to 30. The result changes much with small steps of `grab` and `trickle` in `Rules.LEVELS`: these two decide who gets the islands with people first.
 
 ## On the ship (`ship/slots.gd`)
 `ShipSlots.AT`: the box of each place, and where the player stands to choose. At each place there is a sign with its name. E opens the choice for this place.

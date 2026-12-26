@@ -46,7 +46,7 @@ Order: `Sim.set_job(side, island, job)`. It returns "" or the reason why not. Ea
   the boats the most (at least 4 goods each minute) becomes the port, never the front island. At most one change in 120 s. It builds no gun above the limit.
 - **The leader** (`Leader.WORTH`) likes a port that she has seen (+0.6), and wants Fuel more when it is low (below 15) and less than her Steel can use.
   More weight for Fuel, or at all times below 30, cost the test player most of its wars (3 of 24 won).
-- Balance, normal, wars won by the test player: mix of jobs 12 of 24, all Supply 11 of 24, all Stronghold 5 of 24 (seeds 1 to 24). Mix on new seeds 25 to 48: 10 of 24.
+- Balance with the levels before 2026-12-26, normal, wars won by the test player: mix of jobs 12 of 24, all Supply 11 of 24, all Stronghold 5 of 24 (seeds 1 to 24). Mix on new seeds 25 to 48: 10 of 24.
   A result of 24 wars can be wrong by 20 points. Compare: `tests/balance.gd -- normal 1 6 supply`.
 - Tests: `tests/test_roles.gd`. Pictures: `map_jobs*` of `ui/dev/shots.tscn`.
 
