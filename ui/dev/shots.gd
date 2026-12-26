@@ -1,0 +1,221 @@
+extends Node3D
+## Shows each screen with believable data over a simple sea, and saves pictures.
+## gshot <project> res://ui/dev/shots.tscn -- out=/tmp/w/ui only=map,hangar text=100
+
+var ui: Ui
+var sim: UiMockSim
+var cam: Camera3D
+var out := "/tmp/w/ui"
+var only: PackedStringArray = []
+var tag := ""
+var view := {}
+var boxes := {}
+
+
+func _ready() -> void:
+	var text := 100
+	for a in OS.get_cmdline_user_args():
+		var p := a.split("=")
+		if p[0] == "out": out = p[1]
+		if p[0] == "only": only = p[1].split(",")
+		if p[0] == "text": text = int(p[1])
+		if p[0] == "tag": tag = p[1]
+		if p[0] == "size":
+			var s := p[1].split("x")
+			get_window().mode = Window.MODE_WINDOWED
+			get_window().size = Vector2i(int(s[0]), int(s[1]))
+	DirAccess.make_dir_recursive_absolute(out)
+	sim = UiMockSim.new()
+	_world()
+	ui = Ui.new()
+	add_child(ui)
+	if text != 100:
+		UiTheme.k = text / 100.0
+		ui._build()
+	ui.setup(sim)
+	ui.goals.now = 7
+	for i in 80: # some income, for the rates in the top line
+		sim.step()
+		if i % 20 == 0: ui.refresh()
+	view = {"camera": cam, "speed": 1, "gas": 0.66, "rudder": 0.3, "autopilot": "", "station_near": "", "driven": null, "aim_target": null, "look_island": null, "top": {},
+		"project": func(x: float, y: float, z: float) -> Variant:
+			var p := Vector3(x, y, z)
+			return null if cam.is_position_behind(p) else cam.unproject_position(p),
+		"height": func(x: float, z: float) -> float: return 8.0 if ui.island_at(x, z) else 0.0,
+		"ground": func(s: Vector2) -> Variant:
+			var o := cam.project_ray_origin(s)
+			var d := cam.project_ray_normal(s)
+			if d.y >= -0.001: return null
+			var q := o - d * (o.y / d.y)
+			return Vector2(q.x, q.z)}
+	await _run()
+	get_tree().quit()
+
+
+func _world() -> void:
+	var e := WorldEnvironment.new()
+	e.environment = Environment.new()
+	e.environment.background_mode = Environment.BG_COLOR
+	e.environment.background_color = Color("a9c0cc")
+	e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.environment.ambient_light_color = Color("8fa5b0")
+	add_child(e)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	add_child(sun)
+	_mesh(PlaneMesh.new(), Color("2c5a72"), Vector3(1200, 0, 800), Vector3(4500, 1, 4500))
+	for i in sim.islands:
+		var c := CylinderMesh.new()
+		c.top_radius = i.r * 0.8
+		c.bottom_radius = i.r * 1.02
+		c.height = 12
+		c.radial_segments = 14
+		_mesh(c, Color("8d9a63"), Vector3(i.x, 3, i.z))
+		var h := CylinderMesh.new()
+		h.top_radius = i.r * 0.12
+		h.bottom_radius = i.r * 0.4
+		h.height = 26
+		h.radial_segments = 7
+		_mesh(h, Color("7d7f6a"), Vector3(i.x - i.r * 0.2, 16, i.z - i.r * 0.2))
+	for u in sim.units:
+		if u.deck: continue
+		var b := BoxMesh.new()
+		b.size = Vector3(100, 14, 26) if u.type == "carrier" else Vector3(u.r * 2, 2.5, u.r * 1.2)
+		var m := _mesh(b, Color("8b949a") if u.side == 0 else Color("6b4a48"), Vector3(u.x, u.alt + (7 if u.type == "carrier" else 9 if u.type == "tank" else 1), u.z))
+		m.rotation.y = -u.a
+		boxes[u.id] = m
+	for b in sim.buildings:
+		var q := BoxMesh.new()
+		q.size = Vector3(9, 9, 9)
+		_mesh(q, Color("9a9488"), Vector3(b.x, 12, b.z))
+	cam = Camera3D.new()
+	cam.far = 6000
+	add_child(cam)
+
+
+func _mesh(m: PrimitiveMesh, c: Color, at: Vector3, s := Vector3.ONE) -> MeshInstance3D:
+	var i := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	i.mesh = m
+	i.material_override = mat
+	i.position = at
+	i.scale = s if m is not PlaneMesh else s / 2
+	add_child(i)
+	return i
+
+
+func above(x: float, z: float, h: float) -> void:
+	cam.fov = 50
+	cam.position = Vector3(x, h, z + h * 0.35)
+	cam.look_at(Vector3(x, 0, z))
+
+
+func eye(p: Vector3, a: float, pitch := -0.05, fov := 65.0) -> void:
+	cam.fov = fov
+	cam.position = p
+	cam.look_at(p + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)))
+
+
+func shot(name: String, mouse := Vector2(-1, -1)) -> void:
+	if only.size() and name not in only: return
+	ui.map.inside = mouse.x >= 0
+	if mouse.x >= 0: ui.map.mouse = mouse
+	for i in 4:
+		ui.sync(0.05, view)
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [out, name, tag])
+
+
+func _run() -> void:
+	var c := ui.carrier()
+	var cinder: Object = sim.island("cinder")
+	var foundry: Object = sim.island("foundry")
+	# title and menus
+	eye(Vector3(120, 45, 820), -0.7, -0.12)
+	ui.can_continue = true
+	ui.mode = "title"
+	await shot("title")
+	for p in ["levels", "settings", "help"]:
+		ui.menu.open(p)
+		await shot(p)
+	ui.mode = "pause"
+	await shot("pause")
+	sim.over = {"win": true, "t": 2310.0}
+	ui.mode = "end"
+	await shot("end")
+	sim.over = null
+	# bridge
+	eye(Vector3(c.x, 30, c.z), -0.55)
+	ui.mode = "bridge"
+	view.station_near = "map"
+	view.look_island = cinder
+	await shot("bridge")
+	view.station_near = ""
+	ui.mode = "helm"
+	await shot("helm")
+	# map
+	ui.mode = "map"
+	above(1200, 800, 1750)
+	await shot("map_far")
+	ui.toast("Your carrier is under fire.", "danger")
+	ui.toast("Pump ready on Saltmarsh.", "good", sim.island("saltmarsh"))
+	above(560, 760, 760)
+	ui.open_island("cinder")
+	await shot("map_ours")
+	ui.open_island("foundry")
+	await shot("map_enemy")
+	var ids := []
+	for u in ui.mine:
+		if u.type == "tank" and not ui.aboard.has(u.id): ids.append(u.id)
+	ui.select(ids)
+	await shot("map_units", cam.unproject_position(Vector3(foundry.x + 30, 0, foundry.z + 50)))
+	ui.select([ids[1]])
+	await shot("map_one", Vector2(600, 600))
+	above(720, 850, 130)
+	ui.select(ids)
+	await shot("map_near", Vector2(560, 300))
+	ui.select([])
+	ui.select([c.id])
+	above(c.x, c.z, 400)
+	await shot("map_carrier")
+	ui.select([])
+	ui.toasts.reset()
+	# hangar
+	ui.mode = "hangar"
+	eye(Vector3(c.x - 100, 60, c.z + 80), -0.75, -0.35)
+	await shot("hangar")
+	ui.mode = "engine"
+	await shot("engine")
+	# weapons
+	ui.mode = "weapons"
+	var foe: Ent = null
+	for u in sim.units:
+		if u.side == 1 and u.type == "gunboat": foe = u
+	eye(Vector3(foe.x - 130, 22, foe.z + 60), atan2(-60, 130) + 0.03, -0.11, 40)
+	view.aim_target = foe
+	view.look_island = null
+	c.cd = 0.4
+	var m := Ent.new()
+	m.kind = "missile"; m.side = 1; m.x = c.x + 420; m.z = c.z - 260; m.a = atan2(260, -420)
+	sim.missiles.append(m)
+	await shot("weapons")
+	sim.missiles.clear()
+	# vehicles
+	ui.mode = "vehicles"
+	var tank := ui.ent(ids[0])
+	view.driven = tank
+	tank.ta = -0.2
+	tank.cd = 0.5
+	view.aim_target = null
+	eye(Vector3(tank.x - 16, 20, tank.z + 6), -0.3, -0.12, 60)
+	await shot("vehicles")
+	var scout: Ent = null
+	for u in sim.units:
+		if u.type == "scout" and u.alt > 0: scout = u
+	view.driven = scout
+	eye(Vector3(scout.x - 24, 68, scout.z + 10), -0.5, -0.12, 60)
+	await shot("drone")
+	view.top = {"spot": {"zoom": 4.2, "aim": 0.7, "target": foe, "dist": 312.0}}
+	eye(Vector3(foe.x + 110, 60, foe.z - 60), atan2(60, -110), -0.44, 26)
+	await shot("camera")

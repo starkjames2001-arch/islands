@@ -1,0 +1,334 @@
+class_name UiMenu
+extends Control
+## Title, pause, settings, how to play and the end of the war. One column at the left, the 3D view behind it.
+
+const T := preload("res://ui/theme.gd")
+const K := preload("res://ui/kit.gd")
+const LEVELS := [
+	["easy", "Easy", "The enemy is slow. Good for your first war."],
+	["normal", "Normal", "A fair fight. The enemy attacks after ten minutes."],
+	["hard", "Hard", "The enemy builds fast and fires three missiles at once."],
+]
+const HELP := [
+	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
+	["take", "Take islands", "Tanks take an island. A pump then makes Parts, Fuel or Food, and barges bring it to your ship."],
+	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
+	["bridge", "Stations", "Keys 1 to 6 open the stations. E or Esc goes back to the bridge."],
+	["vehicles", "Drive", "W A S D moves, the mouse aims, click fires. Tab takes the next vehicle."],
+	["pause", "Time", "Space stops the time. You can still give orders."],
+]
+
+var ui: Ui
+var page := ""
+var shade: Shade
+var dim: ColorRect
+var col: VBoxContainer
+var _first: Control
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	dim = ColorRect.new()
+	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	dim.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(dim)
+	shade = Shade.new()
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	shade.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var m := MarginContainer.new()
+	m.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	m.add_theme_constant_override("margin_left", 96)
+	m.add_theme_constant_override("margin_top", 30)
+	m.add_theme_constant_override("margin_bottom", 30)
+	m.add_theme_constant_override("margin_right", 40)
+	m.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(m)
+	col = K.col(6)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	var s := K.scroll(col)
+	s.follow_focus = true
+	col.size_flags_vertical = SIZE_EXPAND_FILL
+	m.add_child(s)
+
+
+func rebuild() -> void:
+	if visible:
+		open(page)
+
+
+func open(p: String) -> void:
+	page = p
+	if not col:
+		return
+	K.clear(col)
+	_first = null
+	dim.color = Color(T.BG, 0.0 if ui.mode == "title" else 0.45)
+	shade.reach = 0.74 if p in ["", "leave"] else 0.92
+	shade.queue_redraw()
+	match p:
+		"settings":
+			_settings()
+		"help":
+			_help()
+		"levels":
+			_levels()
+		"leave":
+			_leave()
+		_:
+			match ui.mode:
+				"pause":
+					_pause()
+				"end":
+					_end()
+				_:
+					_title()
+	if _first and visible:
+		_take_focus.call_deferred()
+
+
+func _take_focus() -> void:
+	if is_instance_valid(_first) and _first.is_inside_tree():
+		_first.grab_focus()
+
+
+func _btn(text: String, icon: String, act: Callable, main := false) -> Button:
+	var b := K.button(text, icon, "MainButton" if main else "MenuButton2", func(): ui.sound.emit("click"); act.call())
+	b.focus_mode = FOCUS_ALL
+	b.custom_minimum_size = Vector2(320, T.u(54))
+	b.icon = UiIcons.tex(icon, 22)
+	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	b.add_theme_font_size_override("font_size", T.fs(21))
+	b.add_theme_constant_override("h_separation", 14)
+	col.add_child(b)
+	if main or _first == null:
+		_first = b
+	return b
+
+
+func _h1(text: String, size := 44.0) -> void:
+	col.add_child(K.label(text, size, T.TEXT, "title"))
+
+
+func _title() -> void:
+	_h1("Standing Orders", 92)
+	col.add_child(K.label("One carrier. Twelve islands. Sink the other one.", 21, T.TEXT))
+	col.add_child(K.gap(34))
+	if ui.can_continue:
+		_btn("Continue", "play", func(): ui.continue_saved.emit(), true)
+	_btn("New war", "take", func(): open("levels"), not ui.can_continue)
+	_btn("How to play", "map", func(): open("help"))
+	_btn("Settings", "gear", func(): open("settings"))
+	_btn("Quit", "power", func(): ui.quit_game.emit())
+
+
+func _levels() -> void:
+	_h1("New war")
+	if ui.can_continue:
+		col.add_child(K.label("Your saved war ends when you start a new one.", 17, Color("e8c25a")))
+	col.add_child(K.gap(12))
+	for l in LEVELS:
+		var b := _btn("", "", func(): ui.start.emit(l[0]), l[0] == "easy")
+		b.icon = null
+		b.custom_minimum_size = Vector2(520 * maxf(1, T.k), T.u(78))
+		var on: bool = l[0] == "easy"
+		if not on:
+			b.theme_type_variation = ""
+		var v := K.col(0, [K.label(l[1], 24, T.ON_ORANGE if on else T.TEXT, "title"), K.label(l[2], 17, T.ON_ORANGE if on else T.MUTED, "medium" if on else "text")])
+		v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 0)
+		v.offset_left = 20
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		b.add_child(v)
+	col.add_child(K.gap(12))
+	_back()
+
+
+func _pause() -> void:
+	_h1("Paused", 56)
+	col.add_child(K.gap(14))
+	_btn("Resume", "play", func(): ui.resume_game.emit(), true)
+	_btn("Settings", "gear", func(): open("settings"))
+	_btn("How to play", "map", func(): open("help"))
+	_btn("Main menu", "home", func(): open("leave"))
+
+
+func _leave() -> void:
+	_h1("Leave this war?")
+	col.add_child(K.label("The game saves it. You can continue later.", 19, T.MUTED))
+	col.add_child(K.gap(14))
+	_btn("Save and leave", "home", func(): ui.main_menu.emit(), true)
+	_back()
+
+
+func _back() -> void:
+	_btn("Back", "back", func(): open(""))
+
+
+func _help() -> void:
+	_h1("How to play")
+	col.add_child(K.gap(8))
+	for h in HELP:
+		var t := K.wrap(h[2], 18, T.TEXT)
+		t.custom_minimum_size.x = 600 * maxf(1, T.k * 0.9)
+		var r := K.row(18, [K.icon(h[0], 30, T.ORANGE_HI), K.col(0, [K.label(h[1], 21, T.TEXT, "title"), t])])
+		col.add_child(r)
+		col.add_child(K.gap(4 if T.k < 1.2 else 0))
+	_back()
+
+
+func _end() -> void:
+	var o = ui.sim.over if ui.sim else null
+	var win: bool = o != null and o.win
+	_h1("The sea is yours" if win else "Your carrier sank", 68)
+	col.add_child(K.label("You sank the enemy carrier." if win else "The enemy won this war. Scout early, and keep your ship away from gun towers.", 20, T.MUTED))
+	col.add_child(K.gap(18))
+	if ui.sim:
+		var held := 0
+		for i in ui.sim.islands:
+			held += int(i.owner == 0)
+		var rows := [["Time", K.clock(o.t if o else ui.sim.t)], ["Islands that you hold", "%d of %d" % [held, ui.sim.islands.size()]], ["Units built", str(int(ui.sim.sides[0].built))], ["Units lost", str(int(ui.sim.sides[0].lost))], ["Enemy units destroyed", str(int(ui.sim.sides[1].lost))]]
+		for r in rows:
+			var h := K.row(0, [K.grow(K.label(r[0], 19, T.MUTED)), K.label(r[1], 24, T.TEXT, "num")])
+			h.custom_minimum_size.x = 420 * maxf(1, T.k)
+			var box := K.col(6, [h, K.line()])
+			box.size_flags_horizontal = SIZE_SHRINK_BEGIN
+			col.add_child(box)
+	col.add_child(K.gap(20))
+	_btn("New war", "take", func(): open("levels"), true)
+	_btn("Main menu", "home", func(): ui.main_menu.emit())
+
+
+# ---------- settings ----------
+func _settings() -> void:
+	_h1("Settings")
+	col.add_child(K.gap(6))
+	_slider("Mouse speed", "mouse", 20, 300, 10, "%d%%")
+	_choice("Mouse up and down", "invert", [[false, "Normal"], [true, "Inverted"]])
+	_slider("Field of view", "fov", 55, 100, 5, "%d°")
+	_slider("Text size", "text", 90, 140, 10, "%d%%")
+	_slider("Main volume", "vol_main", 0, 100, 5, "%d%%")
+	_slider("Effects", "vol_fx", 0, 100, 5, "%d%%")
+	_slider("Sound of the room", "vol_room", 0, 100, 5, "%d%%")
+	_choice("Picture quality", "quality", [[0, "Low"], [1, "Medium"], [2, "High"]])
+	_choice("Window", "full_screen", [[true, "Full screen"], [false, "Window"]])
+	col.add_child(K.gap(10))
+	_back()
+
+
+func _setting_row(name: String, c: Control) -> void:
+	var l := K.label(name, 19)
+	l.custom_minimum_size.x = 230 * maxf(1, T.k)
+	c.custom_minimum_size = Vector2(360, T.BTN)
+	if c is HBoxContainer:
+		for q in c.get_children():
+			q.custom_minimum_size.y = T.BTN
+	var r := K.row(16, [l, c])
+	r.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	col.add_child(r)
+
+
+func _slider(name: String, key: String, lo: int, hi: int, step: int, form: String) -> void:
+	var s := Slider2.new()
+	s.lo = lo
+	s.hi = hi
+	s.step = step
+	s.form = form
+	s.value = ui.settings.get_value(key)
+	s.live = key != "text" # the text size builds all screens again, so wait until the mouse is up
+	s.moved.connect(func(v: int): ui.settings.put(key, v))
+	_setting_row(name, s)
+
+
+func _choice(name: String, key: String, list: Array) -> void:
+	var h := K.row(4)
+	for o in list:
+		var l := K.label(o[1], 18, T.TEXT, "medium")
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var c: UiCard = K.grow(UiCard.make(K.grow(l), Callable(), Vector2(8, 4)))
+		c.accent = T.ORANGE
+		c.selected = ui.settings.get_value(key) == o[0]
+		c.pressed.connect(func(_s):
+			ui.sound.emit("click")
+			ui.settings.put(key, o[0])
+			for q in h.get_children():
+				q.selected = q == c)
+		h.add_child(c)
+	_setting_row(name, h)
+
+
+class Slider2:
+	extends Control
+	signal moved(v: int)
+	var lo := 0
+	var hi := 100
+	var step := 5
+	var value := 50
+	var form := "%d"
+	var live := true
+	var _drag := false
+
+	func _ready() -> void:
+		focus_mode = FOCUS_ALL
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _track() -> float:
+		return size.x - 76 * T.k
+
+	func _set_to(v: int) -> void:
+		v = clampi(v, lo, hi)
+		if v != value:
+			value = v
+			queue_redraw()
+			if live or not _drag:
+				moved.emit(value)
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			if e.pressed:
+				_drag = true
+				_mouse(e.position.x)
+			elif _drag:
+				_drag = false
+				if not live:
+					moved.emit(value)
+		elif e is InputEventMouseMotion and _drag:
+			_mouse(e.position.x)
+		elif e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true):
+			accept_event()
+			_set_to(value + (step if e.is_action_pressed("ui_right", true) else -step))
+
+	func _mouse(x: float) -> void:
+		_set_to(lo + roundi((hi - lo) * clampf((x - 8) / (_track() - 16), 0, 1) / step) * step)
+
+	func _draw() -> void:
+		var w := _track()
+		var y := size.y / 2
+		var x := 8 + (w - 16) * float(value - lo) / (hi - lo)
+		draw_rect(Rect2(0, y - 3, w, 6), T.LINE)
+		draw_rect(Rect2(0, y - 3, x, 6), T.ORANGE)
+		draw_rect(Rect2(x - 7, y - 14, 14, 28), T.TEXT)
+		if has_focus():
+			draw_rect(Rect2(x - 10, y - 17, 20, 34), T.TEAL, false, 2)
+		UiDraw.text(self, Vector2(size.x, y), form % value, 20, T.TEXT, "num", 1)
+
+
+## Dark at the left, clear at the right. Drawn with corner colours, so there are no stripes.
+class Shade:
+	extends Control
+	var reach := 0.62
+
+	func _draw() -> void:
+		var w := size.x * reach
+		var x := []
+		var a := []
+		for i in 13:
+			x.append(w * i / 12.0)
+			a.append(0.94 * (1.0 - smoothstep(0.42, 1.0, i / 12.0)))
+		for i in 12:
+			var l := Color(T.BG, a[i])
+			var r := Color(T.BG, a[i + 1])
+			draw_polygon(PackedVector2Array([Vector2(x[i], 0), Vector2(x[i + 1], 0), Vector2(x[i + 1], size.y), Vector2(x[i], size.y)]), PackedColorArray([l, r, r, l]))
