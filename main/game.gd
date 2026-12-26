@@ -4,7 +4,6 @@ extends Node3D
 
 const INDOOR := ["bridge", "helm", "engine"] ## the camera is in the room
 const LOOK := ["bridge", "helm", "weapons", "vehicles"] ## the mouse turns the view
-const KEYS := {KEY_1: "helm", KEY_2: "map", KEY_3: "hangar", KEY_4: "weapons", KEY_5: "vehicles", KEY_6: "engine"}
 const GAS: Array[float] = [-0.3, 0.0, 0.33, 0.66, 1.0] ## steps of the engine lever
 const SAVE_FILE := "user://war.json"
 const GLIDE := 0.32 ## seconds of the way between the bridge and a console
@@ -305,13 +304,9 @@ func _set_mode(m: String) -> void:
 
 # ---------- input ----------
 
-func _down(a: Key, b: Key = KEY_NONE) -> float:
-	return 1.0 if Input.is_physical_key_pressed(a) or b != KEY_NONE and Input.is_physical_key_pressed(b) else 0.0
-
-
 ## x: left and right, y: forward and back
 func keys() -> Vector2:
-	return Vector2(_down(KEY_D, KEY_RIGHT) - _down(KEY_A, KEY_LEFT), _down(KEY_W, KEY_UP) - _down(KEY_S, KEY_DOWN))
+	return Vector2(float(Keys.down("right")) - float(Keys.down("left")), float(Keys.down("forward")) - float(Keys.down("back")))
 
 
 func firing() -> bool:
@@ -360,14 +355,20 @@ func _key(k: Key) -> bool:
 		return true
 	if mode in ["title", "pause", "end", "over"]:
 		return false
-	if KEYS.has(k):
-		enter(KEYS[k])
+	var act := Keys.action(k)
+	if act.begins_with("to_"):
+		enter(act.trim_prefix("to_"))
 		return true
-	match k:
-		KEY_SPACE:
+	match act:
+		"":
+			return false
+		"pause":
 			set_speed(0 if speed else _speed_before)
 			return true
-		KEY_E:
+		"help":
+			ui.show_keys(not ui.keys_on)
+			return true
+		"use":
 			if mode != "bridge":
 				enter("bridge")
 			elif near != "":
@@ -375,24 +376,24 @@ func _key(k: Key) -> bool:
 			else:
 				audio.ui("no")
 			return true
-		KEY_Z:
+		"decoys":
 			pilot.defend()
 			return true
-		KEY_W, KEY_UP, KEY_S, KEY_DOWN:
+		"forward", "back":
 			if mode == "helm":
-				_lever(1 if k in [KEY_W, KEY_UP] else -1)
+				_lever(1 if act == "forward" else -1)
 				return true
-		KEY_F:
+		"autopilot":
 			if mode == "helm":
 				_autopilot()
 				return true
-		KEY_TAB:
+		"next":
 			if mode == "vehicles":
 				pilot.next()
 			else:
 				enter("vehicles")
 			return true
-	return pilot.key(k)
+	return pilot.key(act)
 
 
 # ---------- the helm ----------
@@ -545,7 +546,7 @@ func _finish() -> void:
 
 func _walk(dt: float) -> void:
 	var k := keys()
-	var top := 4.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.0
+	var top := 4.6 if Keys.down("run") else 3.0
 	var want := Vector2(cos(yaw), sin(yaw)) * k.y + Vector2(-sin(yaw), cos(yaw)) * k.x
 	walk_speed = walk_speed.lerp(want.limit_length(1.0) * top, 1.0 - exp(-dt * 12.0))
 	var before := feet

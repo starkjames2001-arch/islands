@@ -107,7 +107,7 @@ func test_helm() -> void:
 	t.check(c.live, "live")
 	t.near(c.sp, 17.0, 0.5, "full speed")
 	t.check(fastest < 18.0, "no jump: %.1f" % fastest)
-	t.check(out[0] < 0.01, "the drone stands still on the deck: %.3f m" % out[0])
+	t.check(out[0] < 0.01, "the plane stands still on the deck: %.3f m" % out[0])
 	c.helm = null
 	t.check(_play(s, c, 1.0) < 18.5, "no jump after the helm")
 	t.same(s.sail_to(300.0, 900.0), "", "autopilot")

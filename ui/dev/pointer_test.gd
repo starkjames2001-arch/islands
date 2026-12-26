@@ -103,8 +103,11 @@ func _run() -> void:
 	n = c.queue.size()
 	await click(centre(ui.hangar.cards.tank[0]))
 	check("a build card builds", c.queue.size() == n + 1)
-	await press("Missiles")
-	check("a weapon chip changes the weapon", sim.sides[0].kit.tank == "missile")
+	n = c.queue.size()
+	await click(centre(ui.hangar.chips.tank.missile))
+	check("a weapon on the card changes the weapon and builds nothing", sim.sides[0].kit.tank == "missile" and c.queue.size() == n)
+	await click(centre(ui.hangar.cards.tank[2]))
+	check("the next tank has this weapon", c.queue[-1].kit == "missile")
 	ui.mode = "engine"
 	await tick()
 	var bar: Control = ui.engine.cols.engine.bar
@@ -124,6 +127,8 @@ func _run() -> void:
 	await tick()
 	await click(centre(ui.menu.col.get_child(4)))
 	check("a level starts a war", got.level in ["easy", "normal", "hard"])
+	await _keys()
+	await _groups()
 	await _sizes()
 
 	var t0 := Time.get_ticks_usec()
@@ -134,10 +139,87 @@ func _run() -> void:
 	print("FAILED: %d" % bad if bad else "all ok")
 
 
+func key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = down
+		send(e)
+	await tick()
+
+
+## The key page, and the card that H shows.
+func _keys() -> void:
+	ui.mode = "pause"
+	ui.menu.open("keys")
+	await tick()
+	await click(centre(ui.menu._keycaps.home))
+	await key(KEY_R)
+	check("a used key is shown as a conflict", Keys.key("home") == KEY_B and "Cruise missile" in ui.menu._note.text)
+	await key(KEY_ESCAPE)
+	check("Esc stops the change", ui.menu.listen == "" and ui.menu.page == "keys")
+	await click(centre(ui.menu._keycaps.home))
+	await key(KEY_J)
+	check("a key changes", Keys.key("home") == KEY_J and Keys.action(KEY_J) == "home" and Keys.action(KEY_B) == "")
+	check("hints and goals show the new key", Keys.fill("{home}") == "J" and ui.menu._keycaps.home.text == "J")
+	await click(centre(ui.menu._keycaps.home))
+	await key(KEY_R)
+	await key(KEY_R)
+	check("a second press swaps the two", Keys.key("home") == KEY_R and Keys.key("missile") == KEY_J)
+	var s := UiSettings.new()
+	Keys.own.clear()
+	s.load_file()
+	check("the keys are saved", Keys.key("home") == KEY_R and Keys.key("missile") == KEY_J)
+	await press("Reset all keys")
+	s.load_file()
+	check("reset brings the standard keys back", Keys.own.is_empty() and Keys.key("home") == KEY_B)
+	check("no two actions share a key", Keys.actions().all(func(a): return Keys.clash(a) == ""))
+	for id in Keys.PAGES:
+		for r in Keys.PAGES[id][1] + Keys.HINTS.get(id, []):
+			if "{" in Keys.fill(r[0]): check("a hint names an unknown action " + r[0], false)
+	for q in ui.goals.steps:
+		if "{" in Keys.fill(q.text): check("a goal names an unknown action " + q.text, false)
+	for m in ["helm", "map", "hangar", "engine", "weapons", "vehicles"]:
+		ui.mode = m
+		ui.show_keys(true)
+		await tick()
+		var r: Rect2 = ui.keycard.panel.get_global_rect()
+		check("the key card is on the screen: " + m, ui.keycard.visible and ui.root.get_rect().encloses(r) and not r.intersects(ui.strip.panel.get_global_rect()))
+		ui.show_keys(false)
+		check("the goal shows one time: " + m, ui.top.goal.visible != ui.top.under.visible)
+	check("the key card closes", not ui.keycard.visible)
+	await click(centre(ui.strip.help))
+	check("the last cell of the strip opens it", ui.keys_on and ui.keycard.visible)
+	await click(centre(ui.strip.help))
+
+
+## Icons do not cover each other, and each one can still be clicked.
+func _groups() -> void:
+	ui.mode = "map"
+	ui.select([])
+	above(744, 848, 700)
+	await tick()
+	var all: Array = ui.map.marks + ui.map.blocks
+	var worst := 0.0
+	for i in all.size():
+		for j in i:
+			var over: Vector2 = all[i].half + all[j].half - (all[i].p - all[j].p).abs()
+			worst = maxf(worst, minf(over.x, over.y))
+	check("no icon covers another, worst %.1f" % worst, worst < 4.0)
+	for m in ui.map.marks.duplicate():
+		if m.e.side == 0 and m.list.size() > 1:
+			var want: int = m.list.size()
+			await click(m.p)
+			check("a click on a group of %d selects it" % want, ui.sel.size() == want)
+	ui.select([])
+
+
 ## All things to click must have 36 real pixels at 1280x720, that is 40.5 here.
 func _sizes() -> void:
-	for mode in ["map", "hangar", "engine", "pause"]:
-		ui.mode = mode
+	for mode in ["map", "hangar", "engine", "pause", "keys"]:
+		ui.mode = mode if mode != "keys" else "pause"
+		if mode == "keys": ui.menu.open("keys")
 		if mode == "map": ui.open_island("cinder")
 		await tick()
 		var small := []

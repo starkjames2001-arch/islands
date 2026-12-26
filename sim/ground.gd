@@ -83,7 +83,7 @@ static func _fight(s: Sim, u: Ent) -> void:
 		if follow(s, u):
 			u.stand_down()
 		return
-	# nobody drives after a drone, except with an order
+	# nobody drives after a plane, except with an order
 	if e != null and (kind == "attack" or not e.flies and e.kind != "missile"):
 		_chase(s, u, e, gap, d.range * (0.8 if u.type == "tank" else 0.9))
 		return

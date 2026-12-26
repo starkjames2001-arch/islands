@@ -1,6 +1,6 @@
 class_name UiStrip
 extends Control
-## The six stations, always at the bottom right. The number is the key.
+## The stations, always at the bottom right, each with its key. The last cell shows the keys of the station.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
@@ -8,6 +8,7 @@ const K := preload("res://ui/kit.gd")
 var ui: Ui
 var panel: PanelContainer
 var cells := {}
+var help: UiCard
 
 
 func _ready() -> void:
@@ -22,23 +23,31 @@ func _ready() -> void:
 	panel.add_child(h)
 	for i in Ui.STATIONS.size():
 		var s: Array = Ui.STATIONS[i]
-		var num := K.label(str(i + 1), 16, T.MUTED, "num")
+		var num := K.label(Keys.label("to_" + s[0]), 16, T.MUTED, "num")
 		var icon := K.icon(s[0], 20)
-		var name := K.label(s[2], 15, T.MUTED, "cond")
+		var name := K.label(s[2], 16, T.MUTED, "cond")
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var card := UiCard.make(K.col(-1, [K.row(5, [K.grow(K.gap()), num, icon, K.grow(K.gap())]), name]), func():
 			ui.sound.emit("click")
 			ui.station.emit(s[0]), Vector2(3, 3))
-		card.custom_minimum_size = Vector2(T.u(62), T.u(46))
-		card.tooltip_text = "%s (%d)" % [s[1], i + 1]
+		card.custom_minimum_size = Vector2(T.u(60), T.u(46))
+		card.tooltip_text = "%s (%s)" % [s[1], Keys.label("to_" + s[0])]
 		card.tab = true
 		card.look()
 		h.add_child(card)
 		cells[s[0]] = [card, [num, icon, name]]
+	var key := K.row(0, [K.grow(K.gap()), UiKeyCard.cap("{help}"), K.grow(K.gap())])
+	var word := K.label("Keys", 16, T.MUTED, "cond")
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help = UiCard.make(K.col(1, [key, word]), func(): ui.show_keys(not ui.keys_on), Vector2(3, 3))
+	help.custom_minimum_size = Vector2(T.u(48), T.u(46))
+	help.tooltip_text = "Show the keys of this station (%s)" % Keys.label("help")
+	h.add_child(help)
 	place()
 
 
 func look() -> void:
+	help.selected = ui.keys_on
 	for id in cells:
 		var on: bool = id == ui.mode
 		var c: Array = cells[id]

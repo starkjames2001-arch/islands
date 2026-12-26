@@ -17,6 +17,7 @@ func _ready() -> void:
 		parts = a[1].split(",")
 	DirAccess.make_dir_recursive_absolute(folder)
 	seed(5)
+	UiSettings.file = "user://test_play.cfg" # not the settings of the player
 	g = Game.new()
 	g.auto_pause = false
 	add_child(g)
@@ -209,7 +210,7 @@ func _play() -> void:
 	button(MOUSE_BUTTON_RIGHT, true)
 	button(MOUSE_BUTTON_RIGHT, false)
 	await frames(2)
-	want(g.pilot.spotting, "camera under the drone (scout health %.0f)" % u.hp)
+	want(g.pilot.spotting, "camera under the plane (hull %.0f)" % u.hp)
 	var foe: Ent = null
 	for b in g.sim.buildings:
 		if b.island == "foundry" and b.type == "tower":
@@ -225,7 +226,8 @@ func _play() -> void:
 	await shot("spot")
 	button(MOUSE_BUTTON_RIGHT, true)
 	button(MOUSE_BUTTON_RIGHT, false)
-	await tap(KEY_R)
+	await tap(KEY_B)
+	want(u.order.t != "move" or u.back, "B brings the plane home: %s" % u.order.t)
 	await tap(KEY_ESCAPE)
 	await settle("bridge")
 	await tap(KEY_ESCAPE)

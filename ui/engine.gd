@@ -1,6 +1,6 @@
 class_name UiEngine
 extends Control
-## Engineering: the ship from the side with its four systems, and one large power bar for each of them.
+## Power: the ship from the side with its four systems, and one large power bar for each of them.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
@@ -53,13 +53,13 @@ func place() -> void:
 func _col(k: String) -> Control:
 	var name := K.label(Rules.SYSTEMS[k].name, 20, T.TEXT, "title")
 	var value := K.label("", 26, T.TEXT, "num")
-	var what := K.label(Rules.SYSTEMS[k].text, 15, T.MUTED)
+	var what := K.label(Rules.SYSTEMS[k].text, 16, T.MUTED)
 	what.text = {"engine": "Top speed", "repair": "Repair speed", "radar": "The ship sees", "guns": "Loading speed"}[k]
 	var bar := Power.new()
 	bar.own = self
 	bar.key = k
 	bar.custom_minimum_size = Vector2(0, T.u(54))
-	var next := K.label("", 15, T.MUTED)
+	var next := K.label("", 16, T.MUTED)
 	var hp := UiBar.make(6)
 	var hurt := K.label("", 16, T.MUTED)
 	var c := K.grow(K.col(6, [K.row(8, [K.icon(ICON[k], 20, T.TEAL), K.grow(name), value]), bar, K.row(6, [K.grow(what), next]), K.gap(2), K.row(10, [hurt, hp])]))

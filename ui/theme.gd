@@ -5,14 +5,14 @@ extends RefCounted
 const BG := Color("10171b")
 const PANEL := Color(0.0627, 0.0902, 0.1059, 0.9)
 const PANEL_CARD := Color(0.0627, 0.0902, 0.1059, 0.95) ## over the map, where names would shine through
-const PANEL_SOFT := Color(0.0627, 0.0902, 0.1059, 0.72)
+const PANEL_SOFT := Color(0.0627, 0.0902, 0.1059, 0.82)
 const RAISED := Color("1c272d")
 const RAISED_HI := Color("26353c")
 const RAISED_LO := Color("0c1215")
 const LINE := Color("2f4148")
 const TEXT := Color("e6f2ef")
-const MUTED := Color("8fb8b2")
-const FAINT := Color("5d7a78")
+const MUTED := Color("b3d1cc")
+const FAINT := Color("7f9c99")
 const TEAL := Color("5cc9c0")
 const ORANGE := Color("e07b2a")
 const ORANGE_HI := Color("f19244")
@@ -33,9 +33,9 @@ static var k := 1.0 ## the text size setting, 0.9 to 1.4
 static var _fonts := {}
 
 
-## Font size after the text size setting. Nothing is smaller than 15 at 100%.
+## Font size after the text size setting. Nothing is smaller than 16.
 static func fs(n: float) -> int:
-	return roundi(n * k)
+	return maxi(16, roundi(n * k))
 
 
 ## A length that has to grow together with the text, for example the height of a row.
@@ -99,7 +99,7 @@ static func make() -> Theme:
 	t.set_stylebox("grabber_pressed", "VScrollBar", box(TEAL, Color.TRANSPARENT, 0, Vector2(3, 3)))
 	t.set_stylebox("panel", "TooltipPanel", box(BG, LINE, 1, Vector2(10, 6)))
 	t.set_color("font_color", "TooltipLabel", TEXT)
-	t.set_font_size("font_size", "TooltipLabel", fs(15))
+	t.set_font_size("font_size", "TooltipLabel", fs(16))
 	return t
 
 

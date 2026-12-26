@@ -1,8 +1,8 @@
 class_name Pilot
 extends RefCounted
-## The weapons station, driving of units, and the camera under a drone.
+## The weapons station, driving of units, and the camera under a plane.
 
-const SEE := {"scout": 520.0, "striker": 340.0} ## how far the camera of a drone sees
+const SEE := {"scout": 520.0, "striker": 340.0} ## how far the camera of a plane sees
 const AIM_TIME := 4.0 ## seconds until the deck gun knows the place
 const CAM_WIDE := 48.0
 const CAM_NEAR := 6.0
@@ -15,7 +15,7 @@ var _eye := Vector3.ZERO ## smooth place of the camera
 var _fresh := true
 var _lost := 0.0 ## seconds since the driven unit was lost
 
-# the camera under a drone
+# the camera under a plane
 var spotting := false
 var spot_fov := CAM_WIDE
 var spot_aim := 0.0
@@ -134,11 +134,21 @@ func _take(u: Ent) -> void:
 
 # ---------- keys ----------
 
-func key(k: Key) -> bool:
-	match k:
-		KEY_R:
-			if g.mode == "weapons" or g.mode == "vehicles" and spotting:
+func key(act: String) -> bool:
+	match act:
+		"missile":
+			if g.mode == "map":
+				g.ui.arm_missile()
+			elif g.mode == "vehicles" and not spotting and aimed == null:
+				g.ui.result("Point at an enemy first.")
+			elif g.mode in ["weapons", "vehicles"]:
 				_missile()
+			else:
+				g.ui.result(Keys.fill("Fire missiles from the weapons station ({to_weapons}) or the map ({to_map})."))
+			return true
+		"home":
+			if g.mode == "map":
+				g.ui.come_back()
 				return true
 			if g.mode == "vehicles":
 				var u := driven()
@@ -148,11 +158,10 @@ func key(k: Key) -> bool:
 					if g.ui.result(g.sim.command(0, l, c.x, c.z, c)):
 						g.ui.toast("%s returns to the carrier." % Ui.title(u), "info")
 				return true
-		KEY_G:
-			if g.mode == "weapons":
-				g.ui.result(g.sim.fire_torp(0, g.yaw))
-				return true
-		KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT: # after "send it home", a key takes the control again
+		"torpedo":
+			g.ui.result(g.sim.fire_torp(0, g.yaw) if g.mode == "weapons" else Keys.fill("Fire torpedoes from the weapons station ({to_weapons})."))
+			return true
+		"forward", "left", "back", "right": # after "send it home", a key takes the control again
 			if g.mode == "vehicles" and not spotting:
 				var u := driven()
 				if u and u.hand == null and not (u.app == 2 and not u.deck) and u.ph == "":
@@ -162,7 +171,7 @@ func key(k: Key) -> bool:
 	return false
 
 
-## Z: decoys against missiles, and a noisemaker against torpedoes.
+## Decoys against missiles, and a noisemaker against torpedoes.
 func defend() -> void:
 	var c := g.sim.carrier(0)
 	var torp := false
@@ -284,7 +293,7 @@ func control(dt: float) -> void:
 			return
 		if spotting:
 			if u.deck or u.back:
-				g.ui.toast("The drone flies home. The camera is off.", "warn")
+				g.ui.toast("The plane flies home. The camera is off.", "warn")
 				g.world.set_hidden(u.id, false)
 				spotting = false
 			else:
@@ -385,7 +394,7 @@ func _middle(e: Ent) -> Vector3:
 	return x + Vector3.UP * (7.0 if e.kind == "building" else 12.0 if e.type == "carrier" else 1.5)
 
 
-# ---------- the camera under a drone ----------
+# ---------- the camera under a plane ----------
 
 func _spot(u: Ent, dt: float) -> void:
 	aimed = null
@@ -431,7 +440,7 @@ func _spot(u: Ent, dt: float) -> void:
 			g.audio.ui("switch")
 		var p = g.ground_ray(eye, -g.cam.global_basis.z, 900.0)
 		spot_dist = Vector2(eye.x, eye.z).distance_to(p) if p != null else 0.0
-	# the drone flies circles around the place that the player watches
+	# the plane flies circles around the place that the player watches
 	_orbit_in -= dt
 	if _orbit_in < 0.0:
 		_orbit_in = 1.5

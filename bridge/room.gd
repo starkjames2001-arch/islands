@@ -425,7 +425,7 @@ func _hangar() -> void:
 	k.mat = 0.0
 	k.block(Vector3(0.24, 0.004, 0.24), Vector3(-0.82, 0.99, -1.08), CREAM, Vector3(0, 0, 0.35))
 	k.mat = 0.5
-	# side board with toggles, and the model of a drone
+	# side board with toggles, and the model of a plane
 	for s in [-1, 1]:
 		k.box(0.12, 1.0, 0.34, -0.06, 1.2, s * 1.55, 0x3f4a4f)
 		for i in 5: _lamp(panel(Vector3(-0.125, 1.35 + i * 0.17, s * 1.55 - 0.06), 0), [0x74d060, 0x74d060, 0xffa040, 0x74d060, 0xff5040][i], [1.0, 1.0, 0.5, 1.0, 0.0][i], 0.5, 0.05)
@@ -434,7 +434,7 @@ func _hangar() -> void:
 
 func _engineering() -> void:
 	_place(Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-4.4, 0, Z)))
-	_cabinet("engine", "ENGINEERING", 2.9, 1.9, 1.07, 960)
+	_cabinet("engine", "POWER", 2.9, 1.9, 1.07, 960)
 	# four power levers, dials, valves on pipes
 	for i in 4:
 		var z := -0.72 + i * 0.3

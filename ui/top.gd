@@ -14,6 +14,8 @@ var hull: Array
 var goal: Label
 var goal_icon: TextureRect
 var mid: Control
+var line: HBoxContainer
+var warned := {} ## "fuel" and "hull": the player got the message
 var clock: Label
 var sky: Label
 var sky_icon: TextureRect
@@ -33,12 +35,13 @@ func _ready() -> void:
 	bar = K.panel(Vector2(16, 0), T.PANEL_CARD)
 	bar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	add_child(bar)
-	var h := K.row(20)
+	var h := K.row(8)
+	line = h
 	bar.add_child(h)
-	parts = _item(h, "parts", "Parts: build units and buildings with them", T.ORANGE_HI)
-	fuel = _item(h, "fuel", "Fuel: engines, drones and missiles need it", Color("e8c25a"))
-	units = _item(h, "units", "Units, and the most that you can have. Farms give you more", T.GOOD)
-	hull = _item(h, "carrier", "Hull of your carrier", T.TEAL)
+	parts = _item(h, "parts", "Parts", "Parts: build units and buildings with them", T.ORANGE_HI)
+	fuel = _item(h, "fuel", "Fuel", "Fuel: engines, planes and missiles need it", Color("e8c25a"))
+	units = _item(h, "units", "Units", "Units, and the most that you can have. Farms give you more", T.GOOD)
+	hull = _item(h, "carrier", "Hull", "Hull of your carrier", T.TEAL)
 	goal_icon = K.icon("star", 16, T.ORANGE_HI)
 	goal = K.label("", 17, T.TEXT, "medium")
 	mid = K.grow(K.row(8, [K.grow(K.gap()), goal_icon, goal, K.grow(K.gap())]))
@@ -47,10 +50,12 @@ func _ready() -> void:
 	sky_icon = K.icon("clear", 18, T.MUTED)
 	sky = K.label("", 16, T.MUTED)
 	h.add_child(K.row(7, [sky_icon, sky]))
+	h.add_child(K.gap(0, 4))
 	clock = K.label("0:00", 18, T.TEXT, "num")
 	clock.custom_minimum_size.x = T.u(44)
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(clock)
+	h.add_child(K.gap(0, 4))
 	var seg := K.row(0)
 	h.add_child(seg)
 	for v in [0, 1, 2, 4]:
@@ -59,7 +64,7 @@ func _ready() -> void:
 		b.add_theme_font_override("font", T.font("num"))
 		if v == 0:
 			b.icon = UiIcons.tex("pause", 16)
-		b.tooltip_text = "Pause (Space)" if v == 0 else "Speed %dx" % v
+		b.tooltip_text = "Pause (%s)" % Keys.label("pause") if v == 0 else "Speed %dx" % v
 		for s in ["normal", "hover", "pressed", "hover_pressed"]:
 			var st: StyleBoxFlat = ui.root.theme.get_stylebox(s, "FlatButton").duplicate()
 			st.set_corner_radius_all(0)
@@ -93,14 +98,31 @@ func _line(to: Control, bg: Color) -> PanelContainer:
 	return p
 
 
-func _item(to: Control, icon: String, tip: String, color: Color) -> Array:
+func _item(to: Control, icon: String, name: String, tip: String, color: Color) -> Array:
 	var n := K.label("", 19, T.TEXT, "num")
-	var r := K.label("", 15, T.MUTED, "cond")
-	var h := K.row(6, [K.icon(icon, 18, color), n, r])
-	h.mouse_filter = MOUSE_FILTER_STOP
-	h.tooltip_text = tip
-	to.add_child(h)
-	return [n, r, h]
+	var r := K.label("", 16, T.MUTED, "cond")
+	var p := K.panel(Vector2(8, 0), Color.TRANSPARENT)
+	p.add_child(K.row(6, [K.icon(icon, 18, color), K.label(name, 16, T.MUTED), n, r]))
+	p.tooltip_text = tip
+	to.add_child(p)
+	return [n, r, p, 0]
+
+
+## level: 0 good, 1 low (yellow), 2 very low (red plate)
+func _alarm(item: Array, level: int) -> void:
+	if item[3] != level:
+		item[3] = level
+		item[2].add_theme_stylebox_override("panel", T.box(T.DANGER_BG if level == 2 else Color.TRANSPARENT, Color.TRANSPARENT, 0, Vector2(8, 0), 0))
+	K.tint(item[0], T.DANGER if level == 2 else Color("e8c25a") if level == 1 else T.TEXT)
+
+
+## A message, one time, until the value is good again.
+func _warn(key: String, low: bool, good: bool, words: String) -> void:
+	if low and not warned.get(key, false):
+		warned[key] = true
+		ui.toast(Keys.fill(words), "warn")
+	elif good:
+		warned[key] = false
 
 
 func place() -> void:
@@ -112,6 +134,7 @@ func place() -> void:
 func reset() -> void:
 	_was = {"parts": -1.0, "fuel": -1.0}
 	_gain = {"parts": [], "fuel": []}
+	warned.clear()
 
 
 ## What comes in, per minute of the war, measured over the last 30 seconds.
@@ -136,17 +159,20 @@ func refresh() -> void:
 		K.put(a[1][0], str(int(a[2])))
 		K.put(a[1][1], "+%d" % r if r > 0 else "")
 		a[1][1].visible = r > 0
-		K.tint(a[1][0], T.DANGER if a[2] < 3 else T.TEXT)
+	_alarm(parts, 1 if s.parts < 4 else 0)
+	_alarm(fuel, 2 if s.fuel < 5 else 1 if s.fuel < 10 else 0)
+	_warn("fuel", s.fuel < 5, s.fuel > 10, "Fuel is low. Hold an island that makes fuel, and build a pump there.")
 	var n: int = ui.sim.count(0)
 	var most := int(ui.sim.cap(0))
 	K.put(units[0], "%d / %d" % [n, most])
 	units[1].hide()
-	K.tint(units[0], Color("e8c25a") if n >= most else T.TEXT)
+	_alarm(units, 1 if n >= most else 0)
 	var c := ui.carrier()
 	var hp := c.hp / c.hp_max
 	K.put(hull[0], "%d%%" % ceili(100 * maxf(0, hp)))
 	hull[1].hide()
-	K.tint(hull[0], T.DANGER if hp < 0.4 else T.TEXT)
+	_alarm(hull, 2 if hp < 0.35 else 1 if hp < 0.65 else 0)
+	_warn("hull", hp < 0.35, hp > 0.5, "The hull is weak. Give power to Repair ({to_engine}).")
 	K.put(clock, K.clock(ui.sim.t))
 	var w: Dictionary = ui.sim.weather()
 	K.put(sky, w.name)
@@ -159,11 +185,19 @@ func refresh() -> void:
 			if speeds[v].get_theme_color(f) != col:
 				speeds[v].add_theme_color_override(f, col)
 	paused.visible = now == 0
-	# the goal moves under the line when the line has no room for it
-	var fits := UiDraw.width(ui.goals.text, 17, "medium") + 30 < mid.size.x
+	# the goal has one place: in the line, or under it when the line has no room. The word for the weather goes first
+	var need := UiDraw.width(ui.goals.text, 17, "medium") + 40
+	var room := size.x - 32 - UiDraw.width(sky.text, 16) - 7
+	for part: Control in line.get_children():
+		if part != mid:
+			room -= (part.get_combined_minimum_size().x if part != sky.get_parent() else sky_icon.get_combined_minimum_size().x) + 8
+	sky.visible = need < room
+	var fits := need < room + UiDraw.width(sky.text, 16) + 7
 	goal.visible = fits
 	goal_icon.visible = fits and ui.goals.text != ""
-	under.visible = not fits
+	if under.visible == fits:
+		under.visible = not fits
+		ui.hangar.place.call_deferred()
 	K.put(goal, ui.goals.text)
 	K.put(under_text, ui.goals.text)
 	var d := threat()
@@ -201,5 +235,5 @@ func threat() -> String:
 		return ""
 	var a := Rules.turn_diff(c.a, from[0])
 	var where := "ahead" if absf(a) < 0.6 else "behind you" if absf(a) > 2.5 else "on the right" if a > 0 else "on the left"
-	var help := "Press Z for decoys" if kind == "Missile" else "Turn the ship"
+	var help := Keys.fill("Press {decoys} for decoys") if kind == "Missile" else "Turn the ship"
 	return "%s %s, %d m. %s" % [kind, where, int(best / 10) * 10, help]

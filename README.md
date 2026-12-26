@@ -1,6 +1,6 @@
 # Standing Orders
 
-You command an aircraft carrier from its bridge. Take the islands, build tanks, boats and drones, and sink the enemy carrier.
+You command an aircraft carrier from its bridge. Take the islands, build tanks, boats and planes, and sink the enemy carrier.
 The game is made with [Godot 4.7](https://godotengine.org/download/).
 
 ## Play
@@ -16,15 +16,20 @@ The game is made with [Godot 4.7](https://godotengine.org/download/).
 | Mouse | look, aim, point at things |
 | W A S D | walk, steer the ship, drive, fly, move the map |
 | 1 to 6 | helm, map, hangar, weapons, vehicles, power |
+| H | show or hide the keys of the station |
 | E | use the console in front of you, or leave a station |
 | Esc | one step back, then pause |
 | F (helm) | sail to the island that you look at |
 | Click, then right click (map) | select units, then send them |
 | Tab | the next vehicle |
-| Right mouse button | zoom. In a drone: the camera under it, which aims the deck gun |
-| R, G, Z | missile, torpedo, decoys |
-| R (vehicle) | send the vehicle home |
+| Right mouse button | zoom. In a plane: the camera under it, which aims the deck gun |
+| R | cruise missile (weapons, vehicles, map) |
+| G | torpedo (weapons) |
+| Z | decoys |
+| B | bring it home: the vehicle that you drive, or the selected units on the map |
 | Space | pause or continue the time |
+
+All keys can be changed in *Settings > Change keys*. The menu page *Controls* lists all of them.
 
 The game saves the war by itself.
 
