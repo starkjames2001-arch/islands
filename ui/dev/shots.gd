@@ -328,6 +328,9 @@ func _run() -> void:
 	ui.show_keys(false)
 	# map
 	ui.mode = "map"
+	ui.supplies.toggle()
+	await shot("supplies")
+	ui.supplies.toggle()
 	above(1200, 800, 1750)
 	await shot("map_far")
 	ui.toast("Your carrier is under fire.", "danger")

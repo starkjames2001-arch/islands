@@ -164,7 +164,7 @@ func _wrecks() -> void:
 		if d > 600.0:
 			continue
 		var p = ui.project(w.x, 16, w.z)
-		if p == null or p.x < 60 or p.x > size.x - 60:
+		if p == null or _hidden(w.x, 6, w.z) or p.x < 60 or p.x > size.x - 60:
 			continue
 		var got: float = w.get("found", 0.0)
 		var words := "%s, %d Steel   %d m" % [w.get("name", "Wreck"), roundi(w.get("steel", 0.0)), roundi(d / 10) * 10]
@@ -184,16 +184,16 @@ func _isle(i: Object, o: Vector2, bold: bool) -> void:
 	if p == null or p.x < 60 or p.x > size.x - 60:
 		return
 	var d := Rules.dist(o.x, o.y, i.x, i.z)
-	if ui.mode == "vehicles" and d < i.r * 1.3:
+	if ui.mode == "vehicles" and d < i.r * 1.3 or _hidden(i.x, 12, i.z):
 		return
 	var far := "%d m" % (roundi(d / 10) * 10)
 	var h := 28.0 * T.k
 	var w := D.width(i.name, 18, "title") + D.width(far, 16, "cond") + 30
 	var r := Rect2(roundf(p.x - w / 2), roundf(clampf(p.y - h - 8, T.u(T.TOP) + 60, size.y * 0.7)), w, h)
-	if ui.mode == "bridge": # below the island: above it are the screens of the bridge
+	if ui.mode == "bridge": # below the island: above it are the screens of the bridge. But not on the consoles
 		var low = ui.project(i.x, 0, i.z)
 		if low != null:
-			r.position.y = roundf(clampf(low.y + 10, T.u(T.TOP) + 60, size.y * 0.7))
+			r.position.y = roundf(clampf(minf(low.y + 10, _sill(i) - h - 6), T.u(T.TOP) + 60, size.y * 0.7))
 	var c := size / 2
 	if r.grow(36).has_point(c): # never on the crosshair
 		r.position.y = roundf(c.y - 44 - h)
@@ -209,6 +209,34 @@ func _isle(i: Object, o: Vector2, bold: bool) -> void:
 	var x := r.position.x + 12
 	x += D.text(self, Vector2(x, r.position.y + h / 2), i.name, 18, T.TEXT, "title") + 8
 	D.text(self, Vector2(x, r.position.y + h / 2), far, 16, T.MUTED, "cond")
+
+
+func _hidden(x: float, y: float, z: float) -> bool:
+	var f = ui.view.get("hidden")
+	return f is Callable and f.is_valid() and f.call(x, y, z)
+
+
+## On the bridge: where the consoles begin on the screen, in the direction of an island. Outside of the bridge: no limit.
+func _sill(i: Object) -> float:
+	var ship = ui.view.get("ship")
+	var from = ui.view.get("camera")
+	if not ship is Transform3D or from == null:
+		return INF
+	var eye: Vector3 = ship.affine_inverse() * from.global_position
+	var room: Dictionary = ShipPlan.ROOMS.bridge
+	if absf(eye.y - room.y - Bridge.EYE) > 0.5 or not room.r.has_point(Vector2(eye.x, eye.z)):
+		return INF
+	var to: Vector3 = ship.affine_inverse() * Vector3(i.x, 0, i.z) - eye
+	var way := Vector2(to.x, to.z).normalized()
+	var inner: Rect2 = room.r.grow(-1.0)
+	var far := INF
+	for k in 2:
+		if absf(way[k]) > 0.001:
+			far = minf(far, ((inner.end[k] if way[k] > 0 else inner.position[k]) - (eye.x if k == 0 else eye.z)) / way[k])
+	far = maxf(far, 0.4)
+	var at: Vector3 = ship * Vector3(eye.x + way.x * far, room.y + 1.35, eye.z + way.y * far)
+	var p = ui.project(at.x, at.y, at.z)
+	return p.y if p != null else INF
 
 
 func _threat(c: Vector2) -> void:

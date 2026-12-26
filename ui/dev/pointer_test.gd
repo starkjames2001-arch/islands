@@ -21,6 +21,9 @@ func _run() -> void:
 	var boats: Array = sim.units.filter(func(u): return u.type == "gunboat" and u.side == 0)
 	var tanks: Array = sim.units.filter(func(u): return u.type == "tank" and u.side == 0)
 
+	await click(centre(ui.top.fuel[2]))
+	check("a click on the goods opens the Supplies list", ui.supplies.panel.visible and ui.supplies.box.get_child_count() > 8)
+	check("Esc closes it", ui.back() and not ui.supplies.panel.visible)
 	await click(at(boats[0].x, boats[0].z))
 	check("a click on a group selects the whole group", ui.sel.size() == 2)
 	await click(at(300, 1000), MOUSE_BUTTON_RIGHT)

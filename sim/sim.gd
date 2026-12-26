@@ -279,10 +279,10 @@ func queued(side: int) -> int:
 
 ## The largest number of units. Each farm feeds 6 more.
 func cap(side: int) -> int:
-	var n := 20 - CrewRules.eats(self, side)
+	var n := SupplyRules.BASE - CrewRules.eats(self, side)
 	for one in islands:
 		if one.res == "food" and one.owner == side and has_pump(one):
-			n += 6
+			n += SupplyRules.FARM
 	return n
 
 
@@ -607,8 +607,8 @@ func step() -> void:
 
 	Combat.step_shots(self)
 	for i in 2:
-		sides[i].parts += 0.3 * _trickle(i) * DT
-		sides[i].fuel += 0.08 * _trickle(i) * DT
+		sides[i].parts += SupplyRules.ON_BOARD.parts / 60.0 * _trickle(i) * DT
+		sides[i].fuel += SupplyRules.ON_BOARD.fuel / 60.0 * _trickle(i) * DT
 		produce(sides[i].carrier)
 		CarrierRules.step_bay(self, sides[i].carrier)
 	for b: Ent in buildings.duplicate():

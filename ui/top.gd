@@ -26,8 +26,6 @@ var danger: PanelContainer
 var danger_text: Label
 var under: PanelContainer
 var under_text: Label
-var _was := {"parts": -1.0, "fuel": -1.0}
-var _gain := {"parts": [], "fuel": []}
 var _steel := -1.0 ## the last amount
 var _more := 0.0 ## what came in now, for the green number
 var _until := 0.0
@@ -42,7 +40,7 @@ func _ready() -> void:
 	var h := K.row(8)
 	line = h
 	bar.add_child(h)
-	parts = _item(h, "parts", "Parts", "Parts: build units and buildings with them", T.ORANGE_HI)
+	parts = _item(h, "parts", "Parts", "Parts: for units and buildings, and some for the ship", T.ORANGE_HI)
 	fuel = _item(h, "fuel", "Fuel", "Fuel: engines, planes and missiles need it", Color("e8c25a"))
 	steel = _item(h, "steel", "Steel", "Steel: only for your ship. It comes from scrap on board, from each island that you take, and from wrecks at sea", T.TEXT)
 	units = _item(h, "units", "Units", "Units, and the most that you can have. Farms give you more", T.GOOD)
@@ -108,7 +106,13 @@ func _item(to: Control, icon: String, name: String, tip: String, color: Color) -
 	var r := K.label("", 16, T.MUTED, "cond")
 	var p := K.panel(Vector2(8, 0), Color.TRANSPARENT)
 	p.add_child(K.row(6, [K.icon(icon, 18, color), K.label(name, 16, T.MUTED), n, r]))
-	p.tooltip_text = tip
+	p.tooltip_text = tip + (". Click: the Supplies list" if icon != "carrier" else "")
+	if icon != "carrier":
+		p.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		p.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				ui.sound.emit("click")
+				ui.supplies.toggle())
 	to.add_child(p)
 	return [n, r, p, 0]
 
@@ -137,26 +141,9 @@ func place() -> void:
 
 
 func reset() -> void:
-	_was = {"parts": -1.0, "fuel": -1.0}
-	_gain = {"parts": [], "fuel": []}
 	_steel = -1.0
 	_until = 0.0
 	warned.clear()
-
-
-## What comes in, per minute of the war, measured over the last 30 seconds.
-func _rate(key: String, v: float) -> float:
-	var t: float = ui.sim.t
-	var l: Array = _gain[key]
-	if _was[key] >= 0 and v > _was[key] and v - _was[key] < 25:
-		l.append([t, v - _was[key]])
-	_was[key] = v
-	while l.size() and l[0][0] < t - 30:
-		l.pop_front()
-	var sum := 0.0
-	for g in l:
-		sum += g[1]
-	return sum * 2.0
 
 
 ## Steel comes in single loads: each one shows for some seconds as a green number.
@@ -180,10 +167,11 @@ func _show_steel() -> void:
 func refresh() -> void:
 	var s := ui.me()
 	for a in [["parts", parts, s.parts], ["fuel", fuel, s.fuel]]:
-		var r := roundi(_rate(a[0], a[2]))
+		var r := roundi(SupplyRules.flow(ui.sim, a[0]).net) # each minute, steady: the list Supplies shows the parts of it
 		K.put(a[1][0], str(int(a[2])))
-		K.put(a[1][1], "+%d" % r if r > 0 else "")
-		a[1][1].visible = r > 0
+		K.put(a[1][1], "%+d/min" % r if r != 0 else "")
+		K.tint(a[1][1], T.DANGER if r < 0 else T.MUTED)
+		a[1][1].visible = r != 0
 	_show_steel()
 	_alarm(parts, 1 if s.parts < 4 else 0)
 	_alarm(fuel, 2 if s.fuel < 5 else 1 if s.fuel < 10 else 0)

@@ -445,6 +445,9 @@ func _key(k: Key) -> bool:
 		"decoys":
 			pilot.defend()
 			return true
+		"supplies":
+			ui.supplies.toggle()
+			return true
 		"forward", "back":
 			if mode == "helm":
 				_lever(1 if act == "forward" else -1)
@@ -827,6 +830,18 @@ func project(x: float, y: float, z: float) -> Variant:
 	return null if cam.is_position_behind(p) else cam.unproject_position(p)
 
 
+## Is there steel of the ship between the eye and this place? Only for a player on foot.
+func hidden(x: float, y: float, z: float) -> bool:
+	if not aboard_on_foot():
+		return false
+	var to_ship := inside.global_transform.affine_inverse()
+	return ShipPlan.blocks(to_ship * cam.global_position, to_ship * Vector3(x, y, z), sim.sides[0].refit)
+
+
+func aboard_on_foot() -> bool:
+	return mode == "bridge" and _next == ""
+
+
 ## The place of the sea or the land under a point of the screen
 func ground(at: Vector2) -> Variant:
 	return ground_ray(cam.project_ray_origin(at), cam.project_ray_normal(at), 6000.0)
@@ -901,5 +916,5 @@ func _feed(dt: float, stop: bool) -> void:
 	ui.sync(dt, {
 		"camera": cam, "people": people, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
 		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "slot_near": near_slot if _next == "" else "", "way": way_to(ui.goals.slot) if mode == "bridge" and ui.goals.slot != "" and not demo else {}, "ship": people.global_transform, "room": _room if _room_for > 0.0 else "", "room_for": _room_for, "outside": not indoor or inside.here == "bridge", "autopilot": autopilot_name() if not demo else "",
-		"ground": ground, "project": project, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
+		"ground": ground, "project": project, "hidden": hidden, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
 	})

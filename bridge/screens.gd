@@ -140,9 +140,9 @@ func helm(c: Control) -> void:
 	for i in 5:
 		if absf(at[i] - gas) < absf(at[best] - gas): best = i
 	for i in 5:
-		var r := Rect2(W - 190, 18 + i * 44, 170, 38)
+		var r := Rect2(W - 190, 14 + i * 36, 170, 32) # it ends above the station bar
 		c.draw_rect(r, HOT if i == best and i != 3 else Color("5f8782") if i == best else DIM)
-		txt(c, names[i], W - 105, r.position.y + 20, 34, BG if i == best else MUTED, 1)
+		txt(c, names[i], W - 105, r.position.y + 17, 32, BG if i == best else MUTED, 1)
 	# rudder
 	var rud := clampf(state.get("rudder", 0.0), -1, 1)
 	var y := H - 44

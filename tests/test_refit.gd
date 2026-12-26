@@ -548,3 +548,46 @@ func test_refit_computer_builds() -> void:
 		s.events.clear()
 	var full := s.sides[0].refit.slots.values().filter(func(one: Dictionary) -> bool: return one.state == "ok").size()
 	t.check(full >= 5, "%d places after 7 minutes" % full)
+
+
+# ---------- the Supplies list ----------
+
+## What the list says is what comes in, as long as nothing else happens.
+func test_supply_flow() -> void:
+	var s := _wreck()
+	_hold(s, ["cinder", "saltmarsh"])
+	var most := s.cap(0)
+	var cinder := s.island("cinder")
+	var said := SupplyRules.flow(s, "fuel")
+	t.near(said.net, SupplyRules.ON_BOARD.fuel, 0.001, "an island without a pump gives nothing")
+	t.same(said["in"].size(), 2, "but it is in the list")
+	for id: String in ["cinder", "saltmarsh"]:
+		s.sides[0].parts = 200.0
+		t.same(s.build(0, s.island(id), "pump"), "", "pump")
+	for b: Ent in s.buildings:
+		if b.side == 0:
+			b.prog = 1.0
+	t.same(s.cap(0), most + SupplyRules.FARM, "a farm")
+	for u: Ent in s.units.duplicate(): # no barge: the goods stay at the dock
+		if u.side == 0 and u.type == "barge":
+			s.units.erase(u)
+			s.own_units[0].erase(u)
+	t.same(SupplyRules.barges(s), 0, "no barge")
+	_put(s, "aft_star", "generator")
+	s.step()
+	var before := [s.sides[0].fuel, cinder.stock]
+	for i in 300:
+		s.step()
+	said = SupplyRules.flow(s, "fuel")
+	t.near(cinder.stock - before[1], SupplyRules.PUMP / 2.0, 0.1, "the pump")
+	t.near(s.sides[0].fuel - before[0], (said.net - SupplyRules.PUMP) / 2.0, 0.1, "the ship")
+	t.same(said.out.size(), 1, "the generator burns Fuel")
+
+
+## Names of islands do not shine through the steel of the ship.
+func test_ship_hides() -> void:
+	var eye := Vector3(0, ShipPlan.MAIN + 1.7, 0)
+	t.check(ShipPlan.blocks(eye, Vector3(500, 12, 0), null), "the wall at the front of the main deck")
+	t.check(not ShipPlan.blocks(eye, Vector3(0, 12, 500), null), "the open side")
+	t.check(not ShipPlan.blocks(Vector3(-36, ShipPlan.BRIDGE + 1.7, 0), Vector3(500, 12, 0), null), "the windows of the bridge")
+	t.check(ShipPlan.blocks(Vector3(-36, ShipPlan.BRIDGE + 1.7, 0), Vector3(-500, 12, 0), null), "the back wall of the bridge")

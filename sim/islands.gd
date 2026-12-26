@@ -186,7 +186,7 @@ static func step(s: Sim) -> void:
 				_add(tanks, at, u.side)
 	for one in s.islands:
 		if one.owner >= 0 and one.res != "food" and s.has_pump(one):
-			one.stock = minf(60.0, one.stock + 0.28 * Sim.DT)
+			one.stock = minf(60.0, one.stock + SupplyRules.PUMP / 60.0 * Sim.DT)
 		_capture(s, one, tanks.get(one, [0, 0]), robots.get(one, [0, 0]))
 
 

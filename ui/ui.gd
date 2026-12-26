@@ -58,6 +58,7 @@ var menu: UiMenu
 var keycard: UiKeyCard
 var talk: UiTalk
 var build: UiBuild
+var supplies: UiSupplies
 
 var _tick := 0.0
 var _t := -1.0
@@ -125,8 +126,11 @@ func _build() -> void:
 	keycard = UiKeyCard.new()
 	talk = UiTalk.new()
 	build = UiBuild.new()
+	var open := supplies != null and supplies.open
+	supplies = UiSupplies.new()
+	supplies.open = open
 	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
-	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, top, menu]:
+	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, supplies, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -196,6 +200,7 @@ func _set_mode(m: String) -> void:
 	strip.visible = not shell
 	top.visible = not shell
 	toasts.visible = not shell
+	supplies.visible = not shell
 	menu.visible = shell
 	if shell:
 		menu.open("")
@@ -208,7 +213,7 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build]:
+	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build, supplies]:
 		c.place()
 
 
@@ -219,6 +224,9 @@ func back() -> bool:
 		return true
 	if build.slot != "":
 		build.close()
+		return true
+	if supplies.open:
+		supplies.toggle()
 		return true
 	if mode == "ship" and ship.back():
 		return true
@@ -285,6 +293,7 @@ func refresh() -> void:
 	elif mode == "ship":
 		ship.refresh()
 	build.refresh()
+	supplies.refresh()
 	keycard.refresh()
 
 
