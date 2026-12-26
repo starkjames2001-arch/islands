@@ -4,7 +4,7 @@ extends RefCounted
 
 ## room: id of ShipPlan.ROOMS. box: the space for the equipment [x, floor, z, along x, height, along z]. stand: where the player stands
 ## to choose, in front of the sign of the place: [x, z, heading to the place]. It is on the floor of the room;
-## for the port room and the starboard room it is in the passage beside the door, because the door can be locked.
+## for the left room and the right room it is in the passage beside the door, because the door can be locked.
 const AT := {
 	"port_room": {"room": "sick_bay", "box": [-37.5, 9.5, -5.8, 13.0, 2.7, 9.2], "stand": [-39.4, -0.3, -PI / 2]},
 	"star_room": {"room": "workshop", "box": [-37.5, 9.5, 5.8, 13.0, 2.7, 9.2], "stand": [-39.4, 0.3, PI / 2]},

@@ -93,10 +93,10 @@ const KITS := {
 }
 
 const SYSTEMS := {
-	"engine": {"name": "Engines", "text": "Speed of the ship"},
+	"engine": {"name": "Engines", "text": "How fast the ship sails"},
 	"radar": {"name": "Radar", "text": "How far the ship can see"},
-	"guns": {"name": "Weapons", "text": "Loading speed, and the guns that stop missiles"},
-	"repair": {"name": "Repair", "text": "Repairs the hull and damaged systems"},
+	"guns": {"name": "Weapons", "text": "How fast all guns of the ship load, also those against missiles"},
+	"repair": {"name": "Repair", "text": "How fast the engineers repair the hull and the systems"},
 }
 
 const BUILDINGS := {

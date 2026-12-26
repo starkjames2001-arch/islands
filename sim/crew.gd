@@ -11,11 +11,11 @@ const PLACES := {
 	"radar": {"name": "radar room", "part": "radar"},
 	"hangar": {"name": "hangar", "part": "repair"},
 	"deck": {"name": "deck", "part": "guns"},
-	"sick_bay": {"name": "sick bay", "part": ""},
+	"sick_bay": {"name": "left room", "part": ""},
 	"cabins": {"name": "cabins", "part": ""},
 	"dock": {"name": "dock", "part": "engine"},
 	"barracks": {"name": "barracks", "part": ""},
-	"workshop": {"name": "starboard room", "part": "repair"},
+	"workshop": {"name": "right room", "part": "repair"},
 	"main_deck": {"name": "main deck", "part": "guns"},
 	"bow": {"name": "bow", "part": "guns"},
 }

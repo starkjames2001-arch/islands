@@ -211,7 +211,7 @@ func _ship() -> void:
 	RefitRules.order(s, "star_room", "open")
 	RefitRules.order(s, "bow_mount", "build", "tubes")
 	r.queue[0].done = 0.44
-	ui.event({"type": "refit", "slot": "aft_star", "do": "clear", "item": ""})
+	ui.event({"type": "refit", "slot": "aft_star", "do": "build", "item": "mast", "text": "Radar mast ready: the ship sees 300 → 405 m. Repair is slower: 100% → 50%."})
 	ui.ship.open("star_room")
 	await shot("ship_work")
 	ui.toasts.reset()
@@ -227,8 +227,23 @@ func _ship() -> void:
 	for i in s.islands:
 		if i.id in ["foundry", "saltmarsh", "kettle", "tern", "harrow"]:
 			i.owner = 0
+	RefitRules.refresh(s)
 	ui.ship.open("aft_port")
 	await shot("ship_bay")
+	ui.ship.open("bow_gun")
+	await shot("ship_stop")
+	r.slots.engine = one("ok", "old_engine")
+	r.slots.aft_port = one("ok", "generator")
+	for id: String in ["deck_mount", "bow_mount"]:
+		r.slots[id] = one("ok", "flak")
+	s.sides[0].crew.people.filter(func(p: Person) -> bool: return p.job == "gunner")[0].hp = 0.0
+	RefitRules.refresh(s)
+	ui.ship.open("bow_mount")
+	await shot("ship_few")
+	r.slots.engine = one("ok", "big_engine")
+	r.slots.bow_mount = one("empty", "")
+	r.slots.aft_port = one("empty", "")
+	RefitRules.refresh(s)
 	# the other screens
 	r.slots.deck_mount = one("empty", "")
 	var more := CrewRules.make(9).people # four more people live in the bunks
@@ -362,6 +377,12 @@ func _run() -> void:
 	ui.mode = "hangar"
 	eye(Vector3(c.x - 100, 60, c.z + 80), -0.75, -0.35)
 	await shot("hangar")
+	var had := [sim.sides[0].steel, sim.sides[0].fuel]
+	sim.sides[0].steel = 5.0
+	sim.sides[0].fuel = 2.0
+	await shot("hangar_short")
+	sim.sides[0].steel = had[0]
+	sim.sides[0].fuel = had[1]
 	ui.show_keys(true)
 	await shot("hangar_keys")
 	ui.show_keys(false)

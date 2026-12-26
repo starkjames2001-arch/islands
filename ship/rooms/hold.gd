@@ -158,7 +158,7 @@ static func _hall(o: ShipRoom, pit := Rect2()) -> void:
 		var d := o.move(Vector3(0.12, 5.0, 0), "roll", Vector3.UP, 0.0, 1.0, first + i * 2)
 		for j in 14: d.box(0.05 + 0.03 * (j % 2), 0.352, 8.38, 0, -4.9 + j * 0.35, 0, 0x6b6f63 if j % 2 else 0x5f6459)
 		d.box(0.1, 0.16, 8.38, -0.02, -4.9, 0, ShipRoom.OCHRE)
-		o.sign_at(Vector3(-0.29, 5.2, 0), 0.0, ["PORT DOOR", "STARBOARD DOOR"][i] + (" 1" if o.id == "dock" else " 2"), 0.3, ShipRoom.CREAM, 0x7a2018)
+		o.sign_at(Vector3(-0.29, 5.2, 0), 0.0, ["LEFT DOOR", "RIGHT DOOR"][i] + (" 1" if o.id == "dock" else " 2"), 0.3, ShipRoom.CREAM, 0x7a2018)
 		o._lamp(o.panel(Vector3(-0.3, 5.2, left * 1.6), 0), ShipRoom.RED, 0.4, 0.5, 0.12)
 	o.at(0, 0) # posts at the walls, the beams for the crane, pipes
 	for s in [-1, 1]:

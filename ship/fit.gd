@@ -11,7 +11,7 @@ const STEPS := 4
 const BAD := 50.0 ## less health than this shows
 const CARE := [5, 9] ## finished places for the second and the third step of the ship
 
-## The work places in the port room and the starboard room, in the coordinates of HOME. See ShipPlan.PLACES
+## The work places in the left room and the right room, in the coordinates of HOME. See ShipPlan.PLACES
 const POSTS := {
 	"sick_bay": [[-42, -8.6, 0.0, "lie"], [-39.4, -8.6, 0.0, "lie"], [-36.8, -8.6, 0.0, "lie"], [-34.2, -8.6, 0.0, "lie"], [-42, -4.4, 0.0, "lie"], [-34.2, -4.4, 0.0, "lie"]],
 	"workshop": [[-41, 8.6, PI / 2, "work"], [-36, 8.6, PI / 2, "work"], [-32.6, 5, 0.0, "work"]],

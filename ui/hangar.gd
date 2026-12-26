@@ -86,7 +86,7 @@ func _card(t: String) -> UiCard:
 		ui.result(ui.sim.train(ui.carrier(), t), "click"), Vector2(12, 6))
 	c.custom_minimum_size.y = T.u(62)
 	c.size_flags_vertical = SIZE_EXPAND_FILL
-	cards[t] = [c, nums, name.get_child(0)]
+	cards[t] = [c, nums, name.get_child(0), text]
 	return c
 
 
@@ -141,6 +141,17 @@ func refresh() -> void:
 			ok = ok and no == ""
 			need.visible = no != ""
 			K.put(need, {"Not built": "Build a missile launcher first", "In work": "The missile launcher is in work", "Destroyed": "Repair the missile launcher first", "Switched off": "Switch the missile launcher on"}.get(no, "The missile launcher has no power"))
+		var few := "" # the good that comes last
+		var last := -1.0
+		for r in cards[t][1]:
+			var net: float = SupplyRules.flow(ui.sim, r).net
+			var wait: float = (d[r] - s.get(r)) / net if net >= 0.1 else INF
+			if s.get(r) < d[r] and wait > last:
+				last = wait
+				few = RefitRules.short(ui.sim, r, d[r])
+		K.put(cards[t][3], few if few != "" else d.text)
+		K.tint(cards[t][3], Color("e8c25a") if few != "" else T.MUTED)
+		cards[t][0].tooltip_text = d.text if few != "" else ""
 		cards[t][0].off = not ok
 		K.tint(cards[t][2], T.TEXT if ok else T.MUTED)
 		if t == "missile":

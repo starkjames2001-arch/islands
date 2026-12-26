@@ -189,7 +189,7 @@ func _ship_station() -> void:
 	check("a grey choice orders nothing", r.queue.is_empty())
 	move(centre(ui.ship.place_ui.rows[3].card))
 	await tick()
-	check("the totals show how it would be", ui.ship.totals.engine[0].text == "9 of 8")
+	check("the totals show how it would be", ui.ship.totals.engine[0].text == "8 of 8" and "Equipment 1" in ui.ship.totals.engine[2].text)
 	await click(centre(ui.ship.place_ui.rows[3].card))
 	check("one click orders", r.queue.size() == 1 and r.queue[0].item == "mast" and s.sides[0].steel == 2.0)
 	await click(centre(ui.ship.place_ui.rows[-1].card))

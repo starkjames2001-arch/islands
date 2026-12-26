@@ -208,7 +208,7 @@ func test_refit_places_can_be_reached() -> void:
 	for goal: Vector2 in [Vector2(32.0, -4.1), Vector2(33.6, -4.5), Vector2(35.0, -4.7)]:
 		for i in 60:
 			p = ShipWalk.move(p, (goal - Vector2(p.x, p.z)).limit_length(0.2))
-		t.check(goal.distance_to(Vector2(p.x, p.z)) < 0.1, "the way to the bow mount: %s, want %s" % [p, goal])
+		t.check(goal.distance_to(Vector2(p.x, p.z)) < 0.1, "the way to the bow deck: %s, want %s" % [p, goal])
 
 
 ## The numbers of the rules and the turrets of the models are the same.
