@@ -217,13 +217,43 @@ func _ship() -> void:
 	await frames(3)
 	var far: float = g.way_to("port_room").far
 	want(far > 20.0 and far < 120.0, "the way from the bridge: %d m" % far)
+	var lifts := 0
 	for n in 40:
 		var w := g.way_to("port_room")
 		if w.last:
 			break
 		g.feet = w.at
+		if w.get("lift", false):
+			lifts += 1
+			g.yaw = PI
+			await frames(2)
+			await shot("lift_door")
+			await tap(KEY_E)
+			want(g.ui.lift.at == 0, "E opens the lift on the bridge")
+			await frames(3)
+			await shot("lift_panel")
+			await tap(KEY_5)
+			await war(4)
+			await frames(150)
+			want(g.inside.here == "stairs" and absf(g.feet.y - ShipPlan.MAIN) < 0.1, "the lift goes to the main deck: %s" % g.feet)
+			await shot("lift_out")
 		await frames(1)
 	want(g.way_to("port_room").last, "the mark leads to the port room")
+	want(lifts == 1, "with the lift")
+	g.feet = Vector3(-44.9, ShipPlan.BRIDGE, 2.6)
+	await face(-46.25, 1.4, 0)
+	await shot("lift_view")
+	for stop: Array in [[4, 9, "lift_front"], [9, 6, "lift_engine"]]: # to the bow and to the engine room
+		g.feet = ShipLift.STOPS[stop[0]][3]
+		g.yaw = ShipLift.STOPS[stop[0]][4]
+		await frames(2)
+		await tap(KEY_E)
+		await tap(KEY_0 if stop[1] == 9 else KEY_7)
+		await frames(260)
+		want(absf(g.feet.y - ShipLift.STOPS[stop[1]][3].y) < 0.1 and g._ride.is_empty() and ShipWalk.clear(g.feet), "out of the lift: %s" % g.feet)
+		g.yaw = ShipLift.STOPS[stop[1]][4]
+		await frames(2)
+		await shot(stop[2])
 	await frames(2)
 	await shot("ship_way")
 	g.feet = Game.START

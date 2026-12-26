@@ -38,6 +38,8 @@ var bob := 0.0
 var near := "" ## the station of the console that the player looks at
 var _fit := -1 ## the version of ShipFit that the feet know
 var near_desk: Array = [] ## that console, if it is not on the bridge: a row of ShipPlan.CONSOLES
+var near_lift := -1 ## the door of the lift that the player looks at, a stop of ShipLift
+var _ride := {} ## in the lift: {to, left}
 var near_slot := "" ## the place for equipment that the player looks at, a key of ShipSlots.AT
 var desk: Array = [] ## the console that is in use now, if it is not on the bridge
 var _back := {} ## where the player stood when he used a console with the hand: {feet, yaw, pitch}. Empty: he goes back to the bridge
@@ -101,6 +103,7 @@ func _ready() -> void:
 	ui.sound.connect(func(s: String) -> void: audio.ui(s))
 	ui.station.connect(enter)
 	ui.start.connect(start)
+	ui.ride.connect(ride)
 	ui.resume_game.connect(resume)
 	ui.continue_saved.connect(load_war)
 	ui.main_menu.connect(to_title)
@@ -278,6 +281,7 @@ func enter(id: String, by_hand := false) -> void:
 	if id == mode and _next == "" or id == _next:
 		return
 	audio.ui("click")
+	_end_ride()
 	pilot.leave(mode)
 	if mode in INDOOR and _next == "":
 		_from = _ship_cam()
@@ -369,7 +373,7 @@ var _hold_fire := 0.0 ## a click on a button of the UI does not fire the gun
 
 
 func _input(ev: InputEvent) -> void:
-	if ui.build.slot != "" and ev is not InputEventKey: # the pointer belongs to the panel
+	if (ui.build.slot != "" or ui.lift.at >= 0) and ev is not InputEventKey: # the pointer belongs to the panel
 		return
 	if ev is InputEventMouseMotion and mode in LOOK and _next == "":
 		var k := TURN * mouse * cam.fov / 62.0
@@ -386,6 +390,8 @@ func _input(ev: InputEvent) -> void:
 			elif mode == "bridge" and near != "":
 				enter(near, true)
 				_hold_fire = 0.3
+			elif mode == "bridge" and near_lift >= 0:
+				ui.lift.open(near_lift)
 			elif mode == "bridge" and near_slot != "":
 				ui.build.open(near_slot)
 			else:
@@ -413,7 +419,7 @@ func _key(k: Key) -> bool:
 		return true
 	if mode in ["title", "pause", "end", "over"]:
 		return false
-	if ui.talk.key(k) or ui.build.key(k):
+	if ui.talk.key(k) or ui.build.key(k) or ui.lift.key(k):
 		return true
 	if mode == "ship" and _next == "" and ui.ship.key(k):
 		return true
@@ -437,6 +443,8 @@ func _key(k: Key) -> bool:
 				pass
 			elif near != "":
 				enter(near, true)
+			elif near_lift >= 0:
+				ui.lift.open(near_lift)
 			elif near_slot != "":
 				ui.build.open(near_slot)
 			else:
@@ -617,7 +625,8 @@ func _finish() -> void:
 
 
 func _walk(dt: float) -> void:
-	var k := keys() if ui.build.slot == "" else Vector2.ZERO # the panel of a place is open: he stays there
+	_ride_on(dt)
+	var k := keys() if ui.build.slot == "" and ui.lift.at < 0 and _ride.is_empty() else Vector2.ZERO # a panel is open: he stays there
 	var top := 4.6 if Keys.down("run") else 3.0
 	var want := Vector2(cos(yaw), sin(yaw)) * k.y + Vector2(-sin(yaw), cos(yaw)) * k.x
 	walk_speed = walk_speed.lerp(want.limit_length(1.0) * top, 1.0 - exp(-dt * 12.0))
@@ -634,13 +643,44 @@ func _walk(dt: float) -> void:
 		near_desk = _facing_desk(eye)
 		if near_desk:
 			near = near_desk[1]
-	near_slot = _facing_slot(eye) if near == "" else ""
+	near_lift = ShipLift.facing(feet, Vector2.from_angle(yaw)) if near == "" and _ride.is_empty() else -1
+	near_slot = _facing_slot(eye) if near == "" and near_lift < 0 else ""
 	# the name of a room that the player comes into
 	var name := ShipFit.name_of(inside.here)
 	if name != "" and name != _room:
 		_room = name
 		_room_for = 2.4
 	_room_for -= dt
+
+
+## In the lift: it gets dark, and the player comes out at another door.
+func ride(stop: int) -> void:
+	if near_lift < 0 or mode != "bridge" or _next != "" or not _ride.is_empty():
+		return
+	_ride = {"to": stop, "left": ShipLift.seconds(near_lift, stop)}
+	near_lift = -1
+	audio.ui("thud2")
+
+
+func _ride_on(dt: float) -> void:
+	if _ride.is_empty():
+		return
+	_ride.left -= dt
+	if _ride.left <= 0.0:
+		_end_ride()
+
+
+func _end_ride() -> void:
+	if _ride.is_empty():
+		return
+	var to: int = _ride.to
+	_ride = {}
+	feet = ShipWalk.freed(ShipLift.STOPS[to][3])
+	yaw = ShipLift.out(to)
+	pitch = -0.05
+	walk_speed = Vector2.ZERO
+	_room = ""
+	audio.ui("switch")
 
 
 ## The aircraft on the flight deck, for the feet: [height, Rect2]
@@ -697,8 +737,23 @@ func way_to(id: String) -> Dictionary:
 		if d < least:
 			least = d
 			from = p
+	var end: String = ShipPlan.PLACES[RefitRules.SLOTS[id].place]["in"]
+	var foot := _line(from, end, goal)
+	var a := ShipLift.best(from)
+	var b := ShipLift.best(end)
+	if a[0] == b[0]:
+		return foot
+	var door := _line(from, ShipLift.STOPS[a[0]][2], ShipLift.STOPS[a[0]][3])
+	var far: float = door.far + ShipLift.COST + b[1]
+	if far >= foot.far:
+		return foot
+	return {"at": door.at, "last": false, "far": far, "lift": door.last}
+
+
+## The way on foot from a point of the plan to another one, and from there to a place.
+func _line(from: String, end: String, goal: Vector3) -> Dictionary:
 	var l := PackedVector3Array()
-	for p in ShipPlan.way(from, ShipPlan.PLACES[RefitRules.SLOTS[id].place]["in"]):
+	for p in ShipPlan.way(from, end):
 		l.append(ShipPlan.POINTS[p])
 	if l.size() > 1 and l[-2].distance_to(goal) < l[-1].distance_to(goal): # the sign is outside of the door
 		l.remove_at(l.size() - 1)
@@ -784,7 +839,7 @@ func _camera(dt: float) -> void:
 		cam.rotate_object_local(Vector3.RIGHT, randf_range(-s, s))
 		cam.rotate_object_local(Vector3.UP, randf_range(-s, s))
 	cam.fov = want_fov if veil.modulate.a > 0.9 else lerpf(cam.fov, want_fov, 1.0 - exp(-dt * smooth))
-	veil.modulate.a = move_toward(veil.modulate.a, 0.0, dt * 4.5)
+	veil.modulate.a = move_toward(veil.modulate.a, 1.0 if _ride else 0.0, dt * 4.5)
 
 
 func _show_camera(ship: Transform3D) -> void:
@@ -902,6 +957,7 @@ func _feed(dt: float, stop: bool) -> void:
 		near = ""
 		near_desk = []
 		near_slot = ""
+		near_lift = -1
 	var alarm := not demo and sim.t - c.hurt < 7.0
 	for m in sim.missiles:
 		alarm = alarm or m.side == 1 and not demo and sim.visible(m) and m.dist_to(c) < 700.0
@@ -915,6 +971,6 @@ func _feed(dt: float, stop: bool) -> void:
 	audio.sync(dt, cam.global_transform, {"inside": indoor, "deck": aboard and not indoor, "engine": ENGINE_NOISE.get(inside.here, 0.0) if aboard else 0.0, "alarm": alarm and mode != "title", "walk": walk_speed.length() if mode == "bridge" and _next == "" else 0.0, "paused": stop or demo or speed == 0})
 	ui.sync(dt, {
 		"camera": cam, "people": people, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
-		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "slot_near": near_slot if _next == "" else "", "way": way_to(ui.goals.slot) if mode == "bridge" and ui.goals.slot != "" and not demo else {}, "ship": people.global_transform, "room": _room if _room_for > 0.0 else "", "room_for": _room_for, "outside": not indoor or inside.here == "bridge", "autopilot": autopilot_name() if not demo else "",
+		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "lift_near": near_lift if _next == "" else -1, "riding": not _ride.is_empty(), "slot_near": near_slot if _next == "" else "", "way": way_to(ui.goals.slot) if mode == "bridge" and ui.goals.slot != "" and not demo else {}, "ship": people.global_transform, "room": _room if _room_for > 0.0 else "", "room_for": _room_for, "outside": not indoor or inside.here == "bridge", "autopilot": autopilot_name() if not demo else "",
 		"ground": ground, "project": project, "hidden": hidden, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
 	})
