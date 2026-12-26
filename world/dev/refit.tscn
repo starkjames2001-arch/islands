@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/dev/refit.gd" id="1"]
+
+[node name="Refit" type="Node3D"]
+script = ExtResource("1")

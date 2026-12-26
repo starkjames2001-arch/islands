@@ -46,6 +46,7 @@ var time := 0.0
 var _engine := 0.0 ## the angle of the engine
 var _units := {} ## number in ShipPlan.PARKING -> [kit, node]
 var _look_in := 0.0
+var _signs: Array[RefitSign] = [] ## of the places of shipbuilding whose sign hangs in a closed room
 
 
 func _init() -> void:
@@ -81,6 +82,10 @@ func setup(s) -> void:
 	for q: Room in rooms.values():
 		if q.fire: q.fire.queue_free()
 		q.fire = null
+	for id: String in ["hull", "roof_mount"]: # the other signs outside: RefitDecks
+		if _signs.size() < 2:
+			_signs.append(RefitSign.new().setup(id, layers_of(ShipSlots.AT[id].room)))
+			room(ShipSlots.AT[id].room).add_child(_signs[-1]) if room(ShipSlots.AT[id].room) else add_child(_signs[-1])
 
 
 ## The node of a room, or null. People and other things can stand in it.
@@ -146,6 +151,9 @@ func sync(dt: float, state: Dictionary) -> void:
 	if _look_in < 0.0 and sim:
 		_look_in = 0.4
 		if on: _park()
+		if on and sim.sides[0].get("refit"):
+			for one in _signs:
+				if one.is_visible_in_tree(): one.show_refit(sim.sides[0].refit)
 	var gas := absf(float(state.get("gas", 0.0)))
 	_engine += dt * (0.22 + 0.78 * gas)
 	var alarm: bool = state.get("alarm", false)

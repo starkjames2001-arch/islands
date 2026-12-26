@@ -51,19 +51,18 @@ const OPEN := PI / 2 + 0.44
 const HATCH := Rect2(20.5, -3.6, 4, 7.2) ## the front stairs, through main deck and bow deck
 const HOUSE_X := -30.75 ## the front wall of the house
 const ROOF := 24.62 ## under the roof of the bridge
-const GUN := Vector3(37, 13.0, 0)
-const SMALL_GUNS := [Vector3(-41.5, 25.2, -5.1), Vector3(-41.5, 25.2, 5.1), Vector3(35.0, 12.1, -7.4)]
+const GUN := Vector3(37, 12.1, 0) ## the gun ring in the bow deck. What stands on it, and in all other places of ShipSlots: RefitModels
 
-## On the main deck: [x, z, length, how many above each other, colour]
+## On the main deck, between the bays of ShipSlots: [x, z, length, how many above each other, colour]
 const CONTAINERS := [
-	[-26.6, -8.6, 6.0, 2, 0x3f6f78], [-19.4, -8.6, 6.0, 1, 0x8a6a45], [-9.6, -8.6, 12.0, 2, 0x6f7a5a], [3.6, -8.6, 6.0, 1, ORANGE], [10.4, -8.6, 6.0, 2, 0x5f6a70], [17.0, -8.6, 6.0, 1, 0x3f6f78],
-	[-24.8, 8.6, 6.0, 1, ORANGE], [-15.0, 8.6, 12.0, 2, 0x8a4a34], [-2.6, 8.6, 6.0, 1, 0x5f6a70], [4.0, 8.6, 6.0, 2, 0x3f6f78], [14.4, 8.6, 6.0, 2, 0x8a6a45],
+	[-26.6, -8.6, 6.0, 2, 0x3f6f78], [-19.4, -8.6, 6.0, 1, 0x8a6a45], [17.0, -8.6, 6.0, 1, 0x3f6f78],
+	[-24.8, 8.6, 6.0, 1, ORANGE], [-2.6, 8.6, 6.0, 1, 0x5f6a70], [14.4, 8.6, 6.0, 2, 0x8a6a45],
 ]
 ## Smaller things: floor -> [kind, x, z, size x, size z, turn]
 const THINGS := {
 	"main": [["crates", -21.0, -4.6, 2.6, 2.4, 0.0], ["drums", -13.0, 5.0, 2.4, 1.6, 0.0], ["bench", -6.5, -5.2, 4.0, 1.4, 0.0], ["reel", 0.4, 5.2, 1.8, 1.8, 0.0], ["tyres", 6.6, -5.0, 1.8, 1.8, 0.0],
 		["forklift", 9.6, 5.0, 3.2, 1.8, 0.2], ["crates", 17.6, 5.2, 2.6, 2.4, 0.1], ["bombs", 14.2, -5.0, 3.6, 1.6, 0.0], ["winch", -29.0, -5.4, 1.8, 2.2, 0.0], ["reel", -29.2, 4.6, 1.6, 1.8, 0.0]],
-	"flight": [["launcher", 7.6, 13.2, 7.0, 2.8, 0.0], ["tractor", -19.6, 13.0, 3.0, 1.6, 0.0], ["crates", -13.0, 13.4, 2.6, 2.2, 0.1], ["bombs", -6.6, 13.4, 3.6, 1.6, 0.0], ["drums", -1.0, 13.7, 2.4, 1.6, 0.0], ["bottles", 14.0, 14.0, 2.6, 0.9, 0.0],
+	"flight": [["tractor", -19.6, 13.0, 3.0, 1.6, 0.0], ["crates", -13.0, 13.4, 2.6, 2.2, 0.1], ["bombs", -6.6, 13.4, 3.6, 1.6, 0.0], ["drums", -1.0, 13.7, 2.4, 1.6, 0.0], ["bottles", 14.0, 14.0, 2.6, 0.9, 0.0],
 		["locker", -29.8, -13.2, 1.6, 3.0, 0.0], ["locker", -29.8, 13.2, 1.6, 3.0, 0.0]],
 	"bow": [["winch", 29.6, -5.6, 1.8, 2.4, 0.0], ["winch", 44.2, 0.0, 1.8, 2.2, 0.0], ["bollard", 41.5, -5.2, 1.4, 0.6, -0.5], ["bollard", 42.6, 5.6, 1.4, 0.6, 0.5], ["bollard", 30.0, 9.6, 1.4, 0.6, 0.15], ["crates", 27.0, -8.2, 2.4, 2.4, 0.0], ["reel", 32.4, 8.6, 1.4, 1.6, 0.2]],
 }
@@ -80,13 +79,17 @@ static func blocks(floor_id: String) -> Array[Rect2]:
 		"main":
 			for c: Array in CONTAINERS:
 				out.append(Rect2(c[0] - c[2] / 2, c[1] - 1.25, c[2], 2.5))
+			for id: String in ["aft_port", "aft_star", "fore_port", "fore_star"]:
+				out.append(ShipSlots.rect(id))
 			for x: float in POSTS:
 				for q: float in [-1.0, 1.0]:
 					if x < 24.0:
 						out.append(Rect2(x - 0.4, q * 10.9 - 0.4, 0.8, 0.8))
 		"bow":
-			out.append(Rect2(GUN.x - 4.0, -4.0, 8.0, 8.0))
-			out.append(Rect2(SMALL_GUNS[2].x - 1.7, SMALL_GUNS[2].z - 1.7, 3.4, 3.4))
+			out.append(ShipSlots.rect("bow_gun"))
+			out.append(ShipSlots.rect("bow_mount"))
+		"flight":
+			out.append(ShipSlots.rect("deck_mount"))
 	return out
 
 
@@ -234,8 +237,9 @@ static func _darker(c: int, by: float) -> int:
 # ---------- letters ----------
 
 const FONT := {
-	"A": [14, 17, 31, 17, 17], "C": [15, 16, 16, 16, 15], "D": [30, 17, 17, 17, 30], "E": [31, 16, 30, 16, 31], "I": [14, 4, 4, 4, 14], "N": [17, 25, 21, 19, 17],
-	"O": [14, 17, 17, 17, 14], "R": [30, 17, 30, 18, 17], "S": [15, 16, 14, 1, 30], "W": [17, 17, 21, 27, 17], "T": [31, 4, 4, 4, 4], "0": [14, 17, 17, 17, 14], "7": [31, 1, 2, 4, 4],
+	"A": [14, 17, 31, 17, 17], "C": [15, 16, 16, 16, 15], "D": [30, 17, 17, 17, 30], "E": [31, 16, 30, 16, 31], "F": [31, 16, 30, 16, 16], "G": [15, 16, 19, 17, 15], "H": [17, 17, 31, 17, 17],
+	"I": [14, 4, 4, 4, 14], "K": [17, 18, 28, 18, 17], "L": [16, 16, 16, 16, 31], "M": [17, 27, 21, 17, 17], "N": [17, 25, 21, 19, 17], "O": [14, 17, 17, 17, 14], "P": [30, 17, 30, 16, 16],
+	"R": [30, 17, 30, 18, 17], "S": [15, 16, 14, 1, 30], "U": [17, 17, 17, 17, 14], "W": [17, 17, 21, 27, 17], "T": [31, 4, 4, 4, 4], "0": [14, 17, 17, 17, 14], "7": [31, 1, 2, 4, 4],
 }
 
 
@@ -285,12 +289,12 @@ static func model() -> Dictionary:
 	_roof(k)
 	_funnel(k)
 	var g := _gate()
+	var gun: Dictionary = AimRules.GUNS.carrier # RefitDecks changes it to the gun that stands there
 	return {
 		"body": k, "house": _house(), "shell": _shell(), "dark": _dark(), "dock": _dock(), "gate": g[0], "ramp": g[1],
-		"gun": _gun(), "gun_at": GUN, "muzzle": 12.0, "gun_y": GUN.y + 1.5, "turn": 2.05, "scale": 1.0,
+		"gun": RefitModels.gun_head("heavy_gun"), "gun_at": gun.at - Vector3(0, RefitModels.BARREL.heavy_gun, 0), "muzzle": gun.long, "gun_y": gun.at.y, "turn": 2.05, "scale": 1.0,
 		"spin": [{"mesh": _radar(), "at": Vector3(-34.0, 26.7, 1.4), "axis": Vector3.UP, "speed": 1.5}, {"mesh": _small_radar(), "at": Vector3(-38.4, 31.6, -4.4), "axis": Vector3.UP, "speed": 3.6}],
-		"small_guns": SMALL_GUNS.map(func(p: Vector3) -> Vector3: return p + Vector3(2.4, 1.8, 0)),
-		"launcher": Vector3(7.6, 17.2, 13.2), "flares": Vector3(-38, 27, 0), "funnel": Vector3(-49.2, 32.2, 0),
+		"launcher": Vector3(7.6, 17.6, 13.2), "flares": Vector3(-38, 27, 0), "funnel": Vector3(-49.2, 32.2, 0),
 		"fires": {"engine": Vector3(-46, 26, 6), "radar": Vector3(-36, 27, 0), "guns": Vector3(34, 14, 0)}, "burns": Vector3(-8, 16, -8),
 	}
 
@@ -474,7 +478,7 @@ static func _main_deck(k: Kit) -> void:
 		for n in int(c[3]):
 			_container(k, c[0] + n * 0.12, y + n * 2.52, c[1], c[2], c[4] if n == 0 else CONTAINERS[(i + 3) % CONTAINERS.size()][4])
 	# in some of them people work: light through a window
-	for v: Array in [[-9.6, -7.38], [4.0, 7.38], [-15.0, 7.38]]:
+	for v: Array in [[-19.4, -7.38], [14.4, 7.38]]:
 		for e: float in [-1.6, 1.6]:
 			k.box(1.3, 0.8, 0.1, v[0] + e, y + 1.1, v[1], DARK)
 			k.box(1.1, 0.6, 0.12, v[0] + e, y + 1.2, v[1], WARM, 0, 0, 0, 0.5)
@@ -512,8 +516,6 @@ static func _bow(k: Kit) -> void:
 	for i in 28: # stay away from the gun
 		var a := i * TAU / 28
 		k.box(0.55, 0.05, 0.55, GUN.x + cos(a) * 4.7, y, sin(a) * 4.7, YELLOW if i % 2 else BLACK, -a)
-	k.cyl(3.9, 4.1, 0.45, GUN.x, y, 0, DARK, 16)
-	k.cyl(3.0, 3.3, 0.5, GUN.x, y + 0.42, 0, LOW, 16)
 	for q: float in [-1.0, 1.0]:
 		var l := []
 		for i in range(BOW_RIB, WALL_RIB + 1):
@@ -525,7 +527,6 @@ static func _bow(k: Kit) -> void:
 				var a := _point(i, 8).lerp(_point(i + 1, 8), f)
 				var b := _point(i, 9).lerp(_point(i + 1, 9), f)
 				k.beam(Vector3(a.x - 0.35, y, q * maxf(a.z - 0.45, 0.0)), Vector3(b.x - 0.1, 13.0, q * maxf(b.z - 0.1, 0.0)), 0.12, CREAM)
-	_small_gun(k, SMALL_GUNS[2])
 	_things(k, "bow", y)
 	for q: float in [-1.0, 1.0]: # chains of the anchors
 		for i in 9:
@@ -668,7 +669,6 @@ static func _things(k: Kit, floor_id: String, y: float) -> void:
 			"tractor": _thing_tractor(t)
 			"bottles": _thing_bottles(t)
 			"locker": _thing_locker(t)
-			"launcher": _thing_launcher(t)
 		k.add(t, Kit.at(v[1], y, v[2], v[5]))
 
 
@@ -779,18 +779,6 @@ static func _thing_locker(t: Kit) -> void:
 		t.box(0.08, 0.3, 0.06, 0.78, 0.95, z + 0.25, RAIL)
 
 
-## Eight tubes for missiles in an old container.
-static func _thing_launcher(t: Kit) -> void:
-	t.box(6.8, 1.35, 2.7, 0, 0, 0, 0x5f6a4a, 0, 0, 0.12)
-	for i in 9:
-		for q: float in [-1.0, 1.0]:
-			t.box(0.2, 1.0, 0.08, -3.1 + i * 0.77, 0.15, q * 1.36, 0x515b3e)
-	for i in 4:
-		for j in 2:
-			t.box(1.35, 0.12, 1.05, -2.4 + i * 1.6, 1.35, -0.62 + j * 1.24, ORANGE if (i + j) % 2 == 0 else LIGHT, 0, 0, 0.04)
-	t.box(0.3, 0.7, 0.7, 3.4, 0.4, 0.4, YELLOW)
-
-
 # ---------- cranes, roof, funnel ----------
 
 ## Over the edge of the deck. to: 1 = the arm lies to the bow, -1 = to the stern
@@ -842,24 +830,12 @@ static func _crane(k: Kit, x: float, z: float, to: float) -> void:
 	k.add(t, Transform3D(Basis(), Vector3(x, 0, z)))
 
 
-static func _small_gun(k: Kit, p: Vector3) -> void:
-	k.cyl(1.4, 1.7, 0.9, p.x, p.y, p.z, DARK, 10)
-	k.box(1.6, 1.3, 2.0, p.x, p.y + 0.9, p.z, LIGHT, 0, 0, 0.15)
-	k.cyl(0.85, 0.95, 1.2, p.x - 0.1, p.y + 2.1, p.z, WHITE, 10)
-	k.ball(0.87, p.x - 0.1, p.y + 3.3, p.z, WHITE, 10)
-	k.box(0.5, 0.2, 1.0, p.x - 0.1, p.y + 2.6, p.z, ORANGE)
-	k.tube(0.3, 0.9, p.x + 1.1, p.y + 1.6, p.z, DARK, 8)
-	k.tube(0.16, 1.9, p.x + 2.2, p.y + 1.6, p.z, BLACK, 6)
-
-
 ## The roof over the bridge, with masts and radars. It stays when the bridge is open.
 static func _roof(k: Kit) -> void:
 	k.loft([Kit.rect(-45.2, -27.3, -7.1, 7.1, ROOF), Kit.rect(-45.2, -27.1, -7.2, 7.2, ROOF + 0.3), Kit.rect(-45.0, -27.7, -6.8, 6.8, ROOF + 0.58)], [Kit.hex(WHITE)], Kit.hex(CREAM))
 	var y := ROOF + 0.58
 	_fence(k, [[-28.1, -6.5], [-28.1, 6.5], [-44.7, 6.5]], y, WHITE)
 	_fence(k, [[-28.1, -6.5], [-44.7, -6.5]], y, WHITE)
-	for p: Vector3 in SMALL_GUNS.slice(0, 2):
-		_small_gun(k, p)
 	# foot of the turning radar
 	k.wedge([-35.6, -32.4, -0.2, 3.0], y, [-35.0, -33.0, 0.4, 2.4], y + 1.0, WHITE)
 	k.cyl(0.35, 0.45, 0.6, -34.0, y + 1.0, 1.4, DARK, 8)
@@ -1139,24 +1115,6 @@ static func ramp_xf(open: float) -> Transform3D:
 static func ramp_y(z: float) -> float:
 	var z0 := half(0.0, DOOR_Y0)
 	return DOOR_Y0 - maxf(0.0, z - z0) * tan(OPEN - PI / 2) + 0.1
-
-
-static func _gun() -> Kit:
-	var t := Kit.new()
-	t.loft([Kit.rect(-3.2, 2.8, -2.7, 2.7, 0), Kit.rect(-3.4, 3.0, -2.8, 2.8, 1.8), Kit.rect(-2.5, 1.9, -1.9, 1.9, 2.9)], [Kit.hex(LIGHT), Kit.hex(GREY)], Kit.hex(ORANGE))
-	t.box(1.0, 1.5, 2.6, 2.7, 0.6, 0, DARK, 0, 0, 0.2)
-	for s: float in [-0.75, 0.75]:
-		t.tube(0.3, 9.0, 7.5, 1.5, s, BLACK, 8)
-		t.tube(0.48, 2.6, 4.0, 1.5, s, DARK, 8)
-		t.tube(0.42, 0.7, 11.7, 1.5, s, DARK, 8)
-	t.box(1.4, 0.6, 1.0, -1.4, 2.9, 1.0, DARK, 0, 0, 0.1)
-	t.box(0.8, 0.8, 0.8, 0.8, 2.9, -1.0, LIGHT, 0, 0, 0.1)
-	t.box(0.1, 0.3, 0.5, 1.2, 3.2, -1.0, 0x7fe6dc, 0, 0, 0, 0.5)
-	t.box(0.14, 1.5, 1.1, -3.45, 0.2, 0, DARK) # its door
-	for q: float in [-1.0, 1.0]:
-		for i in 4:
-			t.box(0.5, 0.06, 0.12, -2.4, 0.3 + i * 0.42, q * 2.84, RAIL)
-	return t
 
 
 static func _radar() -> Kit:

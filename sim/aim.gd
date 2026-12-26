@@ -6,10 +6,15 @@ extends RefCounted
 ## at: the middle of the turret (along the ship, height of the barrel, across). long: from there to the end of the barrel.
 ## The same numbers as the models of the world. A test compares them.
 const GUNS := {
-	"carrier": {"at": Vector3(37.0, 14.5, 0.0), "long": 12.0}, # the ship of the player. Nobody points the gun of the enemy
+	"carrier": {"at": Vector3(37.0, 16.1, 0.0), "long": 12.4}, # the heavy gun of the player, see DECK_GUNS. Nobody points the gun of the enemy
 	"tank": {"at": Vector3(0.0, 2.8, 0.0), "long": 4.93},
 	"gunboat": {"at": Vector3(3.77, 2.755, 0.0), "long": 4.35},
 	"striker": {"at": Vector3.ZERO, "long": 2.7},
+}
+## The deck gun of the player: what stands on the gun ring (RefitRules, place "bow_gun").
+const DECK_GUNS := {
+	"heavy_gun": {"at": Vector3(37.0, 16.1, 0.0), "long": 12.4},
+	"light_gun": {"at": Vector3(37.0, 14.3, 0.0), "long": 5.6},
 }
 ## The size of each thing for shells: boxes, with x along the thing and y = 0 at its foot. Aircraft: around the middle.
 const SHAPES := {
@@ -27,9 +32,9 @@ const SHAPES := {
 	"pump": [AABB(Vector3(-6, -3, -6), Vector3(12, 13, 12))],
 	"factory": [AABB(Vector3(-7, -3, -7), Vector3(14, 13, 14))],
 }
-## The ship of the player, for its own deck gun: flight deck with all below it, front part, house, bridge, funnel, two cranes with their arms.
+## The ship of the player, for its own deck gun: flight deck with all below it and the aircraft on it, front part, house, bridge, funnel, two cranes with their arms.
 const OWN_SHIP := [
-	AABB(Vector3(-52, -2, -12), Vector3(76, 11.6, 24)), AABB(Vector3(-31, 9, -15), Vector3(53, 6.6, 30)), AABB(Vector3(22, 12, -11.5), Vector3(9, 3.6, 23)),
+	AABB(Vector3(-52, -2, -12), Vector3(76, 11.6, 24)), AABB(Vector3(-31, 9, -15), Vector3(53, 10.0, 30)), AABB(Vector3(22, 12, -11.5), Vector3(9, 7.0, 23)),
 	AABB(Vector3(-51, 9, -11.2), Vector3(20.2, 12.4, 22.4)), AABB(Vector3(-45, 21, -7), Vector3(17, 6, 14)), AABB(Vector3(-50.5, 21, -4), Vector3(6, 11, 8)),
 	AABB(Vector3(-20, 8, -18.2), Vector3(4, 18, 3.6)), AABB(Vector3(-17, 24, -18.4), Vector3(17, 6.5, 1.6)),
 	AABB(Vector3(20, 8, 14.6), Vector3(4, 18, 3.6)), AABB(Vector3(5, 24, 16.8), Vector3(16, 6.5, 1.6)),
@@ -70,9 +75,16 @@ static func speed(e: Ent) -> Vector3:
 	return Vector3(cos(e.a) * v, 0.0, sin(e.a) * v)
 
 
+## Where the gun of this thing is: {at, long}. The ship of the player: the gun that stands on its gun ring.
+static func gun_of(s: Sim, u: Ent) -> Dictionary:
+	if u.type == "carrier" and u.side == 0 and s.sides[0].refit != null:
+		return DECK_GUNS.get(s.sides[0].refit.slots.bow_gun.item, GUNS.carrier)
+	return GUNS.get(u.type, {"at": Vector3.ZERO, "long": 0.0})
+
+
 ## The middle of the turret, at the height of the barrel.
 static func pivot(s: Sim, u: Ent) -> Vector3:
-	var at: Vector3 = GUNS[u.type].at if GUNS.has(u.type) else Vector3.ZERO
+	var at: Vector3 = gun_of(s, u).at
 	return place(s, u) + Vector3(cos(u.a) * at.x - sin(u.a) * at.z, at.y, sin(u.a) * at.x + cos(u.a) * at.z)
 
 
@@ -104,10 +116,11 @@ static func lead(s: Sim, u: Ent, e: Ent) -> Vector3:
 	var now := place(s, e, true) + Vector3.UP * maxf(0.0, box.get_center().y)
 	var from := pivot(s, u)
 	var v := speed(e)
-	var wait := (1.0 - s.alpha()) * Sim.DT # the picture is a little late
+	var long: float = gun_of(s, u).long # the shell starts at the end of the barrel
+	var wait := (2.0 - s.alpha()) * Sim.DT # the picture is a little late, and the gun fires in the next step
 	var p := now
 	for i in 4:
-		p = now + v * (_time(from.distance_to(p), u.kit) + wait)
+		p = now + v * (_time(maxf(from.distance_to(p) - long, from.distance_to(p) * 0.5), u.kit) + wait)
 	return p
 
 
@@ -133,7 +146,7 @@ static func shell(s: Sim, u: Ent) -> Dictionary:
 	if fish: # it runs on under the water, until it hits something
 		from.y = 0.3
 		to = Vector3(from.x + cos(u.ta) * far, 0.3, from.z + sin(u.ta) * far)
-	var long: float = GUNS[u.type].long if GUNS.has(u.type) else 0.0
+	var long: float = gun_of(s, u).long
 	from += (to - from).normalized() * minf(long, from.distance_to(to) * 0.5)
 	var way := from.distance_to(to)
 	return {
@@ -255,12 +268,11 @@ static func _into(boxes: Array, p: Vector3) -> Vector3:
 
 
 ## Does the own ship stand in the way of the deck gun?
-static func is_blocked(u: Ent, shot: Dictionary) -> bool:
+static func is_blocked(s: Sim, u: Ent, shot: Dictionary) -> bool:
 	if u.type != "carrier" or u.side != 0:
 		return false
 	var foot := Vector3(u.x, 0.0, u.z)
-	var gun: Dictionary = GUNS.carrier
-	var last: Vector3 = gun.at
+	var last: Vector3 = gun_of(s, u).at
 	var way: float = (shot.a as Vector3).distance_to(shot.b)
 	for i in 41: # the ship is about 100 m long
 		var p := _local(_on_way(shot, minf(1.0, i * PART / maxf(way, 1.0))), foot, u.a)
@@ -272,13 +284,13 @@ static func is_blocked(u: Ent, shot: Dictionary) -> bool:
 
 ## The deck gun does not fire: the ship is in the way now, or before the place under the crosshair.
 static func no_shot(s: Sim, u: Ent) -> bool:
-	if is_blocked(u, shell(s, u)):
+	if is_blocked(s, u, shell(s, u)):
 		return true
 	if u.type != "carrier" or u.hand == null:
 		return false
 	var now := u.ta
 	u.ta = heading(s, u)
-	var out := is_blocked(u, shell(s, u))
+	var out := is_blocked(s, u, shell(s, u))
 	u.ta = now
 	return out
 
