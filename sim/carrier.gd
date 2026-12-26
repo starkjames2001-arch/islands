@@ -146,7 +146,7 @@ static func _deck_gun(s: Sim, c: Ent) -> void:
 		Combat.fire(s, c, e, s.numbers.gun if c.side == 1 else 1.0)
 
 
-## Small guns that work alone against missiles and drones. Also the timers of the launcher and the decoys.
+## Small guns that work alone against missiles and planes. Also the timers of the launcher and the decoys.
 static func _close_guns(s: Sim, c: Ent) -> void:
 	c.tube -= Sim.DT * rate(c, "guns")
 	if c.flares < FLARES:

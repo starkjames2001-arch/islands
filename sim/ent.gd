@@ -126,14 +126,14 @@ var scan_t := -1.0
 var scan_near := 0.0
 var scan_version := -1
 
-var auto := false ## an attack drone that protects the ship alone
+var auto := false ## an attack plane that protects the ship alone
 var by_hand := false ## the player started this take-off
 var run := 0.0 ## speed on the runway
 var spot_wait := -1 ## the place on the deck that a lifter flies to
 var app_t := 0.0
 var tried := false ## this landing already had its test for wind
 var tries := 0 ## failed landings
-var mark := 0 ## id of the thing that a guard drone attacks
+var mark := 0 ## id of the thing that a guard plane attacks
 var pass_t := 0.0 ## fly straight on until this time, after an attack run
 var visit := "" ## the island that a patrol flies to
 

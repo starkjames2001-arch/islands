@@ -1,6 +1,6 @@
 class_name SpotRules
 extends RefCounted
-## What the camera of a drone marks, and the deck gun that fires at a far target.
+## What the camera of a plane marks, and the deck gun that fires at a far target.
 
 const RANGE := 520.0
 const SHELLS := 5
@@ -9,7 +9,7 @@ const LOAD := 20.0 ## seconds between two salvos
 const DMG := 30.0
 const BLAST := 13.0
 const MARK := 10.0 ## seconds that a marked enemy stays on the map
-const CAMERA := {"scout": 520.0, "striker": 340.0} ## how far the camera of each drone sees
+const CAMERA := {"scout": 520.0, "striker": 340.0} ## how far the camera of each plane sees
 
 
 static func is_marked(s: Sim, e: Ent) -> bool:

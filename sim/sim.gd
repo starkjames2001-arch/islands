@@ -22,7 +22,7 @@ var events: Array[Dictionary] = []
 
 var last_battle := false ## the shield is gone for good
 var duel := {"away": false, "fled": false, "until": 0.0, "found": false, "broke": false} ## the enemy carrier runs away one time
-var marks := {} ## id -> time. The camera of a drone sees these enemies
+var marks := {} ## id -> time. The camera of a plane sees these enemies
 var salvo := {} ## the deck gun fires at a far target: side, target, x, z, left, at
 var shells: Array[Dictionary] = [] ## in the air: at, x, z, side
 var shots: Array[Dictionary] = [] ## in the air: at, target, dmg, from, side
@@ -375,7 +375,7 @@ func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
 	if type != "missile" and d.air > 0.0 and maker.kind == "building":
-		return "Only the carrier builds drones."
+		return "Only the carrier builds aircraft."
 	if type == "missile" and maker.kind == "building":
 		return "Only the carrier builds missiles."
 	if maker.queue.size() >= 6:
@@ -544,7 +544,7 @@ func drop_noise(side: int) -> bool:
 	return TorpedoRules.drop_noise(self, side)
 
 
-## The deck gun fires at a far target that a drone sees.
+## The deck gun fires at a far target that a plane sees.
 func spot_fire(side: int, id: int) -> String:
 	return SpotRules.fire(self, side, id)
 

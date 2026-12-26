@@ -98,7 +98,7 @@ func _units() -> void:
 		for u in l.slice(0, 7 if T.k < 1.2 else 5):
 			rows.add_child(_row(u))
 		if l.size() > rows.get_child_count():
-			rows.add_child(K.label("and %d more" % (l.size() - rows.get_child_count()), 15, T.MUTED))
+			rows.add_child(K.label("and %d more" % (l.size() - rows.get_child_count()), 16, T.MUTED))
 		box.add_child(rows)
 	_actions(l, types)
 
@@ -107,7 +107,7 @@ func _row(u: Ent) -> Control:
 	var bar := UiBar.make(5)
 	bar.custom_minimum_size.x = 56
 	bar.size_flags_horizontal = SIZE_SHRINK_END
-	var s := K.label("", 15, T.MUTED, "text")
+	var s := K.label("", 16, T.MUTED, "text")
 	s.clip_text = true
 	s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var c := UiCard.make(K.row(10, [K.icon(UiIcons.of(u), 20), K.grow(s), bar]), func(): ui.select([u.id]), Vector2(10, 4))
@@ -123,7 +123,7 @@ func _one(u: Ent) -> void:
 	g.add_theme_constant_override("h_separation", 12)
 	g.add_theme_constant_override("v_separation", 7)
 	box.add_child(g)
-	_meter(g, "Health", func(): return [u.hp / u.hp_max, "%d%%" % ceili(100 * u.hp / u.hp_max)], true)
+	_meter(g, "Hull", func(): return [u.hp / u.hp_max, "%d%%" % ceili(100 * u.hp / u.hp_max)], true)
 	var d := Ui.spec(u)
 	if d.get("air", 0.0) > 1:
 		_meter(g, "Fuel", func(): return [u.air / d.air, "%d s" % int(u.air)])
@@ -167,13 +167,8 @@ func _actions(l: Array[Ent], types: Dictionary) -> void:
 	if types.size() == 1 and types.has("carrier"):
 		var c := l[0]
 		add.call("Take the helm", "helm", func(): ui.station.emit("helm"), true)
-		var b: Button = add.call("Missile", "missile", func():
-			if c.missiles < 1:
-				ui.result("No missiles. Build one in the hangar.")
-			else:
-				ui.armed = "missile"
-				ui.sound.emit("click"))
-		b.tooltip_text = "Then click an enemy"
+		var b: Button = add.call("Missile", "missile", ui.arm_missile)
+		b.tooltip_text = Keys.fill("Then click an enemy ({missile})")
 		add.call("Stop", "stop", func(): ui.order_all({"t": "hold"}))
 		return
 	if types.size() == 1 and types.has("barge"):
@@ -280,7 +275,7 @@ func _island() -> void:
 	var prize = i.get("prize")
 	if prize is Dictionary and prize.size() and not ours and not ui.me().prizes.has(prize.key):
 		var p := [prize.name, prize.text]
-		box.add_child(K.row(10, [K.icon("star", 20, Color("e8c25a")), K.grow(K.col(0, [K.label("Prize: " + p[0], 16, Color("f2dc94"), "bold"), K.wrap(p[1], 15)]))]))
+		box.add_child(K.row(10, [K.icon("star", 20, Color("e8c25a")), K.grow(K.col(0, [K.label("Prize: " + p[0], 16, Color("f2dc94"), "bold"), K.wrap(p[1], 16)]))]))
 	if ours:
 		_builds(i)
 	else:
@@ -338,7 +333,7 @@ func _builds(i: Object) -> void:
 			cost = K.label("%d" % int(d.parts), 18, T.TEXT, "num")
 			right = K.row(5, [cost, K.icon("parts", 16, T.ON_ORANGE if first else T.ORANGE_HI)])
 			if l.size() and not once:
-				right.add_child(K.label("%d here" % l.size(), 15, T.MUTED, "cond"))
+				right.add_child(K.label("%d here" % l.size(), 16, T.MUTED, "cond"))
 				right.move_child(right.get_child(2), 0)
 		var c := UiCard.make(K.row(10, [K.icon(t, 24, T.ON_ORANGE if first else T.TEXT), K.grow(name), right]), Callable(), Vector2(12, 6))
 		c.tooltip_text = d.text
@@ -366,7 +361,7 @@ func _factory(f: Ent) -> Control:
 		var n := 0
 		for q in f.queue:
 			n += int(q.type == t)
-		var name := K.label(d.name, 15, T.TEXT, "cond")
+		var name := K.label(d.name, 16, T.TEXT, "cond")
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var top := K.row(4, [K.grow(K.gap()), K.icon(t, 22), K.label("+%d" % n if n else "", 16, T.TEAL, "num"), K.grow(K.gap())])
 		var c: UiCard = K.grow(UiCard.make(K.col(0, [top, name]), func(): ui.result(ui.sim.train(f, t), "click"), Vector2(4, 5)))

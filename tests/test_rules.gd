@@ -76,7 +76,7 @@ func test_train_and_cancel() -> void:
 	t.same(s.train(c, "tank"), "", "4 missiles are the limit")
 	t.check(s.train(c, "missile") != "", "missile store is full")
 	var factory := s.place("factory", 0, s.island("cinder"), 0, true)
-	t.same(s.train(factory, "scout"), "Only the carrier builds drones.", "no drones in a factory")
+	t.same(s.train(factory, "scout"), "Only the carrier builds aircraft.", "no planes in a factory")
 
 
 func test_unit_limit() -> void:

@@ -13,12 +13,12 @@ var _done := {}
 
 func _init() -> void:
 	steps = [
-		{"id": "helm", "text": "Go to the helm: press 1", "done": func(u: Ui) -> bool: return u.used.has("helm") or _own(u, "cinder")},
-		{"id": "sail", "text": "Look at Cinder and press F to sail there", "isle": "cinder", "done": func(u: Ui) -> bool: return _near(u, "cinder", 230) or _own(u, "cinder")},
-		{"id": "map", "text": "Open the map: press 2", "done": func(u: Ui) -> bool: return u.mode == "map" or _own(u, "cinder")},
+		{"id": "helm", "text": "Go to the helm: press {to_helm}", "done": func(u: Ui) -> bool: return u.used.has("helm") or _own(u, "cinder")},
+		{"id": "sail", "text": "Look at Cinder and press {autopilot} to sail there", "isle": "cinder", "done": func(u: Ui) -> bool: return _near(u, "cinder", 230) or _own(u, "cinder")},
+		{"id": "map", "text": "Open the map: press {to_map}", "done": func(u: Ui) -> bool: return u.mode == "map" or _own(u, "cinder")},
 		{"id": "cinder", "text": "Click Cinder, then click Send tanks", "isle": "cinder", "done": func(u: Ui) -> bool: return _own(u, "cinder")},
 		{"id": "pump", "text": "Click Cinder on the map and build a pump", "isle": "cinder", "done": func(u: Ui) -> bool: return _pump(u, "cinder")},
-		{"id": "train", "text": "Build 2 more tanks in the hangar: press 3", "done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
+		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
 		{"id": "scout", "text": "Click Foundry on the map, then click Scout it", "isle": "foundry", "done": func(u: Ui) -> bool: return u.sim.island("foundry").known != null},
 		{"id": "foundry", "text": "Take Foundry. It has a gun tower and makes Parts", "isle": "foundry", "done": func(u: Ui) -> bool: return _own(u, "foundry")},
 		{"id": "pump2", "text": "Build a pump on Foundry for more Parts", "isle": "foundry", "done": func(u: Ui) -> bool: return _pump(u, "foundry")},
@@ -43,7 +43,7 @@ func update(u: Ui) -> void:
 		if not steps[i].done.call(u):
 			break
 	var s := steps[now]
-	text = s.text
+	text = Keys.fill(s.text)
 	isle = s.get("isle", "")
 	if s.id == "six":
 		text = "Hold 6 islands. You have %d" % _held(u)

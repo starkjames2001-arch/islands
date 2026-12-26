@@ -1,6 +1,6 @@
 class_name UiMenu
 extends Control
-## Title, pause, settings, how to play and the end of the war. One column at the left, the 3D view behind it.
+## Title, pause, settings, keys, how to play and the end of the war. One column at the left, the 3D view behind it.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
@@ -13,9 +13,9 @@ const HELP := [
 	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
 	["take", "Take islands", "Tanks take an island. A pump then makes Parts, Fuel or Food, and barges bring it to your ship."],
 	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
-	["bridge", "Stations", "Keys 1 to 6 open the stations. E or Esc goes back to the bridge."],
-	["vehicles", "Drive", "W A S D moves, the mouse aims, click fires. Tab takes the next vehicle."],
-	["pause", "Time", "Space stops the time. You can still give orders."],
+	["bridge", "Stations", "Keys {stations} open the stations. {use} or Esc goes back to the bridge. {help} shows the keys."],
+	["vehicles", "Drive", "{forward} {left} {back} {right} moves, the mouse aims, click fires. {next} takes the next vehicle."],
+	["pause", "Time", "{pause} stops the time. You can still give orders."],
 ]
 
 var ui: Ui
@@ -24,6 +24,10 @@ var shade: Shade
 var dim: ColorRect
 var col: VBoxContainer
 var _first: Control
+var listen := "" ## the action that waits for its new key
+var _want := KEY_NONE ## a key that another action has. A second press swaps the two
+var _note: Label
+var _keycaps := {}
 
 
 func _ready() -> void:
@@ -64,7 +68,10 @@ func open(p: String) -> void:
 		return
 	K.clear(col)
 	_first = null
-	dim.color = Color(T.BG, 0.0 if ui.mode == "title" else 0.45)
+	listen = ""
+	var wide := p in ["controls", "keys"]
+	dim.color = Color(T.BG, 0.9 if wide else 0.0 if ui.mode == "title" else 0.45)
+	shade.visible = not wide
 	shade.reach = 0.74 if p in ["", "leave"] else 0.92
 	shade.queue_redraw()
 	match p:
@@ -72,6 +79,10 @@ func open(p: String) -> void:
 			_settings()
 		"help":
 			_help()
+		"controls":
+			_controls()
+		"keys":
+			_keys()
 		"levels":
 			_levels()
 		"leave":
@@ -119,6 +130,7 @@ func _title() -> void:
 		_btn("Continue", "play", func(): ui.continue_saved.emit(), true)
 	_btn("New war", "take", func(): open("levels"), not ui.can_continue)
 	_btn("How to play", "map", func(): open("help"))
+	_btn("Controls", "vehicles", func(): open("controls"))
 	_btn("Settings", "gear", func(): open("settings"))
 	_btn("Quit", "power", func(): ui.quit_game.emit())
 
@@ -150,6 +162,7 @@ func _pause() -> void:
 	_btn("Resume", "play", func(): ui.resume_game.emit(), true)
 	_btn("Settings", "gear", func(): open("settings"))
 	_btn("How to play", "map", func(): open("help"))
+	_btn("Controls", "vehicles", func(): open("controls"))
 	_btn("Main menu", "home", func(): open("leave"))
 
 
@@ -161,15 +174,15 @@ func _leave() -> void:
 	_back()
 
 
-func _back() -> void:
-	_btn("Back", "back", func(): open(""))
+func _back(to := "") -> void:
+	_btn("Back", "back", func(): open(to))
 
 
 func _help() -> void:
 	_h1("How to play")
 	col.add_child(K.gap(8))
 	for h in HELP:
-		var t := K.wrap(h[2], 18, T.TEXT)
+		var t := K.wrap(Keys.fill(h[2]), 18, T.TEXT)
 		t.custom_minimum_size.x = 600 * maxf(1, T.k * 0.9)
 		var r := K.row(18, [K.icon(h[0], 30, T.ORANGE_HI), K.col(0, [K.label(h[1], 21, T.TEXT, "title"), t])])
 		col.add_child(r)
@@ -213,7 +226,113 @@ func _settings() -> void:
 	_choice("Picture quality", "quality", [[0, "Low"], [1, "Medium"], [2, "High"]])
 	_choice("Window", "full_screen", [[true, "Full screen"], [false, "Window"]])
 	col.add_child(K.gap(10))
+	_btn("Change keys", "gear", func(): open("keys"))
 	_back()
+
+
+## All keys of the game, in three columns.
+func _controls() -> void:
+	_h1("Controls")
+	var h := K.row(44)
+	for list in [["all", "bridge", "helm"], ["map", "weapons", "hangar"], ["vehicles", "plane", "camera"]]:
+		var c := K.col(5)
+		for id in list:
+			c.add_child(K.label(Keys.PAGES[id][0], 21, T.ORANGE_HI, "title"))
+			c.add_child(UiKeyCard.rows(id))
+			c.add_child(K.gap(6))
+		h.add_child(c)
+	col.add_child(h)
+	var b := K.row(8)
+	col.add_child(b)
+	_back()
+	_btn("Change keys", "gear", func(): open("keys"))
+	for q in col.get_children().slice(-2):
+		col.remove_child(q)
+		b.add_child(q)
+
+
+# ---------- keys ----------
+func _keys() -> void:
+	_h1("Keys")
+	_note = K.label("", 18, T.TEXT, "medium")
+	col.add_child(_note)
+	col.add_child(K.gap(8))
+	_keycaps.clear()
+	var h := K.row(40)
+	var list := Keys.actions()
+	var most := ceili(list.size() / 3.0)
+	for n in 3:
+		var c := K.col(6)
+		for act in list.slice(n * most, (n + 1) * most):
+			var name := K.label(Keys.words(act), 18)
+			name.custom_minimum_size.x = 170 * maxf(1, T.k)
+			var b := K.button("", "", "", func(): ui.sound.emit("click"); ask("" if listen == act else act))
+			b.custom_minimum_size.x = 130 * maxf(1, T.k)
+			b.clip_text = true
+			c.add_child(K.row(10, [name, b]))
+			_keycaps[act] = b
+		h.add_child(c)
+	col.add_child(h)
+	col.add_child(K.gap(10))
+	var row := K.row(8)
+	col.add_child(row)
+	var back := _btn("Back", "back", func(): open("settings"))
+	var reset := _btn("Reset all keys", "", func(): Keys.own.clear(); ui.keys_changed())
+	reset.icon = null
+	for q in [back, reset]:
+		col.remove_child(q)
+		row.add_child(q)
+	ask("")
+
+
+## Waits for a new key of this action, or stops to wait.
+func ask(act: String) -> void:
+	listen = act
+	_want = KEY_NONE
+	if _first and act != "":
+		_first.release_focus()
+	_keys_look("Click a key to change it." if act == "" else "Press the new key for %s. Esc: cancel" % Keys.words(act))
+
+
+func _keys_look(words: String, bad := false) -> void:
+	K.put(_note, words)
+	K.tint(_note, T.DANGER if bad else T.TEXT)
+	for act in _keycaps:
+		var b: Button = _keycaps[act]
+		var other := Keys.clash(act)
+		b.text = "Press a key" if act == listen else Keys.label(act)
+		b.theme_type_variation = "MainButton" if act == listen else "DangerButton" if other != "" or _want != KEY_NONE and Keys.key(act) == _want else ""
+		b.tooltip_text = "" if other == "" else "%s has the same key" % Keys.words(other)
+
+
+## While an action waits, each key goes here and not to the game or to the buttons.
+func _input(ev: InputEvent) -> void:
+	if listen == "" or not is_visible_in_tree() or ev is not InputEventKey:
+		return
+	get_viewport().set_input_as_handled()
+	if not ev.pressed or ev.echo:
+		return
+	var k: Key = ev.physical_keycode
+	if k == KEY_ESCAPE:
+		ask("")
+		return
+	if k in Keys.FIXED or k == KEY_NONE:
+		_want = KEY_NONE
+		_keys_look("This key is fixed. Press another one.", true)
+		return
+	var other := Keys.clash(listen, k)
+	var act := listen
+	if other == "":
+		Keys.put(act, k)
+	elif _want == k:
+		Keys.swap(act, other)
+	else:
+		_want = k
+		_keys_look("%s is the key for %s. Press it again to swap the two keys." % [Keys.name_of(k), Keys.words(other)], true)
+		return
+	listen = ""
+	ui.sound.emit("ready")
+	ui.keys_changed()
 
 
 func _setting_row(name: String, c: Control) -> void:

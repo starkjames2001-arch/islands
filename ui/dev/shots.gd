@@ -25,6 +25,8 @@ func _ready() -> void:
 			get_window().mode = Window.MODE_WINDOWED
 			get_window().size = Vector2i(int(s[0]), int(s[1]))
 	DirAccess.make_dir_recursive_absolute(out)
+	UiSettings.file = "user://test_ui.cfg" # not the settings of the player
+	DirAccess.remove_absolute(UiSettings.file)
 	sim = UiMockSim.new()
 	_world()
 	ui = Ui.new()
@@ -136,9 +138,13 @@ func _run() -> void:
 	ui.can_continue = true
 	ui.mode = "title"
 	await shot("title")
-	for p in ["levels", "settings", "help"]:
+	for p in ["levels", "settings", "help", "controls", "keys"]:
 		ui.menu.open(p)
 		await shot(p)
+	ui.menu.ask("home")
+	ui.menu._want = KEY_R
+	ui.menu._keys_look("R is the key for Cruise missile. Press it again to swap the two keys.", true)
+	await shot("keys_clash")
 	ui.mode = "pause"
 	await shot("pause")
 	sim.over = {"win": true, "t": 2310.0}
@@ -146,6 +152,15 @@ func _run() -> void:
 	await shot("end")
 	sim.over = null
 	# bridge
+	var good := [c.hp, sim.sides[0].fuel]
+	c.hp = 900
+	sim.sides[0].fuel = 3
+	ui.mode = "map"
+	above(560, 760, 760)
+	await shot("alarm")
+	c.hp = good[0]
+	sim.sides[0].fuel = good[1]
+	ui.toasts.reset()
 	eye(Vector3(c.x, 30, c.z), -0.55)
 	ui.mode = "bridge"
 	view.station_near = "map"
@@ -154,6 +169,9 @@ func _run() -> void:
 	view.station_near = ""
 	ui.mode = "helm"
 	await shot("helm")
+	ui.show_keys(true)
+	await shot("helm_keys")
+	ui.show_keys(false)
 	# map
 	ui.mode = "map"
 	above(1200, 800, 1750)
@@ -165,6 +183,9 @@ func _run() -> void:
 	await shot("map_ours")
 	ui.open_island("foundry")
 	await shot("map_enemy")
+	ui.show_keys(true)
+	await shot("map_keys")
+	ui.show_keys(false)
 	var ids := []
 	for u in ui.mine:
 		if u.type == "tank" and not ui.aboard.has(u.id): ids.append(u.id)
@@ -185,6 +206,9 @@ func _run() -> void:
 	ui.mode = "hangar"
 	eye(Vector3(c.x - 100, 60, c.z + 80), -0.75, -0.35)
 	await shot("hangar")
+	ui.show_keys(true)
+	await shot("hangar_keys")
+	ui.show_keys(false)
 	ui.mode = "engine"
 	await shot("engine")
 	# weapons

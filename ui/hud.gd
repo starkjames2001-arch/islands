@@ -1,16 +1,10 @@
 class_name UiHud
 extends Control
-## The thin drawing over the 3D views: bridge, helm, weapons, vehicles and the camera of a drone.
+## The thin drawing over the 3D views: bridge, helm, weapons, vehicles and the camera of a plane.
 
 const T := preload("res://ui/theme.gd")
 const D := preload("res://ui/draw.gd")
 const GAS := [["Back", -0.3], ["Stop", 0.0], ["Slow", 0.33], ["Half", 0.66], ["Full", 1.0]]
-const KEYS := {
-	"bridge": [["W A S D", "walk"], ["E", "use a console"]],
-	"helm": [["W S", "engine"], ["A D", "steer"], ["F", "sail to an island"]],
-	"weapons": [["Click", "fire"], ["Right mouse", "zoom"], ["E", "leave"]],
-	"vehicles": [["Tab", "next vehicle"], ["R", "send it home"], ["E", "leave"]],
-}
 const SHOT_SPEED := 170.0
 
 var ui: Ui
@@ -92,6 +86,7 @@ func _key(p: Vector2, s: String, size_ := 16.0) -> float:
 ## [[key, words], ...] on one dark plate, centred on p
 func _keys(p: Vector2, list: Array) -> void:
 	var w := 0.0
+	list = list.map(func(k: Array) -> Array: return [Keys.fill(k[0]), k[1]])
 	for k in list:
 		w += maxf(D.width(k[0], 16, "num") + 14, 26 * T.k) + 8 + D.width(k[1], 16, "medium") + 22
 	w -= 22
@@ -103,27 +98,33 @@ func _keys(p: Vector2, list: Array) -> void:
 		x += D.text(self, Vector2(x, p.y), k[1], 16, T.TEXT, "medium") + 22
 
 
-## The plate at the bottom centre. It goes up when the station strip has no room next to it.
+## The plate at the bottom centre. It goes a little to the left, or up, when the station strip has no room next to it.
 func _plate(w: float, h: float, keys := true) -> Rect2:
 	var y := size.y - T.EDGE - h
-	if size.x / 2 + w / 2 > size.x - T.EDGE - ui.strip.width() - 12:
+	var x := size.x / 2 - w / 2
+	var over := x + w - (size.x - T.EDGE - ui.strip.width() - 12)
+	if over > 90:
 		y -= ui.strip.height() + 10
-	var r := Rect2(roundf(size.x / 2 - w / 2), roundf(y), roundf(w), roundf(h))
+	elif over > 0:
+		x -= over
+	if ui.keycard.visible:
+		x = minf(x, ui.keycard.panel.position.x - w - 12)
+	var r := Rect2(roundf(x), roundf(y), roundf(w), roundf(h))
 	draw_rect(r, T.PANEL)
-	if keys and _help() and ui.view.get("aim_target") == null:
-		_keys(Vector2(size.x / 2, r.position.y - 72 * T.k), KEYS[ui.mode])
+	if keys and _help() and ui.view.get("aim_target") == null and Keys.HINTS.has(ui.keys_page()):
+		_keys(Vector2(size.x / 2, r.position.y - 72 * T.k), Keys.HINTS[ui.keys_page()])
 	return r
 
 
 ## The keys of a station: only the first times, and only for some seconds.
 func _help() -> bool:
-	return _since < 14 and _seen.get(_mode, 0) <= 3
+	return _since < 14 and _seen.get(_mode, 0) <= 3 and not ui.keys_on
 
 
 ## A name and a value under it. Returns the x of the next one.
 func _cell(x: float, r: Rect2, name: String, value: String, w: float, color := T.TEXT, k := -1.0, bar := T.GOOD) -> float:
 	var my := r.position.y
-	D.text(self, Vector2(x, my + 17 * T.k), name, 15, T.MUTED)
+	D.text(self, Vector2(x, my + 17 * T.k), name, 16, T.MUTED)
 	D.text(self, Vector2(x, my + 41 * T.k), value, 24, color, "num")
 	if k >= 0:
 		D.bar(self, Rect2(x, r.end.y - 12, w - 20, 4), k, bar)
@@ -219,9 +220,9 @@ func _bridge(c: Vector2) -> void:
 		for s in Ui.STATIONS:
 			if s[0] == id:
 				name = s[1]
-		_keys(c + Vector2(0, 54), [["E", name]])
-	elif _since < 14 and _seen.get("bridge", 0) <= 3:
-		_keys(Vector2(size.x / 2, size.y - 100 * T.k), KEYS.bridge)
+		_keys(c + Vector2(0, 54), [["{use}", name]])
+	elif _help():
+		_keys(Vector2(size.x / 2, size.y - 100 * T.k), Keys.HINTS.bridge)
 
 
 func _helm() -> void:
@@ -246,7 +247,7 @@ func _helm() -> void:
 	var x := r.position.x + cell * 5 + 24
 	x = _cell(x, r, "Speed", "%d kn" % roundi(absf(c.sp) * 2), 78 * T.k)
 	x = _cell(x, r, "Course", "%03d°" % (roundi(fposmod(rad_to_deg(c.a) + 90, 360)) % 360), 82 * T.k)
-	D.text(self, Vector2(x, r.position.y + 17 * T.k), "Rudder", 15, T.MUTED)
+	D.text(self, Vector2(x, r.position.y + 17 * T.k), "Rudder", 16, T.MUTED)
 	var rw := 130.0 * T.k
 	var ry := r.position.y + 41 * T.k
 	draw_rect(Rect2(x, ry - 3, rw, 6), T.LINE)
@@ -269,9 +270,9 @@ func _helm_line(p: Vector2) -> void:
 	elif auto != "":
 		D.chip(self, p, "Sails to %s" % auto, "helm", T.TEAL, 17)
 	elif look:
-		_keys(p, [["F", "Sail to %s" % look.name]])
+		_keys(p, [["{autopilot}", "Sail to %s" % look.name]])
 	elif _help():
-		_keys(p, KEYS.helm)
+		_keys(p, Keys.HINTS.helm)
 
 
 func _land_ahead(c: Ent) -> int:
@@ -339,8 +340,8 @@ func _weapons(c: Vector2) -> void:
 	if t:
 		_target(t, s, true, 66)
 	if broken:
-		D.chip(self, c + Vector2(0, 120), "The weapons have no power. Press 6" if s.sys.guns.power == 0 else "The weapons are broken", "warning", T.DANGER, 17, T.DANGER_BG)
-	var list := [["missile", "Missiles", s.missiles, "R", s.tube > 0], ["torpedo", "Torpedoes", _num(s, "eels", 2), "G", _num(s, "eel_wait", 0) > 0 or _num(s, "eels", 2) < 1 and _num(s, "eel_load", 0) > 0], ["flares", "Decoys", s.flares, "Z", false]]
+		D.chip(self, c + Vector2(0, 120), Keys.fill("The weapons have no power. Press {to_engine}") if s.sys.guns.power == 0 else "The weapons are broken", "warning", T.DANGER, 17, T.DANGER_BG)
+	var list := [["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0], ["torpedo", "Torpedoes", _num(s, "eels", 2), Keys.label("torpedo"), _num(s, "eel_wait", 0) > 0 or _num(s, "eels", 2) < 1 and _num(s, "eel_load", 0) > 0], ["flares", "Decoys", s.flares, Keys.label("decoys"), false]]
 	var cw := 158.0 * T.k
 	var r := _plate(cw * 3 + 12, 72 * T.k)
 	for i in 3:
@@ -351,8 +352,8 @@ func _weapons(c: Vector2) -> void:
 		var col := T.FAINT if none else T.TEXT
 		D.icon(self, Vector2(x + 13, y), l[0], 26, col)
 		D.text(self, Vector2(x + 36, y - 11 * T.k), str(int(l[2])), 24, T.DANGER if none else T.TEXT, "num")
-		D.text(self, Vector2(x + 36, y + 14 * T.k), "Loading" if l[4] else l[1], 15, T.ORANGE_HI if l[4] else T.MUTED)
-		_key(Vector2(x + 36 + 24 * T.k, y - 11 * T.k), l[3], 15)
+		D.text(self, Vector2(x + 36, y + 14 * T.k), "Loading" if l[4] else l[1], 16, T.ORANGE_HI if l[4] else T.MUTED)
+		_key(Vector2(x + 36 + 24 * T.k, y - 11 * T.k), l[3])
 
 
 static func _num(e: Object, key: String, other: float) -> float:
@@ -366,7 +367,7 @@ func _vehicle(c: Vector2) -> void:
 	var u = ui.view.get("driven")
 	_vehicles(u)
 	if u == null:
-		D.chip(self, c, "You have no vehicle. Build one in the hangar (3)", "", T.TEXT, 18)
+		D.chip(self, c, Keys.fill("You have no vehicle. Build one in the hangar ({to_hangar})"), "", T.TEXT, 18)
 		return
 	var d := Ui.spec(u)
 	var air: bool = d.get("air", 0.0) > 1
@@ -385,7 +386,7 @@ func _vehicle(c: Vector2) -> void:
 		_ring(c, 33, 1 - u.cd / maxf(0.1, d.reload))
 	if t:
 		_target(t, u, gun, 66)
-	var cells := [["Health", "%d%%" % ceili(100 * u.hp / u.hp_max), u.hp / u.hp_max, UiKit.hp_color(u.hp / u.hp_max)]]
+	var cells := [["Hull", "%d%%" % ceili(100 * u.hp / u.hp_max), u.hp / u.hp_max, UiKit.hp_color(u.hp / u.hp_max)]]
 	if air:
 		cells.append(["Fuel", "%d s" % int(u.air), u.air / d.air, T.DANGER if u.air < d.air * 0.25 else T.TEAL])
 	if d.get("ammo", 0.0) > 0:
@@ -406,9 +407,9 @@ func _vehicle(c: Vector2) -> void:
 	elif u.back:
 		state = "It flies home"
 	elif air and u.air < d.air * 0.25:
-		state = "Low on fuel. Press R to fly home"
+		state = Keys.fill("Low on fuel. Press {home} to fly home")
 	elif u.deck:
-		state = "On the deck. Press W to take off"
+		state = Keys.fill("On the deck. Press {forward} to take off")
 	if state != "":
 		D.chip(self, Vector2(size.x / 2, r.position.y - 24 * T.k), state, "", T.ORANGE_HI, 17)
 
@@ -429,7 +430,7 @@ func _vehicles(now: Variant) -> void:
 		var u: Ent = l[i]
 		var on := i == at
 		var r := Rect2(x, y, w, h)
-		draw_rect(r, T.PANEL if on else Color(T.BG, 0.5))
+		draw_rect(r, T.PANEL if on else T.PANEL_SOFT)
 		if on:
 			draw_rect(Rect2(x, y, 4, h), T.ORANGE)
 		D.icon(self, Vector2(x + 22, y + h / 2), UiIcons.of(u), 19, T.TEXT if on else T.MUTED)
@@ -437,11 +438,11 @@ func _vehicles(now: Variant) -> void:
 		D.bar(self, Rect2(x + w - 38, y + h / 2 - 2, 28, 4), u.hp / u.hp_max, UiKit.hp_color(u.hp / u.hp_max))
 		y += h + 2
 	if l.size() > 1:
-		_key(Vector2(x, y + 18 * T.k), "Tab")
-		D.text(self, Vector2(x + 44 * T.k, y + 18 * T.k), "next" if l.size() <= most else "next, %d in all" % l.size(), 16, T.TEXT, "medium", 0, 0.5, true)
+		var w1 := _key(Vector2(x, y + 18 * T.k), Keys.label("next"))
+		D.text(self, Vector2(x + w1 + 8, y + 18 * T.k), "next" if l.size() <= most else "next, %d in all" % l.size(), 16, T.TEXT, "medium", 0, 0.5, true)
 
 
-## The camera under a drone. spot: {zoom: float, aim: 0..1, target: Ent or null, dist: float, text: String}
+## The camera under a plane. spot: {zoom: float, aim: 0..1, target: Ent or null, dist: float, text: String}
 func _spot(c: Vector2, s: Dictionary) -> void:
 	var f := Vector2(minf(size.x / 2 - 290, size.y * 0.66), size.y * 0.3)
 	D.corners(self, c, f, Color(T.TEXT, 0.7))
@@ -465,7 +466,7 @@ func _spot(c: Vector2, s: Dictionary) -> void:
 	elif words == "":
 		words = "Look at an enemy"
 	D.text(self, Vector2(c.x, c.y + f.y * 0.62 + 28), words, 18, T.TEXT, "bold", 0.5, 0.5, true)
-	var cells := [["Health", "%d%%" % ceili(100 * u.hp / u.hp_max) if u else "Lost"], ["Fuel", "%d s" % int(u.air) if u else ""], ["Missiles (R)", str(car.missiles)]]
+	var cells := [["Hull", "%d%%" % ceili(100 * u.hp / u.hp_max) if u else "Lost"], ["Fuel", "%d s" % int(u.air) if u else ""], ["Missiles (%s)" % Keys.label("missile"), str(car.missiles)]]
 	var cw := 116.0 * T.k
 	var r := _plate(cw * 3 + 12, 72 * T.k)
 	var x := r.position.x + 16

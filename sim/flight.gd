@@ -288,7 +288,7 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 	_take_off(s, u)
 
 
-## Attack drones protect the carrier alone.
+## Attack planes protect the carrier alone.
 static func _protect_ship(s: Sim, c: Ent, u: Ent) -> void:
 	if c.hold or u.spec.dmg <= 0.0 or u.ammo < u.spec.ammo or u.hp <= u.hp_max * 0.7:
 		return
@@ -749,7 +749,7 @@ static func _may_land(s: Sim, u: Ent, p: PackedFloat64Array) -> bool:
 	return true
 
 
-## Scouts look for islands, attack drones guard the ship. Lifters need a place. Returns how many start.
+## Scouts look for islands, attack planes guard the ship. Lifters need a place. Returns how many start.
 static func launch_all(s: Sim, side := 0) -> int:
 	var n := 0
 	s.carrier(side).hold = false

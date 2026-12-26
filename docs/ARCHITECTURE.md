@@ -14,6 +14,7 @@ Tabs for indent. `class_name` on each script. Run `godot --headless --import` on
 | `bridge/bridge.gd` | `Bridge` (Node3D) | The room, its stations and screens |
 | `audio/audio.gd` | `Audio` (Node) | All sound |
 | `ui/ui.gd` | `Ui` (CanvasLayer) | Top line, station screens, menus |
+| `ui/keys.gd` | `Keys` | The one table of all keys. `Keys.action(k)`, `Keys.down(act)`, `Keys.fill("Press {home}")`. A new row in `Ui.STATIONS` gets its key by itself |
 | `main/game.gd` | `Game` (Node3D) | States, input, cameras |
 
 ## Space

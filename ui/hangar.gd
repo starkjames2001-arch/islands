@@ -1,12 +1,10 @@
 class_name UiHangar
 extends Control
-## Left: what the ship can build. Right: the queue, the units on board and their weapons. The middle stays free for the view of the deck.
+## Left: what the ship can build, with the weapon of the next unit on its card. Right: the queue and the units on board. The middle stays free for the view of the deck.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const BUILD := ["tank", "gunboat", "barge", "scout", "striker", "lifter", "missile"]
-const ARMED := ["tank", "gunboat", "striker", "scout"]
-const KIT_ICON := {"cannon": "tower", "missile": "missile", "aa": "flak", "robots": "robots", "torpedo": "torpedo", "rocket": "missile", "bomb": "load", "camera": "camera", "radar": "radar"}
 
 var ui: Ui
 var left: PanelContainer
@@ -16,15 +14,14 @@ var queue_box: VBoxContainer
 var queue_count: Label
 var board_box: GridContainer
 var board_count: Label
-var tabs := {}
-var chips: GridContainer
-var kit_text: Label
-var arm := "tank"
+var chips := {} ## unit type -> {weapon -> card}
+var about: Label ## the weapon that the pointer touched last
+var about_text: Label
+var _about := ["tank", ""]
 var bar: UiBar
 var left_time: Label
 var _q := "-"
 var _b := "-"
-var _k := "-"
 
 
 func _ready() -> void:
@@ -41,7 +38,7 @@ func _ready() -> void:
 	list.size_flags_vertical = SIZE_EXPAND_FILL
 	for t in BUILD:
 		list.add_child(_card(t))
-	left.add_child(K.col(10, [K.heading("Build"), K.scroll(list)]))
+	left.add_child(K.col(8, [K.heading("Build", K.label("The marked weapon is for the next unit", 16, T.MUTED)), K.scroll(list)]))
 	queue_box = K.col(6)
 	queue_count = K.label("", 16, T.MUTED)
 	board_box = GridContainer.new()
@@ -49,23 +46,12 @@ func _ready() -> void:
 	board_box.add_theme_constant_override("h_separation", 6)
 	board_box.add_theme_constant_override("v_separation", 6)
 	board_count = K.label("", 16, T.MUTED)
-	var tab_row := K.row(4)
-	for t in ARMED:
-		var c: UiCard = K.grow(UiCard.make(K.row(0, [K.grow(K.gap()), K.icon(t, 24), K.grow(K.gap())]), func(): arm = t; ui.sound.emit("click"); refresh(), Vector2(4, 6)))
-		c.tooltip_text = Rules.UNITS[t].name
-		tab_row.add_child(c)
-		tabs[t] = c
-	chips = GridContainer.new()
-	chips.columns = 2
-	chips.add_theme_constant_override("h_separation", 6)
-	chips.add_theme_constant_override("v_separation", 6)
-	kit_text = K.wrap("", 16)
-	kit_text.custom_minimum_size.y = T.u(42)
-	kit_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	about = K.label("", 20, T.TEXT, "num")
+	about_text = K.wrap("", 16)
 	var all := K.col(9, [
 		K.heading("In work", queue_count), queue_box, K.gap(4),
 		K.heading("On board", board_count), board_box, K.gap(4),
-		K.heading("Weapons"), tab_row, chips, kit_text])
+		about, about_text])
 	right.add_child(K.scroll(all))
 	place()
 
@@ -82,23 +68,47 @@ func _card(t: String) -> UiCard:
 			cost.add_child(K.gap(0, 3))
 			nums[r] = n
 	var name := K.row(8, [K.grow(K.label(d.name, 18, T.TEXT, "bold")), cost])
-	var text := K.wrap(d.text, 15)
+	var text := K.wrap(d.text, 16)
 	text.add_theme_constant_override("line_spacing", -2)
-	var c := UiCard.make(K.row(14, [K.icon(t, 38, T.TEXT), K.grow(K.col(0, [name, text]))]), func():
+	var words := K.col(0, [name, text])
+	var body := K.col(6, [K.row(12, [K.icon(t, 34, T.TEXT), K.grow(words)])])
+	if Rules.KITS.has(t):
+		body.add_child(_weapons(t))
+	var c := UiCard.make(body, func():
 		ui.used["train"] = true
-		ui.result(ui.sim.train(ui.carrier(), t), "click"), Vector2(14, 8))
-	c.custom_minimum_size.y = T.u(82)
+		ui.result(ui.sim.train(ui.carrier(), t), "click"), Vector2(12, 6))
+	c.custom_minimum_size.y = T.u(62)
 	c.size_flags_vertical = SIZE_EXPAND_FILL
 	cards[t] = [c, nums, name.get_child(0)]
 	return c
 
 
+## The weapons of a type, one click each. The choice stays for all units that come after.
+func _weapons(t: String) -> Control:
+	var h := K.row(4)
+	chips[t] = {}
+	for kit in Rules.KITS[t]:
+		var l := K.label(Rules.KITS[t][kit].name, 17, T.TEXT, "cond")
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var c: UiCard = K.grow(UiCard.make(l, func():
+			_about = [t, ""]
+			var why = ui.sim.set_kit(0, t, kit)
+			ui.result(why if why is String else "", "click"), Vector2(4, 2)))
+		c.accent = T.ORANGE
+		c.mouse_entered.connect(func(): _about = [t, kit]; refresh())
+		h.add_child(c)
+		chips[t][kit] = c
+	return h
+
+
 func left_width() -> float:
-	return 392.0 * maxf(1, 1 + (T.k - 1) * 0.6)
+	return 420.0 * maxf(1, 1 + (T.k - 1) * 0.6)
 
 
 func place() -> void:
 	var y := T.u(T.TOP) + 12
+	if ui.top.under and ui.top.under.visible: # with large text the goal stands under the top line
+		y += T.u(40)
 	left.offset_left = T.EDGE
 	left.offset_right = T.EDGE + left_width()
 	left.offset_top = y
@@ -189,9 +199,9 @@ func _board(c: Ent) -> void:
 	for k in ["tank", "robots", "gunboat", "striker", "scout", "lifter", "barge"]:
 		if not n.has(k):
 			continue
-		var name: String = "Robot tank" if k == "robots" else "Drone" if k == "striker" else "Scout" if k == "scout" else Rules.UNITS[k].name
+		var name: String = "Robot tank" if k == "robots" else Rules.UNITS[k].name
 		var l := K.label("%d %s%s" % [n[k], name, "s" if n[k] > 1 else ""], 17, T.TEXT, "num")
-		var card: UiCard = K.grow(UiCard.make(K.row(9, [K.icon(k, 24), K.grow(K.col(-3, [l, K.label("Send them" if n[k] > 1 else "Send it", 15, T.TEAL, "medium")]))]), func(): _send(k), Vector2(10, 4)))
+		var card: UiCard = K.grow(UiCard.make(K.row(9, [K.icon(k, 24), K.grow(K.col(-3, [l, K.label("Send them" if n[k] > 1 else "Send it", 16, T.TEAL, "medium")]))]), func(): _send(k), Vector2(10, 4)))
 		card.tooltip_text = "Opens the map with these units selected. Then right click a place"
 		board_box.add_child(card)
 
@@ -207,20 +217,10 @@ func _send(k: String) -> void:
 
 
 func _kits(s: Object) -> void:
-	for t in tabs:
-		tabs[t].selected = t == arm
-	var now: String = s.kit.get(arm, Rules.KITS[arm].keys()[0])
-	var key := arm + now
-	if key == _k:
-		return
-	_k = key
-	K.clear(chips)
-	for kit in Rules.KITS[arm]:
-		var on: bool = kit == now
-		var c: UiCard = K.grow(UiCard.make(K.row(8, [K.icon(KIT_ICON.get(kit, "weapons"), 18, T.TEAL if on else T.MUTED), K.label(Rules.KITS[arm][kit].name, 16, T.TEXT, "medium")]), func():
-			var why = ui.sim.set_kit(0, arm, kit)
-			ui.result(why if why is String else "", "click"), Vector2(10, 4)))
-		c.selected = on
-		c.tooltip_text = Rules.KITS[arm][kit].text
-		chips.add_child(c)
-	K.put(kit_text, "%s: %s" % [Rules.UNITS[arm].name, Rules.KITS[arm][now].text])
+	for t in chips:
+		var now: String = s.kit.get(t, Rules.KITS[t].keys()[0])
+		for kit in chips[t]:
+			chips[t][kit].selected = kit == now
+	var at: String = _about[1] if _about[1] != "" else s.kit.get(_about[0], Rules.KITS[_about[0]].keys()[0])
+	K.put(about, "%s: %s" % [Rules.UNITS[_about[0]].name, Rules.KITS[_about[0]][at].name.to_lower()])
+	K.put(about_text, Rules.KITS[_about[0]][at].text)

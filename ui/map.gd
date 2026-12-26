@@ -16,6 +16,7 @@ var inside := false
 var hover: Ent = null
 var hover_isle: Object = null
 var marks: Array[Dictionary] = [] ## own and enemy things on the screen now: {e, p, n, list}
+var blocks: Array[Dictionary] = [] ## buildings with an icon now: {b, p, p0}
 var labels := {} ## island id -> Rect2
 
 var _press := Vector2.ZERO
@@ -69,7 +70,7 @@ func _scale() -> void:
 # ---------- what is on the screen ----------
 func _collect() -> void:
 	marks.clear()
-	var join := 30.0 * (1.0 - near)
+	var join := 34.0 * (1.0 - near)
 	var screen := Rect2(Vector2.ZERO, size).grow(30)
 	for e: Ent in ui.sim.units:
 		if e.deck or e.below or e.type == "robot" or e.side == 1 and not ui.sim.visible(e):
@@ -110,6 +111,50 @@ func _collect() -> void:
 				o.list.append_array(m.list)
 				marks.remove_at(i)
 				break
+	_spread()
+
+
+## Icons that would cover each other move apart, until the models are large enough to read. A thin line shows the true place.
+func _spread() -> void:
+	blocks.clear()
+	for m in marks:
+		m.p0 = m.p
+		m.half = Vector2(21, 26) if m.e.type == "carrier" else Vector2(18, 22)
+	if ppm > 0.75:
+		for b: Ent in ui.sim.buildings:
+			if not b.known:
+				continue
+			var p = ui.project(b.x, ui.height(b) + 4 + 8 * near, b.z)
+			if p != null and Rect2(Vector2.ZERO, size).grow(30).has_point(p):
+				blocks.append({"b": b, "p": p, "p0": p, "half": Vector2(12, 14)})
+	if near > 0.98:
+		return
+	var all: Array = marks + blocks
+	var pairs := []
+	for i in all.size():
+		for j in i:
+			if all[i].p0.distance_squared_to(all[j].p0) < 8100.0:
+				pairs.append([all[i], all[j]])
+	for n in 12:
+		var still := true
+		for q: Array in pairs:
+			var a: Dictionary = q[0]
+			var b: Dictionary = q[1]
+			var d: Vector2 = a.p - b.p
+			var over: Vector2 = a.half + b.half - d.abs()
+			if over.x <= 0.5 or over.y <= 0.5:
+				continue
+			still = false
+			var push := Vector2((1.0 if d.x >= 0 else -1.0) * over.x, 0) if over.x < over.y else Vector2(0, (1.0 if d.y >= 0 else -1.0) * over.y)
+			# buildings and the carrier hold their place better than units
+			var ka := 0.25 if a.has("b") or a.e.type == "carrier" else 0.75
+			var kb := 0.25 if b.has("b") or b.e.type == "carrier" else 0.75
+			a.p += push * ka / (ka + kb)
+			b.p -= push * kb / (ka + kb)
+		if still:
+			break
+	for m in all:
+		m.p = m.p0.lerp(m.p0 + (m.p - m.p0).limit_length(80), 1.0 - near)
 
 
 func _reach(e: Ent) -> float:
@@ -128,14 +173,10 @@ func _find() -> void:
 			hover = m.e
 	if hover:
 		return
-	for b: Ent in ui.sim.buildings:
-		if not b.known or ppm < 0.9 and b.side != 1:
-			continue
-		var p = ui.project(b.x, ui.height(b) + 4, b.z)
-		if p != null and p.distance_to(mouse) < maxf(13, b.r * ppm):
-			if ppm >= 0.9:
-				hover = b
-			break
+	for q in blocks:
+		if ppm >= 0.9 and q.p.distance_to(mouse) < maxf(14, q.b.r * ppm):
+			hover = q.b
+			return
 	for id in labels:
 		if labels[id].has_point(mouse):
 			hover_isle = ui.sim.island(id)
@@ -351,9 +392,12 @@ func _draw() -> void:
 	labels.clear()
 	for i in ui.sim.islands:
 		_island(i)
-	for b: Ent in ui.sim.buildings:
-		if b.known:
-			_building(b)
+	for q in blocks:
+		_tie(q)
+	for m in marks:
+		_tie(m)
+	for q in blocks:
+		_building(q.b, q.p)
 	_selected()
 	for i in ui.sim.islands:
 		_label(i)
@@ -501,14 +545,20 @@ func _busy(r: Rect2) -> bool:
 	return r.end.y > size.y - T.EDGE - ui.tray.height()
 
 
-func _building(b: Ent) -> void:
+## The line from an icon that moved aside to its true place
+func _tie(q: Dictionary) -> void:
+	if near < 0.9 and q.p.distance_to(q.p0) > 9 and (q.has("e") or ppm > 0.9):
+		var c := Color(T.TEXT, 0.7 * (1.0 - near))
+		draw_line(q.p, q.p0, Color(0, 0, 0, 0.35 * (1.0 - near)), 3.5, true)
+		draw_line(q.p, q.p0, c, 1.5, true)
+		draw_circle(q.p0, 2.5, c, true, -1, true)
+
+
+func _building(b: Ent, p: Vector2) -> void:
 	var a := smoothstep(0.75, 1.1, ppm) * (1.0 - near)
 	var hurt := b.hp < b.hp_max * 0.98
 	var work := b.prog < 1
 	if a < 0.05 and not (near > 0.5 and (hurt or work or hover == b)):
-		return
-	var p = ui.project(b.x, ui.height(b) + 4 + 8 * near, b.z)
-	if p == null:
 		return
 	var c := T.side_color(b.side)
 	if a > 0.05:
@@ -552,8 +602,8 @@ func _mark(m: Dictionary) -> void:
 		var r := Rect2((p - Vector2(s, s) / 2).round(), Vector2(s, s))
 		# a small point shows where it goes
 		var q = ui.project(e.x + cos(e.a) * 30, ui.height(e) + 2, e.z + sin(e.a) * 30)
-		if q != null and n == 1 and p.distance_to(q) > 0.5:
-			var f: Vector2 = (q - p).normalized()
+		if q != null and n == 1 and m.p0.distance_to(q) > 0.5:
+			var f: Vector2 = (q - m.p0).normalized()
 			var k := s / 2 / maxf(absf(f.x), absf(f.y)) + 1
 			draw_colored_polygon(PackedVector2Array([p + f * (k + 6), p + f * k + f.orthogonal() * 6, p + f * k - f.orthogonal() * 6]), Color(c, a))
 		draw_rect(r, Color(c, a))
@@ -565,7 +615,7 @@ func _mark(m: Dictionary) -> void:
 			var w := D.width(str(n), 15, "num") + 9
 			var b := Rect2(Vector2(r.end.x - w + 9, r.position.y - 9).round(), Vector2(w, 18 * T.k))
 			draw_rect(b, c)
-			D.text(self, b.get_center(), str(n), 15, T.ON_ORANGE if e.side == 0 else Color.WHITE, "num", 0.5)
+			D.text(self, b.get_center(), str(n), 16, T.ON_ORANGE if e.side == 0 else Color.WHITE, "num", 0.5)
 	if a < 0.95:
 		if on:
 			for u: Ent in m.list:
@@ -676,7 +726,7 @@ func _pointer() -> void:
 func _help() -> void:
 	var s := ""
 	if ui.armed != "":
-		s = "Click an enemy to fire.  Esc: cancel"
+		s = "Click an enemy to fire. Esc: cancel"
 	elif ui.sel.size() and not ui.used.has("order"):
 		s = "Right click a place, an enemy or an island"
 	elif ui.sel.is_empty() and ui.isle == "" and not ui.used.has("order"):

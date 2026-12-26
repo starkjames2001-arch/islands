@@ -21,7 +21,7 @@ const T := preload("res://ui/theme.gd")
 const POINTER := ["title", "map", "hangar", "engine", "pause", "end"]
 const HUD := ["bridge", "helm", "weapons", "vehicles"]
 const SHELL := ["title", "pause", "end"]
-const STATIONS := [["helm", "Helm", "Helm"], ["map", "Map", "Map"], ["hangar", "Hangar", "Hangar"], ["weapons", "Weapons", "Weapons"], ["vehicles", "Vehicles", "Vehicles"], ["engine", "Engineering", "Power"]]
+const STATIONS := [["helm", "Helm", "Helm"], ["map", "Map", "Map"], ["hangar", "Hangar", "Hangar"], ["weapons", "Weapons", "Weapons"], ["vehicles", "Vehicles", "Vehicles"], ["engine", "Power", "Power"]]
 const SAME := 10.0 ## seconds in which the same message is not shown again
 
 var sim: Object
@@ -39,6 +39,7 @@ var mine: Array[Ent] = [] ## all units of the player, also those on board. Fresh
 var aboard := {} ## ids of the units that are inside or on the deck
 var alpha := 1.0 ## 0 to 1 between the last two steps of the Sim
 var time := 0.0
+var keys_on := false ## the card with the keys of the station is open
 
 var root: Control
 var map: UiMap
@@ -51,6 +52,7 @@ var hangar: UiHangar
 var engine: UiEngine
 var toasts: UiToasts
 var menu: UiMenu
+var keycard: UiKeyCard
 
 var _tick := 0.0
 var _t := -1.0
@@ -112,7 +114,8 @@ func _build() -> void:
 	strip = UiStrip.new()
 	top = UiTop.new()
 	menu = UiMenu.new()
-	for c in [map, hud, engine, strip, hangar, tray, side, toasts, top, menu]:
+	keycard = UiKeyCard.new()
+	for c in [map, hud, engine, strip, hangar, tray, side, toasts, keycard, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -126,6 +129,32 @@ func _on_setting(key: String, value: Variant) -> void:
 		_build()
 		menu.open(page)
 	setting.emit(key, value)
+
+
+## The player gave an action another key: all words with keys are made again.
+func keys_changed() -> void:
+	settings.save()
+	var page := menu.page
+	_build()
+	menu.open(page)
+
+
+func show_keys(on: bool) -> void:
+	keys_on = on
+	sound.emit("click")
+	strip.look()
+	keycard.refresh()
+
+
+## Which page of Keys.PAGES fits to what the player does now
+func keys_page() -> String:
+	if mode == "vehicles":
+		if view.get("top", {}).get("spot") is Dictionary:
+			return "camera"
+		var u = view.get("driven")
+		if u and u.flies:
+			return "plane"
+	return mode
 
 
 func _set_can_continue(v: bool) -> void:
@@ -164,14 +193,14 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, toasts, top]:
+	for c in [strip, tray, side, hangar, engine, toasts, top, keycard]:
 		c.place()
 
 
 ## Esc. True: the UI closed something of its own (a page, a card, a selection), so Game stays in this mode.
 func back() -> bool:
 	if menu.visible and menu.page != "":
-		menu.open("")
+		menu.open("settings" if menu.page == "keys" else "")
 		return true
 	if mode == "map":
 		if armed != "":
@@ -226,6 +255,7 @@ func refresh() -> void:
 		hangar.refresh()
 	elif mode == "engine":
 		engine.refresh()
+	keycard.refresh()
 
 
 # ---------- reading the war ----------
@@ -383,10 +413,24 @@ func order_all(o: Dictionary) -> void:
 		result("")
 
 
+## The next click on the map fires a cruise missile.
+func arm_missile() -> void:
+	if armed == "missile":
+		armed = ""
+	elif carrier().missiles < 1:
+		result("No missiles. Build one in the hangar.")
+		return
+	else:
+		armed = "missile"
+	sound.emit("click")
+
+
 func come_back() -> void:
 	var c := carrier()
 	var list := selected()
-	if list.size():
+	if list.is_empty():
+		result("Select units first.")
+	else:
 		result(sim.command(0, list, c.x, c.z, c, false))
 
 
@@ -417,12 +461,12 @@ func scout_it(i: Object) -> void:
 		if u.type == "scout" and (best == null or u.order.get("t", "") != "move" and best.order.get("t", "") == "move"):
 			best = u
 	if best == null:
-		result("You have no scout drone. Build one in the hangar.")
+		result("You have no scout plane. Build one in the hangar.")
 		return
 	var l: Array[Ent] = [best]
 	if result(sim.command(0, l, i.x, i.z, null, false)):
 		map.mark(i.x, i.z, false, l)
-		toast("The scout drone flies to %s." % i.name, "info", i)
+		toast("The scout plane flies to %s." % i.name, "info", i)
 
 
 # ---------- messages ----------
@@ -482,13 +526,13 @@ func event(e: Dictionary) -> void:
 					toast("%s under fire%s." % [name, " on " + sim.island(thing.island).name if thing.island != "" else ""], "danger", thing)
 		"system":
 			if e.side == 0:
-				toast("%s broken. Give power to Repair (6)." % Rules.SYSTEMS[e.key].name, "danger")
+				toast(Keys.fill("%s: broken. Give power to Repair ({to_engine})." % Rules.SYSTEMS[e.key].name), "danger")
 		"fixed":
 			if e.side == 0:
 				toast("%s: working again." % Rules.SYSTEMS[e.key].name, "good")
 		"aground":
 			if e.side == 0:
-				toast("The carrier touches the ground. Press S to go back.", "danger")
+				toast(Keys.fill("The carrier touches the ground. Press {back} to go back."), "danger")
 		"aboard":
 			if e.get("side", 1) == 0 and e.has("unit"):
 				toast("%s on board." % Rules.UNITS[e.unit].name, "info")
