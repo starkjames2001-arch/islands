@@ -6,6 +6,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 ## Rules
 1. **One screen, one job.** Each station shows only its own things. Never more than one side panel at a time.
    The only thing that is always there is a thin top line: Steel, Manpower, Fuel, Hull, the goal, weather, time, speed.
+   A small plate under it gives the reason of the goal and the aim of the war. In danger the red line takes its place.
    C, or a click on the goods, opens the list Supplies: where each good comes from, and where the boats are.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
    Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
@@ -41,13 +42,22 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
 | 6 | Power | pointer | Power and repair |
-| 7 | Crew | pointer | See all people and what they do. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
+| 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
 | 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
+
+## The start and the goals
+- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim, the first job. The time stands still until a click or Enter.
+- **Goals** (`ui/goals.gd`): each step has `text` and `why`. A step can have other words for a station (`"ship": ...`), at the place (`near`) and in its panel (`panel`),
+  so the goal never names a key that does something else there. A step with `wait` stands aside while it makes no sense (the engineers still work, no wreck is known),
+  comes back later, and goes away after 3 minutes.
+- **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).
+  A small orange bar on Ship = the engineers have no job, and there is something that they can do (`Ui.idle_engineers()`).
+- **Helm:** a ship with too much weight shows its top speed next to the speed.
 
 ## Map: one zoom from chart to battle
 The real 3D world seen from above, with one continuous zoom. Far away it reads like a chart (icons, names, range circles).
 Near, it is the battle itself. Left click selects, left drag draws a box, right click orders. Click an island: a card on the right
-with what it makes, its guns, and big buttons (ours: Build pump / factory / tower. Not ours: Send tanks, Scout).
+with what it makes, its guns, and big buttons (ours: Build supply depot / factory / tower. Not ours: Send tanks, Scout).
 Bottom: one row of cards for the units, in groups by type, also those on board. Click a card = select, double click = go there.
 
 ## Driving

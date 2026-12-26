@@ -657,7 +657,7 @@ static func problem(s: Sim, id: String) -> Dictionary:
 	if not one.on:
 		return _wrong(id, "", "Switched off", lost, "Switch it on", 0, "ship")
 	if one.stop == "fuel":
-		return _wrong(id, "", "No Fuel", "It pushes only as much as the old engine" if one.item == "big_engine" else lost, "Wait for a supply boat, or switch something off" if s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == "fuel") else "Take a Fuel island and build a pump", 2, "ship")
+		return _wrong(id, "", "No Fuel", "It pushes only as much as the old engine" if one.item == "big_engine" else lost, "Wait for a supply boat, or switch something off" if s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == "fuel") else "Take a Fuel island and build a supply depot", 2, "ship")
 	if one.stop == "power":
 		return _wrong(id, "", "No power", lost, "Take %d power from a system" % d.power, 2, "engine")
 	if not one.manned:

@@ -386,7 +386,7 @@ func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
 	if type == "barge":
-		return "Each island with a pump has its own supply boat."
+		return "Each island with a supply depot has its own supply boat."
 	if type == "missile" and maker.kind != "building" and RefitRules.has(self, maker.side, "launcher") <= 0.0:
 		return MissileRules.NO_LAUNCHER
 	if type != "missile" and d.air > 0.0 and maker.kind == "building":

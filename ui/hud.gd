@@ -338,6 +338,7 @@ func _helm() -> void:
 	# the console shows the lever, the speed and the course: do not repeat them over it
 	if ui.view.get("console", false):
 		_helm_line(Vector2(size.x / 2, size.y * 0.59))
+		_too_heavy(Vector2(size.x / 2, size.y * 0.59 - 40 * T.k))
 		return
 	var cell := roundf(maxf(54, D.width("Stop", 17, "num") + 22))
 	var w := cell * 5 + 330 * T.k
@@ -364,6 +365,23 @@ func _helm() -> void:
 	draw_rect(Rect2(minf(rx, x + rw / 2), ry - 3, absf(rx - x - rw / 2), 6), T.ORANGE)
 	draw_rect(Rect2(rx - 4, ry - 9, 8, 18), T.TEXT)
 	_helm_line(Vector2(size.x / 2, r.position.y - 24 * T.k))
+	_too_heavy(Vector2(size.x / 2, r.position.y - 64 * T.k))
+
+
+## [top speed now, top speed without the extra weight] in knots, or [] when the ship is not too heavy.
+static func heavy(c: Ent) -> Array:
+	var k: float = c.ship.get("engine", 1.0)
+	if k > 0.995:
+		return []
+	var top := c.spec.speed * 2.0 # like CarrierRules.sail()
+	var now := CarrierRules.rate(c, "engine")
+	return [roundi(now * top), roundi(maxf(now, CarrierRules.rate(c, "engine") / k) * top)]
+
+
+func _too_heavy(p: Vector2) -> void:
+	var l := heavy(ui.carrier())
+	if l:
+		D.chip(self, p, "Too heavy: top speed %d of %d kn" % l, "weight", Color("e8c25a"), 17, T.PANEL)
 
 
 ## One line: land ahead, the autopilot, the island in view, or the keys.

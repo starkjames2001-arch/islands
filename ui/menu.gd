@@ -11,7 +11,7 @@ const LEVELS := [
 ]
 const HELP := [
 	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
-	["take", "Take islands", "Tanks take an island. Build a pump there. Then a supply boat brings Steel, Manpower or Fuel to your ship."],
+	["take", "Take islands", "Tanks take an island. Build a supply depot there. Then its boat brings Steel, Manpower or Fuel to your ship."],
 	["ship", "Your ship", "Every place on the ship can hold one thing. Go there and press {use}, or press {to_ship}. Weight, power and people are the limits."],
 	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
 	["bridge", "Stations", "Keys {stations} open the stations. {use} or Esc goes back to the bridge. {help} shows the keys."],
@@ -159,6 +159,7 @@ func _levels() -> void:
 
 func _pause() -> void:
 	_h1("Paused", 56)
+	col.add_child(K.label(UiGoals.AIM, 19, T.MUTED))
 	col.add_child(K.gap(14))
 	_btn("Resume", "play", func(): ui.resume_game.emit(), true)
 	_btn("Settings", "gear", func(): open("settings"))

@@ -5,6 +5,8 @@ extends Control
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 
+const PANELS := ["engine", "crew", "ship", "hangar"] ## stations with panels right under the top line
+
 var ui: Ui
 var bar: PanelContainer
 var fuel: Array
@@ -23,8 +25,14 @@ var speeds := {}
 var paused: PanelContainer
 var danger: PanelContainer
 var danger_text: Label
-var under: PanelContainer
+var paused_text: Label
+var stack: VBoxContainer
+var under: PanelContainer ## the plate under the line
+var parts: BoxContainer
+var under_goal: Control
 var under_text: Label
+var why: Label
+var aim: Label
 
 
 func _ready() -> void:
@@ -37,8 +45,8 @@ func _ready() -> void:
 	line = h
 	bar.add_child(h)
 	steel = _item(h, "steel", "Steel", "Steel builds everything: units, buildings and your ship", T.ORANGE_HI)
-	men = _item(h, "men", "Manpower", "Manpower: the people for units and for your ship", T.GOOD)
-	fuel = _item(h, "fuel", "Fuel", "Fuel runs everything: new units, missiles and engines", Color("e8c25a"))
+	men = _item(h, "men", "Manpower", "Manpower: recruits who wait, for tanks and planes", T.GOOD)
+	fuel = _item(h, "fuel", "Fuel", "Fuel: new units and missiles. The large engine, generator and smelter burn it all the time", Color("e8c25a"))
 	hull = _item(h, "carrier", "Hull", "Hull of your carrier", T.TEAL)
 	goal_icon = K.icon("star", 16, T.ORANGE_HI)
 	goal = K.label("", 17, T.TEXT, "medium")
@@ -71,7 +79,7 @@ func _ready() -> void:
 			b.add_theme_stylebox_override(s, st)
 		seg.add_child(b)
 		speeds[v] = b
-	var stack := K.col(6)
+	stack = K.col(6)
 	stack.name = "stack"
 	stack.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 	stack.grow_horizontal = GROW_DIRECTION_BOTH
@@ -80,11 +88,30 @@ func _ready() -> void:
 	danger = _line(stack, T.DANGER_BG)
 	danger_text = K.label("", 18, Color("ffd9d2"), "bold")
 	danger.add_child(K.row(9, [K.icon("warning", 20, T.DANGER), danger_text]))
-	under = _line(stack, T.PANEL)
+	var both := K.row(8)
+	both.size_flags_horizontal = SIZE_SHRINK_CENTER
+	stack.add_child(both)
+	paused = _line(both, T.PANEL)
+	paused_text = K.label("", 17, T.TEXT, "medium")
+	paused.add_child(K.row(8, [K.icon("pause", 16, T.TEXT), paused_text]))
+	paused.size_flags_vertical = SIZE_SHRINK_BEGIN
+	under = _line(both, T.PANEL_CARD)
 	under_text = K.label("", 17, T.TEXT, "medium")
-	under.add_child(K.row(8, [K.icon("star", 16, T.ORANGE_HI), under_text]))
-	paused = _line(stack, T.PANEL)
-	paused.add_child(K.row(8, [K.icon("pause", 16, T.TEXT), K.label("Paused. You can still give orders", 17, T.TEXT, "medium")]))
+	under_goal = K.row(8, [K.icon("star", 16, T.ORANGE_HI), under_text])
+	why = K.label("", 16, T.MUTED)
+	aim = K.label("", 16, T.FAINT)
+	parts = BoxContainer.new()
+	parts.mouse_filter = MOUSE_FILTER_IGNORE
+	parts.add_theme_constant_override("separation", 0)
+	for l: Control in [under_goal, why, aim]:
+		var m := MarginContainer.new() # the space between the parts, also when they stand under each other
+		m.mouse_filter = MOUSE_FILTER_IGNORE
+		m.add_theme_constant_override("margin_left", 7)
+		m.add_theme_constant_override("margin_right", 7)
+		m.add_child(l)
+		l.visibility_changed.connect(func() -> void: m.visible = l.visible)
+		parts.add_child(m)
+	under.add_child(parts)
 
 
 func _line(to: Control, bg: Color) -> PanelContainer:
@@ -142,15 +169,14 @@ func reset() -> void:
 func refresh() -> void:
 	var s := ui.me()
 	for a in [["steel", steel, s.steel], ["men", men, s.men], ["fuel", fuel, s.fuel]]:
-		var r := roundi(SupplyRules.flow(ui.sim, a[0]).net) # each minute, steady: the list Supplies shows the parts of it
+		var r: float = SupplyRules.flow(ui.sim, a[0]).net # each minute, steady: the list Supplies shows the parts of it
 		K.put(a[1][0], str(int(a[2])))
-		K.put(a[1][1], "%+d/min" % r if r != 0 else "")
-		K.tint(a[1][1], T.DANGER if r < 0 else T.MUTED)
-		a[1][1].visible = r != 0
+		K.put(a[1][1], UiSupplies.rate(r))
+		K.tint(a[1][1], T.DANGER if r < -0.04 else T.MUTED)
 	_alarm(steel, 1 if s.steel < 4 else 0)
 	_alarm(men, 1 if s.men < 3 else 0)
 	_alarm(fuel, 2 if s.fuel < 5 else 1 if s.fuel < 10 else 0)
-	_warn("fuel", s.fuel < 5, s.fuel > 10, "Fuel is low. Hold an island that makes fuel, and build a pump there.")
+	_warn("fuel", s.fuel < 5, s.fuel > 10, "Fuel is low. Hold an island that makes fuel, and build a supply depot there.")
 	var c := ui.carrier()
 	var hp := c.hp / c.hp_max
 	K.put(hull[0], "%d%%" % ceili(100 * maxf(0, hp)))
@@ -168,9 +194,17 @@ func refresh() -> void:
 		for f in ["font_color", "icon_normal_color"]:
 			if speeds[v].get_theme_color(f) != col:
 				speeds[v].add_theme_color_override(f, col)
-	paused.visible = now == 0
-	# the goal has one place: in the line, or under it when the line has no room. The word for the weather goes first
-	var need := UiDraw.width(ui.goals.text, 17, "medium") + 40
+	var d := threat()
+	danger.visible = d != ""
+	K.put(danger_text, d)
+	_show_goal(now == 0)
+
+
+## The goal has one place: in the line, or on the plate under it when the line has no room. The word for the weather goes first.
+## On the plate: why, and the aim of the war. The panels of the stations leave room for one row, the other views for two.
+func _show_goal(still: bool) -> void:
+	var g := ui.goals
+	var need := UiDraw.width(g.text, 17, "medium") + 40
 	var room := size.x - 32 - UiDraw.width(sky.text, 16) - 7
 	for part: Control in line.get_children():
 		if part != mid:
@@ -178,15 +212,35 @@ func refresh() -> void:
 	sky.visible = need < room
 	var fits := need < room + UiDraw.width(sky.text, 16) + 7
 	goal.visible = fits
-	goal_icon.visible = fits and ui.goals.text != ""
-	if under.visible == fits:
-		under.visible = not fits
+	goal_icon.visible = fits and g.text != ""
+	K.put(goal, g.text)
+	K.put(under_text, g.text)
+	K.put(why, g.why)
+	K.put(aim, UiGoals.AIM)
+	under_goal.visible = not fits
+	var one_row: bool = ui.mode in PANELS
+	K.put(paused_text, "Paused" if one_row else "Paused. You can still give orders")
+	paused.visible = still
+	# the free part of the screen under the line
+	var left := T.EDGE
+	var right := size.x - T.EDGE
+	if ui.supplies.panel.visible:
+		left += ui.supplies.panel.size.x + 8
+	if ui.mode == "map" and ui.side.panel.visible:
+		right = size.x - T.EDGE - ui.side.panel.custom_minimum_size.x - 8
+	elif ui.mode == "ship": # the messages are at the left
+		left = maxf(left, 420.0)
+	var free := right - left - 28 - (paused.get_combined_minimum_size().x + 8 if still else 0.0)
+	var w := [need if not fits else 0.0, UiDraw.width(g.why, 16) + 14, UiDraw.width(aim.text, 16) + 14]
+	why.visible = g.why != "" and (w[0] + w[1] < free if one_row else w[1] < free)
+	aim.visible = g.id not in ["kettle", "sink"] and (not one_row or w[0] + (w[1] if why.visible else 0.0) + w[2] < free)
+	parts.vertical = not one_row and w[0] + w[1] + w[2] > minf(free, 860.0)
+	var show := (under_goal.visible or why.visible or aim.visible) and not danger.visible
+	if under.visible != show:
+		under.visible = show
 		ui.hangar.place.call_deferred()
-	K.put(goal, ui.goals.text)
-	K.put(under_text, ui.goals.text)
-	var d := threat()
-	danger.visible = d != ""
-	K.put(danger_text, d)
+	stack.offset_left = (left + right - size.x) / 2.0
+	stack.offset_right = stack.offset_left
 
 
 ## The missiles and torpedoes that come for the carrier. Fills `from` with their directions in the world.

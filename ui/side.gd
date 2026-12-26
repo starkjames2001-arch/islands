@@ -257,7 +257,7 @@ func _island() -> void:
 	if ours:
 		var l := K.label("", 16, T.MUTED)
 		box.add_child(l)
-		live.append(func(): K.put(l, "Needs a pump. " + makes if not ui.sim.has_pump(i) else "%s. %s" % [makes, UiSupplies.boat_words(ui, i)]))
+		live.append(func(): K.put(l, "Needs a supply depot. " + makes if not ui.sim.has_pump(i) else "%s. %s" % [makes, UiSupplies.boat_words(ui, i)]))
 	else:
 		box.add_child(K.label(makes, 16, T.MUTED))
 		_guns(i)

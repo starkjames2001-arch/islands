@@ -9,6 +9,7 @@ var ui: Ui
 var panel: PanelContainer
 var cells := {}
 var help: UiCard
+var marks := {} ## station -> Mark
 
 
 func _ready() -> void:
@@ -35,6 +36,9 @@ func _ready() -> void:
 		card.tab = true
 		card.look()
 		h.add_child(card)
+		if s[0] in ["ship", "engine", "crew"]:
+			marks[s[0]] = Mark.new()
+			card.add_child(marks[s[0]])
 		cells[s[0]] = [card, [num, icon, name]]
 	var key := K.row(0, [K.grow(K.gap()), UiKeyCard.cap("{help}"), K.grow(K.gap())])
 	var word := K.label("Keys", 16, T.MUTED, "cond")
@@ -56,6 +60,31 @@ func look() -> void:
 			K.tint(n, T.ON_ORANGE if on else T.TEXT if n is TextureRect else T.MUTED)
 
 
+## A red number: things that are wrong there. A small orange bar on Ship: the engineers have no job.
+func refresh() -> void:
+	var said := {"ship": PackedStringArray(), "engine": PackedStringArray(), "crew": PackedStringArray()}
+	for one in ui.problems():
+		if one.bad:
+			said[one.at].append(one.text)
+	var idle := ui.idle_engineers()
+	for s: Array in Ui.STATIONS:
+		if not marks.has(s[0]):
+			continue
+		var m: Mark = marks[s[0]]
+		var words: PackedStringArray = said[s[0]]
+		var free: bool = s[0] == "ship" and idle
+		if m.count != words.size() or m.free != free:
+			m.count = words.size()
+			m.free = free
+			m.queue_redraw()
+		var tip := "%s (%s)" % [s[1], Keys.label("to_" + s[0])]
+		if free:
+			tip += "\nThe engineers have no job. You can build something"
+		for one in words:
+			tip += "\n" + one
+		cells[s[0]][0].tooltip_text = tip
+
+
 func place() -> void:
 	panel.offset_right = -T.EDGE
 	panel.offset_bottom = -T.EDGE
@@ -67,3 +96,24 @@ func width() -> float:
 
 func height() -> float:
 	return panel.get_combined_minimum_size().y if panel else 0.0
+
+
+## The number at the corner of a cell.
+class Mark:
+	extends Control
+	var count := 0
+	var free := false
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if free:
+			draw_rect(Rect2(size.x * 0.5 - 13.0, -5.0, 26.0, 4.0), T.ORANGE_HI)
+		if count == 0:
+			return
+		var r := 9.0 * maxf(1.0, T.k)
+		var c := Vector2(size.x - r * 0.5, r * 0.3)
+		draw_circle(c, r + 1.5, T.BG, true, -1, true)
+		draw_circle(c, r, T.ENEMY, true, -1, true)
+		UiDraw.text(self, c, str(count), 16, Color.WHITE, "num", 0.5)

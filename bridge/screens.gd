@@ -129,7 +129,9 @@ func helm(c: Control) -> void:
 	var H := c.size.y
 	txt(c, "SPEED", 30, 34, 34, MUTED)
 	txt(c, str(roundi(absf(v(s, "sp", 0.0)) * 2.0)), 24, 122, 150)
-	txt(c, "KNOTS", 30, 206, 34, MUTED)
+	var slow := UiHud.heavy(s) if s is Ent else []
+	if slow: txt(c, "MAX %d OF %d" % slow, 30, 206, 34, AMBER)
+	else: txt(c, "KNOTS", 30, 206, 34, MUTED)
 	txt(c, "COURSE", W * 0.5, 34, 34, MUTED, 1)
 	txt(c, "%03d°" % course(v(s, "a", 0.0)), W * 0.5 + 10, 122, 130, HOT, 1)
 	# the engine order: five steps, the active one is bright
@@ -198,10 +200,10 @@ func stock(c: Control) -> void:
 	if s.size() == 0: return
 	var W := c.size.x
 	var t: float = v(sim, "t", 0.0)
-	var q := [["STEEL", str(floori(v(s[0], "steel", 0.0))), HOT], ["FUEL", str(floori(v(s[0], "fuel", 0.0))), TEXT], ["PEOPLE", str(floori(v(s[0], "men", 0.0))), TEXT], ["TIME", "%d:%02d" % [int(t) / 60, int(t) % 60], MUTED]]
+	var q := [["STEEL", str(floori(v(s[0], "steel", 0.0))), HOT], ["FUEL", str(floori(v(s[0], "fuel", 0.0))), TEXT], ["MANPOWER", str(floori(v(s[0], "men", 0.0))), TEXT], ["TIME", "%d:%02d" % [int(t) / 60, int(t) % 60], MUTED]]
 	for i in 4:
 		var x := W * (i + 0.5) / 4.0
-		txt(c, q[i][0], x, 27, 42, MUTED, 1)
+		txt(c, q[i][0], x, 27, 42, MUTED, 1, W / 4.0 - 16)
 		txt(c, q[i][1], x, 90, 80, q[i][2], 1, W / 4.0 - 16)
 		if i: c.draw_rect(Rect2(W * i / 4.0 - 1, 14, 2, c.size.y - 28), LINE)
 

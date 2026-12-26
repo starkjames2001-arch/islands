@@ -2,14 +2,16 @@
 
 Three goods, each with one job. Rules: `sim/supplies.gd` (`SupplyRules`). Screen: `ui/supplies.gd` (key C, or a click on the goods in the top line).
 
-| Good | Job | Made on board, each minute | One island with a pump, each minute |
+| Good | Job | Made on board, each minute | One island with a supply depot, each minute |
 |---|---|---|---|
 | Steel | builds everything: units, buildings, the ship | 12 | 16.8 |
-| Manpower | people for units, for the bunks, and for a new crew member (1) | 2 | 6 |
-| Fuel | new units, missiles, engines, generator | 4.8 | 16.8 |
+| Manpower | recruits who wait: for tanks, boats and planes, for the bunks, and for a new crew member (1) | 2 | 6 |
+| Fuel | new units and missiles. The large engine, the generator and the smelter burn it all the time | 4.8 | 16.8 |
 
+- **Two groups of people.** Manpower = recruits who wait. Crew = the people who run the ship (`docs/SHIP.md`). Both screens say it in one sentence.
+- The top line always shows the net rate of each good, also +0/min, and in red when it is negative.
 - A unit costs people (`men` in `Rules.UNITS`). They are lost when it is destroyed. A side has at most 40 units.
-- **Supply boats.** Each island with a pump has one boat (unit type `barge`, `Island.boat`). It loads at the dock, sails to its carrier wherever that is, unloads, and goes back. So a far island brings less (`SupplyRules.brings`).
+- **Supply boats.** Each island with a supply depot (building type `pump`) has one boat (unit type `barge`, `Island.boat`). It loads at the dock, sails to its carrier wherever that is, unloads, and goes back. So a far island brings less (`SupplyRules.brings`).
 - The dock keeps at most 60 goods while the boat is away.
 - **Houses.** One house makes 1 Manpower each minute on any island (`SiteRules.HOUSE_MEN`). The people wait at the dock (`Island.folk`, at most 20), and the same supply boat brings them. An island with a house and no pump also gets a boat.
 - The boat takes no orders and does not count as a unit. The enemy can sink it: the load is lost (event `boat_lost`), and the island has a new boat after 45 s.

@@ -303,7 +303,8 @@ func _keys() -> void:
 		for r in Keys.PAGES[id][1] + Keys.HINTS.get(id, []):
 			if "{" in Keys.fill(r[0]): check("a hint names an unknown action " + r[0], false)
 	for q in ui.goals.steps:
-		if "{" in Keys.fill(q.text): check("a goal names an unknown action " + q.text, false)
+		for k: String in q:
+			if q[k] is String and "{" in Keys.fill(q[k]): check("a goal names an unknown action " + q[k], false)
 	for m in ["helm", "map", "hangar", "engine", "weapons", "vehicles", "crew"]:
 		ui.mode = m
 		ui.show_keys(true)
@@ -311,7 +312,7 @@ func _keys() -> void:
 		var r: Rect2 = ui.keycard.panel.get_global_rect()
 		check("the key card is on the screen: " + m, ui.keycard.visible and ui.root.get_rect().encloses(r) and not r.intersects(ui.strip.panel.get_global_rect()))
 		ui.show_keys(false)
-		check("the goal shows one time: " + m, ui.top.goal.visible != ui.top.under.visible)
+		check("the goal shows one time: " + m, ui.top.goal.visible != ui.top.under_goal.visible)
 	check("the key card closes", not ui.keycard.visible)
 	await click(centre(ui.strip.help))
 	check("the last cell of the strip opens it", ui.keys_on and ui.keycard.visible)
