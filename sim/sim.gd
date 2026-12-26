@@ -129,8 +129,12 @@ func island(id: String) -> Island:
 
 ## The island under this point, or null. margin: this far from the coast also counts.
 func island_at(x: float, z: float, margin := 0.0) -> Island:
+	# this runs for each tank in each step, so there is no function call for far islands
 	for one in islands:
-		if one.near(x, z, margin) and one.depth(x, z) > -margin:
+		var dx := x - one.x
+		var dz := z - one.z
+		var far := one.reach + margin
+		if dx * dx + dz * dz < far * far and one.depth(x, z) > -margin:
 			return one
 	return null
 

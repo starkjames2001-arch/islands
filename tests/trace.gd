@@ -1,5 +1,8 @@
 extends SceneTree
 ## Prints the state of a war, to compare with the browser version (tests/trace.mjs).
+## At the end of the port, wars were the same for 5 to 10 minutes, and whole duels to the last digit. Since then three
+## small things differ on purpose, so a war drifts earlier: an aircraft does not stop for one step when its order ends
+## or when it touches the deck, and a lifter lands softly.
 ## godot --headless --path . --script tests/trace.gd -- <level> <seed> <every n steps> <last step> [first step] [duel]
 
 

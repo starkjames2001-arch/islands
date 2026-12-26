@@ -423,7 +423,7 @@ static func _land_lifter(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
 	goal.speed = minf(u.spec.speed, maxf(5.0, gap * 0.9) + absf(c.sp))
 	if gap < 90.0:
 		goal.alt = Rules.DECK_ALT + clampf((gap - 4.0) * 0.45, 0.0, 14.0)
-	if gap < 3.0:
+	if gap < 1.2:
 		to_deck(s, u)
 		s.emit("landed", {"id": u.id, "side": u.side})
 		goal.done = true
@@ -476,8 +476,7 @@ static func _final_approach(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
 		return
 	if gap < 9.0 or along > -44.0 and along < -20.0 and absf(across - Rules.DECK_LANE) < 8.0:
 		to_deck(s, u)
-		u.lx = maxf(-44.0, along)
-		u.lz = across
+		_put(c, u, maxf(-44.0, along) + 40.0 * Sim.DT, across)
 		u.ph = "stop"
 		u.run = 40.0
 		u.lock = true
@@ -551,6 +550,8 @@ static func _attack(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
 ## In the step where an order ends, the aircraft flies on straight.
 static func _coast(u: Ent) -> void:
 	u.v = u.sp
+	u.x += cos(u.a) * u.sp * Sim.DT
+	u.z += sin(u.a) * u.sp * Sim.DT
 
 
 static func _guard_target(s: Sim, u: Ent, c: Ent) -> Ent:

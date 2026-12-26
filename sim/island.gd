@@ -47,13 +47,6 @@ func dist_to(e: Ent) -> float:
 	return Rules.dist(x, z, e.x, e.z)
 
 
-func near(at_x: float, at_z: float, margin: float) -> bool:
-	var dx := at_x - x
-	var dz := at_z - z
-	var far := reach + margin
-	return dx * dx + dz * dz < far * far
-
-
 ## The point on this side of the island, `out` metres from the coast. Less than 0 is on land.
 func coast_point(from_x: float, from_z: float, out: float) -> Vector2:
 	var angle := atan2(from_z - z, from_x - x)

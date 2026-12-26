@@ -59,8 +59,7 @@ static func _fight(s: Sim, u: Ent) -> void:
 	if kind == "take":
 		at = s.island(o.island)
 		if at.owner == u.side: # the island is ours: guard it
-			u.clear_path()
-			u.stand_down()
+			_guard_new_island(s, u)
 			return
 	var e := _choose_target(s, u, kind)
 	if kind == "attack" and e == null:
@@ -101,6 +100,18 @@ static func _fight(s: Sim, u: Ent) -> void:
 		follow(s, u)
 	else:
 		u.clear_path()
+
+
+## Units that are still on their way go on to the island, but they do not have to take it.
+static func _guard_new_island(s: Sim, u: Ent) -> void:
+	var o := u.order
+	u.clear_path()
+	if u.dist_xz(o.x, o.z) < 40.0:
+		u.stand_down()
+		return
+	u.order = {"t": "move", "x": o.x, "z": o.z}
+	u.home = Vector2(o.x, o.z)
+	route(s, u, o.x, o.z)
 
 
 static func _choose_target(s: Sim, u: Ent, kind: String) -> Ent:
@@ -378,14 +389,15 @@ static func push_out(s: Sim, u: Ent, steps: float) -> void:
 			_push_tank(u, at, _part(0.6, steps))
 		return
 	for one in s.islands:
-		if not one.near(u.x, u.z, 4.0):
+		var dx := u.x - one.x
+		var dz := u.z - one.z
+		var far := one.reach + 4.0
+		var q := dx * dx + dz * dz
+		if q >= far * far:
 			continue
 		var deep := one.depth(u.x, u.z) + 4.0
 		if deep > 0.0:
-			var d := maxf(one.dist_to(u), 0.001)
-			var k := deep * _part(0.5, steps) / d
-			var dx := u.x - one.x
-			var dz := u.z - one.z
+			var k := deep * _part(0.5, steps) / maxf(sqrt(q), 0.001)
 			u.x += dx * k
 			u.z += dz * k
 
@@ -397,9 +409,11 @@ static func _part(part: float, steps: float) -> float:
 
 static func _push_tank(u: Ent, at: Island, k: float) -> void:
 	for b in at.buildings:
-		_push_from(u, b.x, b.z, b.r, k)
+		if absf(u.x - b.x) < 12.0:
+			_push_from(u, b.x, b.z, b.r, k)
 	for rock in at.solid:
-		_push_from(u, rock.x, rock.z, rock.r, k)
+		if absf(u.x - rock.x) < 12.0:
+			_push_from(u, rock.x, rock.z, rock.r, k)
 
 
 static func _push_from(u: Ent, x: float, z: float, r: float, k: float) -> void:
