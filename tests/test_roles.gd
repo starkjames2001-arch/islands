@@ -320,3 +320,28 @@ func test_job_computer() -> void:
 	brain._give_jobs(s, mine)
 	var ports := mine.filter(func(one: Island) -> bool: return one.job == "port")
 	t.check(ports.size() == 1 and ports[0] != holds[0], "one port behind the front")
+
+
+## An enemy tank stands on an island without a supply depot, so nobody can build there. The commander still thinks:
+## before, both the last battle and every attack waited for that depot.
+func test_brain_goes_on_in_a_siege() -> void:
+	var s := Sim.new("normal", 7)
+	s.island("skerry").owner = 1
+	s.sides[1].steel = 200.0
+	var had := s.count(1) + s.queued(1)
+	for i in 1200:
+		if i % 50 == 0 and not s.siege(s.island("skerry"), 1):
+			var u := s.add_unit("tank", 0, s.island("skerry").x, s.island("skerry").z, 0.0)
+			u.hp = 90000.0
+			u.hp_max = 90000.0
+		s.island("skerry").owner = 1 # the tank does not take it
+		s.island("skerry").cap = 0.0
+		s.step()
+		s.events.clear()
+	t.check(s.siege(s.island("skerry"), 1) and not s.has_pump(s.island("skerry")), "no depot")
+	t.check(s.count(1) + s.queued(1) > had, "it builds units")
+	s.t = Rules.LAST_BATTLE + 1.0
+	for i in 50:
+		s.island("skerry").owner = 1
+		s.step()
+	t.check(s.last_battle, "the last battle begins")

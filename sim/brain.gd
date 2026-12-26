@@ -67,10 +67,10 @@ func think() -> void:
 	_empty_bay(s, c)
 	var saves := side == 0 and ship_too and ShipBrain.think(s)
 	var mine: Array[Island] = s.islands.filter(func(one: Island) -> bool: return one.owner == side)
-	if _build_pumps(s, mine):
-		return
-	_give_jobs(s, mine)
-	if not saves:
+	var waits := _build_pumps(s, mine) # it only builds nothing else. The fight goes on
+	if not waits:
+		_give_jobs(s, mine)
+	if not waits and not saves:
 		_build_bases(s, mine)
 		_build_units(s, c, mine)
 	_plan_ground(s)
@@ -160,10 +160,10 @@ func _dig(s: Sim, at: Island, type: String) -> void:
 	s.build(side, at, type)
 
 
-## Returns true when an island still needs a pump. Then all Steel is for the pump.
+## Returns true when an island still needs a pump. Then all Steel is for the pump. Not while enemy tanks stand there: nobody can build then.
 func _build_pumps(s: Sim, mine: Array[Island]) -> bool:
 	for one in mine:
-		if _count(one, "pump") == 0:
+		if _count(one, "pump") == 0 and not s.siege(one, side):
 			_build(s, one, "pump")
 			return true
 	return false
