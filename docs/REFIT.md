@@ -128,7 +128,18 @@ All have `text`: a finished sentence for the player. No `say` comes with them. A
 ### Balance
 `godot --headless --path . --script tests/balance.gd -- normal 1 16`: the computer plays both sides and builds with `ShipBrain`. `bare_normal`: it does not build. `normal@gun` (`plane`, `yard`, `none`): the plan for the upgrades, else the seed chooses. Results: 
 
-BALANCE_HERE
+With upgrades and posts, level normal, seeds 1 to 12 (`none`: 1 to 18):
+
+| Plan | With upgrades | The same things without upgrades (`gun0` ...) |
+|---|---|---|
+| gun | 10 of 12 | 9 of 12 |
+| yard | 7 of 12 | 8 of 12 |
+| plane | 6 of 12 | 8 of 12 |
+| all three | 23 of 36 (64%) | 25 of 36 (69%) |
+| `none` (the old plan) | | 12 of 18 (67%) |
+
+**What this says, and what not:** one row of 12 wars can be wrong by 28 points, the sums of 36 by 16. No upgrade effect can be seen in these wars, and the difference between the roles is not proved.
+The computer wins more than before because it now shares the power well, builds the large engine before the heavy gun, and fires salvos at far targets. Without the far salvos it won 11 of 32. It uses planes badly, so the plane ship is probably better for a person.
 
 Before upgrades and posts (0.7.1):
 
