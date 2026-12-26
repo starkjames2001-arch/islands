@@ -294,11 +294,11 @@ func _front() -> void:
 	_label("WEAPONS", panel(Vector3(6.99, 1.33, 0.0), 0.0) * Transform3D(Basis(), Vector3(0, 0.02, 0.02)), 0.1, 0x10161a, 0xc9c2ab)
 	# vehicles: two sticks, pedals, a headset
 	_place(Transform3D(Basis(), Vector3(0, 0, -4)))
-	_stick(Vector3(6.3, 0.79, -0.42), 0x2f3a40)
-	_stick(Vector3(6.3, 0.79, 0.42), 0x2f3a40)
+	_stick(Vector3(6.3, 0.79, -0.84), 0x2f3a40)
+	_stick(Vector3(6.3, 0.79, 0.84), 0x2f3a40)
 	for s in [-0.14, 0.14]: k.block(Vector3(0.22, 0.03, 0.12), Vector3(6.25, 0.13, s), LIGHT, Vector3(0, 0, 0.5))
-	k.ring(Vector3(6.3, 0.82, 0.88), Vector3(0.1, 1, 0), 0.085, 0.012, BLACK, 14)
-	for s in [-1, 1]: k.cyl(0.045, 0.045, 0.05, 6.3, 0.79, 0.88 + s * 0.09, 0x35302c, 8)
+	k.ring(Vector3(6.26, 0.82, 0.46), Vector3(0.1, 1, 0), 0.085, 0.012, BLACK, 14)
+	for s in [-1, 1]: k.cyl(0.045, 0.045, 0.05, 6.26, 0.79, 0.46 + s * 0.09, 0x35302c, 8)
 	for i in 4: _switch(Vector3(6.25, 0.785, -0.14 + i * 0.09), i % 2)
 	_label("VEHICLES", panel(Vector3(6.99, 1.33, 0.0), 0.0) * Transform3D(Basis(), Vector3(0, 0.02, 0.02)), 0.1, 0x10161a, 0xc9c2ab)
 	# narrow boxes between the consoles: telephone and warning lamps

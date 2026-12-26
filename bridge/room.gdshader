@@ -42,7 +42,7 @@ void fragment() {
 			for (int i = 0; i < 11; i++) { vec2 d = max(max(rects[i].xy - p.xz, p.xz - rects[i].zw), vec2(0.0)); s *= 1.0 - 0.72 * exp(-dot(d, d) * 14.0) ; }
 			low *= s;
 		}
-		open = glass * corner * low * top * sky;
+		open = glass * corner * low * top * sky * (n.y < -0.5 ? 0.55 : 1.0);
 		c *= mix(1.0, corner * low, 0.7);
 	}
 	ALBEDO = c;

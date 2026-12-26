@@ -138,7 +138,7 @@ func sync(dt: float, state: Dictionary) -> void:
 	for l in _spots: l.light_energy = lerpf(l.light_energy, 4.0 * warm, k)
 	for l in _shine: l.light_energy = lerpf(0.35, 1.3, night) * l.get_meta("k")
 	_glowmat.albedo_color = Color.WHITE * lerpf(1.7, 1.0, night) * (0.5 if alarm else 1.0)
-	_steel.set_shader_parameter("sky", lerpf(1.0, 0.75, night))
+	_steel.set_shader_parameter("sky", lerpf(0.8, 0.75, night))
 	_lampmat.set_shader_parameter("power", lerpf(0.62, 0.5, night))
 	for id in _mat: _mat[id].set_shader_parameter("power", lerpf(0.92, 0.72, night))
 	_beam.visible = alarm

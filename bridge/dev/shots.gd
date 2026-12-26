@@ -11,6 +11,7 @@ const SHOTS := {
 	"hangar": ["hangar", null, 55, {}],
 	"engine": ["engine", null, 55, {}],
 	"weapons": ["weapons", null, 60, {}],
+	"vehicles": ["vehicles", null, 60, {}],
 	"left": [Vector3(1.0, 1.7, 2.2), Vector3(-1.4, 1.3, -6), 72, {}],
 	"right": [Vector3(1.0, 1.7, -2.4), Vector3(-1.2, 1.3, 6), 72, {}],
 	"back": [Vector3(3.6, 1.7, 0.2), Vector3(-8, 1.4, 0.4), 72, {}],
