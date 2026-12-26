@@ -17,27 +17,27 @@ There is never room for everything, and everything has a cost.
 
 ## Upgrades and roles
 A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision: more than 4 only by taking something else apart.
-- Two upgrades for each of 6 things (`MARKS`), one thing carries one. Order: `do: "mark"`, item = the upgrade: 20 Steel, 40 s. From one to the other of the same thing: 10 Steel, 20 s. A cancelled change leaves the old one.
+- Two upgrades for each of 6 things (`MARKS`), one thing carries one. Order: `do: "mark"`, item = the upgrade, 40 s. **Each one that the ship has makes the next one dearer** (`MARK`, `MARK_MORE`): 15, 25, 35, 45 Steel and 3, 8, 13, 18 Manpower. The first is for minute 5 to 10, the last ones are a choice against 5 to 7 tanks. From one to the other of the same thing: 10 Steel, 20 s. A cancelled job gives the goods back, and a cancelled change leaves the old one.
 - The thing must be `ok`. It stands still while the job is the first in the queue (`in_work`). Jobs in the queue count for the limit.
 - Clearing or destroying the thing loses the upgrade. A repaired wreck has none.
 
 | Thing | Upgrade | Role | Better | Worse |
 |---|---|---|---|---|
 | Workshop | Shell workshop | gun | weapons load 15% faster | bonus of the workshop 50% → 20% |
-| | Dock workshop | yard | bonus 50% → 125% | 1 more engineer |
+| | Dock workshop | yard | bonus 50% → 150% | 1 more engineer |
 | Large engine | Race engine | gun | speed x1.2 | Fuel 3 → 5 a minute |
 | | Tug engine | yard | lift 340 → 440 t | speed x0.9 |
-| Heavy gun | Twin barrel | gun | reload 1.35 → 1.0 s | 30 t, 1 more gunner |
-| | Long barrel | plane | far shots 640 → 820 m, 50 → 70 damage | reload 1.35 → 1.5 s |
+| Heavy gun | Twin barrel | gun | reload 1.35 → 1.0 s, far salvos each 14.8 s, not 20 | 30 t, 1 more gunner |
+| | Long barrel | plane | far shots 640 → 820 m, 50 → 70 damage | reload 1.35 → 1.5 s, far salvos each 22.2 s, not 20 |
 | Radar mast | Gun radar | gun | anti-air x1.4 | sight bonus 35% → 15% |
-| | Search radar | plane | sight bonus 35% → 60% | 1 more power |
-| Vehicle store | Flight store | plane | planes ready 25% → 60% faster | no room for more units |
-| | Assembly line | yard | the hangar builds 60% faster | no help for planes |
+| | Search radar | plane | sight bonus 35% → 60% | anti-air x0.8 |
+| Vehicle store | Flight store | plane | attack planes hit 25% harder, planes ready 25% → 60% faster | no room for more units |
+| | Assembly line | yard | the hangar builds 35% faster | no help for planes |
 | Fuel tanks | Plane tanks | plane | planes fly 30% → 60% longer | 20 t |
 | | Ship tanks | yard | equipment burns 40% less Fuel | no help for planes |
 
 **Roles** (`ROLES`): 3 upgrades of one role on things that are `ok` and not in work. Too little power or too few people do not end it.
-Gun ship: all weapons load 25% faster. Plane ship: planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time.
+Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`). One unit alone has the full speed.
 
 `Ent.ship` holds all effects. `RefitRules._does` makes it for the war and for the preview (`after`), so both say the same.
 
@@ -91,7 +91,7 @@ RefitRules.left(sim, job) -> float           # seconds until this job is ready
 RefitRules.scrap(slots[id]) -> float         # Steel that comes back when it is cleared
 RefitRules.stands(sim, side, item) -> bool   # one is there and not destroyed (it can be switched off)
 RefitRules.has_job(refit, slot) -> bool
-RefitRules.price(do, item, slots[id])        # with the third value: the lower price for a change of the upgrade
+RefitRules.price(do, item, slots[id], marks(sim)) # for an upgrade: the third value gives the lower price for a change, the fourth the higher price of the next one
 RefitRules.marks(sim) -> int                 # upgrades on the ship and in the queue
 RefitRules.role(sim) -> String               # gun | plane | yard | ""
 RefitRules.role_count(sim) -> Dictionary     # {gun, plane, yard}: how many count now

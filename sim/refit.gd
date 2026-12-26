@@ -64,7 +64,7 @@ const MARKS := {
 }
 const MARKS_MAX := 4 ## for the whole ship
 const MARK := {"steel": 15.0, "men": 3.0, "time": 40.0} ## the first one
-const MARK_MORE := {"steel": 10.0, "men": 3.0} ## each one that the ship has makes the next one dearer: 15, 25, 35, 45 Steel and 3, 6, 9, 12 Manpower
+const MARK_MORE := {"steel": 10.0, "men": 5.0} ## each one that the ship has makes the next one dearer: 15, 25, 35, 45 Steel and 3, 8, 13, 18 Manpower
 const MARK_SWAP := {"steel": 10.0, "men": 0.0, "time": 20.0} ## from one upgrade to the other of the same thing
 
 ## What the ship becomes with ROLE_AT upgrades of one kind.

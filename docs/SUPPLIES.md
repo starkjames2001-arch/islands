@@ -6,7 +6,7 @@ Three goods, each with one job. Rules: `sim/supplies.gd` (`SupplyRules`). Screen
 |---|---|---|---|
 | Steel | builds everything: units, buildings, the ship | 12 | 16.8 |
 | Manpower | recruits who wait: for tanks, boats and planes, for the bunks, and for a new crew member (1) | 2 | 6 |
-| Fuel | new units and missiles. The large engine, the generator and the smelter burn it all the time | 4.8 | 16.8 |
+| Fuel | new units and missiles. The large engine, the generator and the smelter burn it all the time | 6 | 16.8 |
 
 - **Two groups of people.** Manpower = recruits who wait. Crew = the people who run the ship (`docs/SHIP.md`). Both screens say it in one sentence.
 - The top line always shows the net rate of each good, also +0/min, and in red when it is negative.

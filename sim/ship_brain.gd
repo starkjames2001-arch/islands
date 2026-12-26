@@ -29,7 +29,7 @@ const MARKS := {
 	"yard": ["dock_shop", "assembly", "tug_engine", "ship_tanks"],
 }
 const PLANES := 6 ## attack planes of a plane ship
-const SPARE_STEEL := 14.0 ## stays after an upgrade
+const SPARE_STEEL := 8.0 ## stays after an upgrade
 ## Who gets the next unit of power, after one for each system.
 const POWER_FIGHT := ["guns", "engine", "guns", "repair", "guns", "repair", "repair", "engine", "radar", "radar", "engine", "radar"]
 const POWER_CALM := ["engine", "repair", "guns", "radar", "repair", "guns", "repair", "radar", "engine", "guns", "radar", "engine"]

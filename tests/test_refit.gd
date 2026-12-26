@@ -154,7 +154,7 @@ func test_refit_fuel() -> void:
 	_put(s, "engine", "big_engine")
 	var before := s.sides[0].fuel
 	t.run(s, 60.0)
-	t.near(before + 0.08 * 60.0 - s.sides[0].fuel, 4.5, 0.05, "Fuel each minute")
+	t.near(before + SupplyRules.ON_BOARD.fuel - s.sides[0].fuel, 4.5, 0.05, "Fuel each minute")
 	t.near(RefitRules.stats(s).fuel, 4.5, 0.001, "stats")
 
 
@@ -301,7 +301,7 @@ func test_refit_short() -> void:
 	t.same(RefitRules.short(s, "men", 34.0), "20 Manpower short: about 10 min", "minutes")
 	s.sides[0].fuel = 0.5
 	_put(s, "aft_star", "generator")
-	_put(s, "engine", "big_engine")
+	_put(s, "engine", "big_engine", "race_engine")
 	_put(s, "fore_star", "smelter")
 	t.same(RefitRules.short(s, "fuel", 2.0), "2 Fuel short. Take a Fuel island", "nothing comes in")
 	t.same(RefitRules.blocks(s, "deck_mount", "build", "launcher"), PackedStringArray(["Needs a Steel island, for example Foundry", "26 Steel short: about 90 s"]), "all that is missing")
@@ -738,7 +738,7 @@ func test_refit_mark_order() -> void:
 	_put(s, "star_room", "workshop")
 	t.check(RefitRules.can(s, "star_room", "mark", "race_engine") != "", "for another thing")
 	for n in 4: # each one that the ship has makes the next one dearer
-		t.same(RefitRules.price("mark", "dock_shop", {}, n), {"men": 3.0 + 3.0 * n, "steel": 15.0 + 10.0 * n, "time": 40.0}, "price of upgrade %d" % (n + 1))
+		t.same(RefitRules.price("mark", "dock_shop", {}, n), {"men": 3.0 + 5.0 * n, "steel": 15.0 + 10.0 * n, "time": 40.0}, "price of upgrade %d" % (n + 1))
 	s.sides[0].men = 2.0
 	t.check("Manpower" in RefitRules.can(s, "star_room", "mark", "dock_shop"), "it needs people")
 	s.sides[0].men = 10.0
@@ -781,7 +781,7 @@ func test_refit_mark_limit() -> void:
 	var steel := s.sides[0].steel
 	s.sides[0].men = 50.0
 	t.same(RefitRules.order(s, "aft_port", "mark", "assembly"), "", "the fourth waits in the queue")
-	t.same([steel - s.sides[0].steel, s.sides[0].men], [45.0, 38.0], "it costs most")
+	t.same([steel - s.sides[0].steel, s.sides[0].men], [45.0, 32.0], "it costs most")
 	t.same(RefitRules.marks(s), RefitRules.MARKS_MAX, "it counts")
 	t.same(RefitRules.can(s, "aft_star", "mark", "flight_store"), "The ship can carry only 4 upgrades.", "no fifth")
 	t.same(RefitRules.can(s, "engine", "mark", "tug_engine"), "", "a change is possible")
@@ -1039,6 +1039,7 @@ func test_refit_computer_plans() -> void:
 		while s.t < 1700.0 and RefitRules.marks(s) < (4 if plan != "none" else 9):
 			s.sides[0].steel = 500.0
 			s.sides[0].fuel = 200.0
+			s.sides[0].men = 60.0
 			ShipBrain.think(s)
 			t.run(s, 2.0)
 			s.events.clear()
