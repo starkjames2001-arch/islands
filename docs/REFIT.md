@@ -39,7 +39,13 @@ There is never room for everything, and everything has a cost.
 
 ### Functions and fields for screens and models
 ```
-RefitRules.trouble(sim, slot) -> String      # why it does not work well, for the player. "" = fine
+RefitRules.trouble(sim, slot) -> String      # why it does not work well, and what helps. "" = fine
+RefitRules.problems(sim) -> Array[Dictionary] # all that is wrong, the worst first: equipment, systems, weight, people.
+                                             # {slot, system, text, effect, cure, bad: 0 to 2, go: the station that helps}
+RefitRules.after(sim, slot, item, hp, off)   # the whole ship as if the item stood there: weight, speed, power of each system, what stops,
+                                             # people. It changes nothing. Without slot: the ship now. The tests compare it with what happens
+RefitRules.blocks(sim, slot, do, item)       # all that is missing for an order. can() gives the first one
+RefitRules.short(sim, good, need) -> String  # "14 Steel short: about 70 s"
 RefitRules.left(sim, job) -> float           # seconds until this job is ready
 RefitRules.scrap(slots[id]) -> float         # Steel that comes back when it is cleared
 RefitRules.stands(sim, side, item) -> bool   # one is there and not destroyed (it can be switched off)
@@ -59,7 +65,7 @@ All have `text`: a finished sentence for the player. No `say` comes with them. A
 
 | type | fields |
 |---|---|
-| `refit` | slot, do, item: a job is done |
+| `refit` | slot, do, item: a job is done. The text says what the ship can do now, and what is worse |
 | `refit_lost` | slot, item: destroyed. A magazine or tanks also start a `fire` |
 | `steel` | amount, from: ship, island, wreck, sunk. More: slot / island / id / x, z |
 | `wreck_found` | id, x, z: a wreck at sea is on the map now |
@@ -83,4 +89,6 @@ Each state looks different: empty (marks on the floor, "FREE"), rests, a stuck d
 The ways of the crew are the same in all states. Everything of a place stays in its box.
 
 ## Screen
-Station 8, "Ship": the ship from the side with its 12 places, the choice with prices and effects before you pay, the queue, and the totals of weight, power, people and Fuel.
+Station 8, "Ship": the ship from the side with its 12 places, the choice with prices and effects before you pay, the queue, and the totals of weight, power (who uses it), people and Fuel. While the pointer is on a choice, the totals show the ship with it.
+
+Names of the places (one name everywhere): Left room, Right room, Back left bay, Back right bay, Front left bay, Front right bay, Engine bed, Front gun, Bow deck, Flight deck side, Bridge roof, Hull sides. Left and right as seen by somebody who looks to the front.

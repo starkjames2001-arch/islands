@@ -8,7 +8,8 @@ const K := preload("res://ui/kit.gd")
 const AMBER := Color("e8c25a")
 ## The cards over and under the ship, from the stern to the bow. The keys move in the same two rows.
 const ROWS := [["roof_mount", "port_room", "aft_port", "fore_port", "deck_mount", "bow_gun"], ["star_room", "engine", "aft_star", "fore_star", "hull", "bow_mount"]]
-const TOTALS := [["weight", "Weight"], ["speed", "Top speed"], ["engine", "Power"], ["crew", "People at work"], ["fuel", "Fuel"]]
+const TOTALS := [["weight", "Weight"], ["engine", "Power"], ["crew", "People"], ["fuel", "Fuel used"]]
+const TROUBLES := 2 ## so many problems have a line at the right. The others are only counted
 
 var ui: Ui
 var left: PanelContainer
@@ -16,7 +17,9 @@ var right: PanelContainer
 var wait: PanelContainer
 var cut: Cut
 var place_ui: UiPlace
-var totals := {} ## key -> [Label, UiBar or null]
+var totals := {} ## key -> [Label, UiBar or null, Label with the words under it]
+var wrong: VBoxContainer ## the worst problems of the ship. A click opens the place or the station that helps
+var _wrong := "-"
 var chips: HBoxContainer
 var cards := {} ## place -> Spot
 var slot := "port_room"
@@ -45,14 +48,15 @@ func _ready() -> void:
 			c.slot = id
 			cards[id] = c
 			cut.add_child(c)
-	var sums := K.row(22)
+	var sums := K.row(24)
 	for t: Array in TOTALS:
 		sums.add_child(_total(t[0], t[1]))
 	left.add_child(K.col(8, [cut, K.line(), sums]))
 	place_ui = UiPlace.new()
 	place_ui.ui = ui
 	place_ui.looked.connect(_sums)
-	right.add_child(K.scroll(place_ui))
+	wrong = K.col(6)
+	right.add_child(K.scroll(K.col(12, [wrong, place_ui])))
 	chips = K.row(6)
 	wait.add_child(chips)
 	place()
@@ -80,10 +84,16 @@ func place() -> void:
 
 func _total(key: String, name: String) -> Control:
 	var v := K.label("", 21, T.TEXT, "num")
-	var bar: UiBar = UiBar.make(5) if key in ["weight", "speed", "engine"] else null
+	var bar: UiBar = UiBar.make(5) if key in ["weight", "engine"] else null
+	var under := K.wrap("", 16)
+	under.add_theme_constant_override("line_spacing", -3)
+	under.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	under.custom_minimum_size.y = T.u(40) # two lines: the ship does not jump when the words change
 	var c := K.grow(K.col(2, [K.row(6, [K.icon(key, 15, T.FAINT), K.label(name, 16, T.MUTED)]), v]))
 	c.add_child(bar if bar else K.gap(5))
-	totals[key] = [v, bar]
+	c.add_child(under)
+	c.size_flags_stretch_ratio = 0.8 if key == "fuel" else 1.1
+	totals[key] = [v, bar, under]
 	return c
 
 
@@ -98,35 +108,81 @@ func refresh() -> void:
 	place_ui.open(slot)
 	for id: String in cards:
 		cards[id].refresh()
+	_problems()
 	_sums()
 	_wait()
 	cut.look()
+
+
+## The worst problems, without the one of the place that is open: its panel says it already.
+func _problems() -> void:
+	var list := RefitRules.problems(ui.sim).filter(func(p: Dictionary) -> bool: return p.bad > 0 and (p.slot != slot or p.slot == ""))
+	var key := str(list.map(func(p: Dictionary) -> Array: return [p.text, p.cure]))
+	if key == _wrong:
+		return
+	_wrong = key
+	K.clear(wrong)
+	wrong.visible = not list.is_empty()
+	if list.is_empty():
+		return
+	wrong.add_child(K.heading("Problems", K.row(0, [K.label("%d more" % (list.size() - TROUBLES), 16, T.MUTED), K.gap(0, 8)]) if list.size() > TROUBLES else null))
+	for p: Dictionary in list.slice(0, TROUBLES):
+		var c: Color = T.DANGER if p.bad == 2 else AMBER
+		var cure := K.wrap(p.cure, 16)
+		cure.add_theme_constant_override("line_spacing", -2)
+		var card := UiCard.make(K.row(10, [K.icon("warning", 18, c), K.grow(K.col(-1, [K.label(p.text, 17, c, "medium"), cure]))]), func() -> void:
+			ui.sound.emit("click")
+			if p.go in UiPlace.GO:
+				ui.station.emit(p.go)
+			elif p.slot != "":
+				place_ui.leave_list()
+				open(p.slot), Vector2(10, 4))
+		card.tooltip_text = p.effect
+		wrong.add_child(card)
+	wrong.add_child(K.gap(2))
+	wrong.add_child(K.line())
 
 
 ## The numbers of the ship. While the player looks at a choice: how they would be with it.
 func _sums() -> void:
 	if ui.refit() == null:
 		return
-	var a := RefitRules.stats(ui.sim)
+	var s := ui.sim as Sim
+	var a := RefitRules.after(s)
 	var l := place_ui.look()
-	var b := RefitRules.stats(ui.sim, slot, l.item) if not l.is_empty() else a
-	var used := ui.power_used(b)
+	var b := RefitRules.after(s, slot, l.item) if not l.is_empty() else a
 	var over: bool = b.weight > b.lift
-	_sum("weight", "%d of %d t" % [b.weight, b.lift], b.weight / maxf(1.0, b.lift), AMBER if over else T.GOOD, a.weight != b.weight or a.lift != b.lift, over)
-	_sum("speed", "%d%%" % roundi(b.speed * 100.0), b.speed, K.hp_color(b.speed), a.speed != b.speed, b.speed < 0.65)
-	_sum("engine", "%d of %d" % [used, b.power], float(used) / maxf(1.0, b.power), T.DANGER if used > b.power else T.ORANGE, ui.power_used(a) != used or a.power != b.power, used > b.power)
-	var need := 0
-	var few := false
-	for who: String in b.crew:
-		need += b.crew[who]
-		few = few or b.crew[who] > ui.people(who)
-	_sum("crew", "%d" % need if not few else "%d, too few" % need, 0.0, T.GOOD, a.crew != b.crew, few)
-	_sum("fuel", "-%s a minute" % K.num(b.fuel) if b.fuel > 0.0 else "None", 0.0, T.GOOD, a.fuel != b.fuel, false)
+	_total_is("weight", "%d of %d t" % [b.weight, b.lift], b.weight / maxf(1.0, b.lift), AMBER if over else T.GOOD, RefitRules.weight_words(s, b), a.weight != b.weight or a.lift != b.lift, over)
+	var used: int = b.power - b.free
+	var who: PackedStringArray = []
+	for key in UiEngine.KEYS:
+		who.append("%s %d" % [Rules.SYSTEMS[key].name, b.sys[key]])
+	who.append("Equipment %d" % b.gear)
+	_total_is("engine", "%d of %d" % [used, b.power], float(used) / maxf(1.0, b.power), T.ORANGE, ", ".join(who), a.sys != b.sys or a.gear != b.gear or a.power != b.power, false)
+	var posts: PackedStringArray = []
+	var few := 0
+	var sum := 0
+	for job: String in b.need:
+		var there: int = mini(b.need[job], b.fit.get(job, 0))
+		sum += there
+		few += b.need[job] - there
+		var gone := ", %d missing" % (b.need[job] - there) if b.need[job] > there else ""
+		var name: String = CrewRules.JOBS[job].name + ("" if job == "deck" else "s")
+		posts.append("%s %d of %d" % [name if posts.is_empty() else name.to_lower(), there, ui.people(job)] + gone)
+	_total_is("crew", "%d have a post" % sum if few == 0 else "%d missing" % few, 0.0, T.GOOD, ", ".join(posts) if sum + few > 0 else "No equipment needs people", a.need != b.need, few > 0)
+	var burns: PackedStringArray = []
+	for id: String in RefitRules.SLOTS:
+		var one: Dictionary = ui.refit().slots[id]
+		var item: String = l.item if id == slot and not l.is_empty() else one.item if one.state == "ok" and one.on else ""
+		if item != "" and RefitRules.ITEMS[item].fuel > 0.0:
+			burns.append("%s %s" % [RefitRules.ITEMS[item].name, K.num(RefitRules.ITEMS[item].fuel)])
+	_total_is("fuel", "%s a minute" % K.num(b.fuel), 0.0, T.GOOD, ", ".join(burns) if burns.size() else "Nothing burns Fuel", a.fuel != b.fuel, false)
 
 
-func _sum(key: String, words: String, k: float, color: Color, changed: bool, bad: bool) -> void:
+func _total_is(key: String, words: String, k: float, color: Color, under: String, changed: bool, bad: bool) -> void:
 	K.put(totals[key][0], words)
-	K.tint(totals[key][0], T.DANGER if bad and key != "weight" else AMBER if bad else T.TEAL if changed else T.TEXT)
+	K.tint(totals[key][0], AMBER if bad else T.TEAL if changed else T.TEXT)
+	K.put(totals[key][2], under)
 	if totals[key][1]:
 		totals[key][1].put(k, color)
 
@@ -135,11 +191,28 @@ func _sum(key: String, words: String, k: float, color: Color, changed: bool, bad
 func _wait() -> void:
 	var r := ui.refit()
 	var key := ",".join(r.queue.map(func(j: Dictionary) -> String: return j.slot + j.do))
+	var lost := ""
+	for id: String in r.slots:
+		if r.slots[id].state == "wreck" and lost == "":
+			lost = id
+	if r.queue.is_empty():
+		key = "%s %s" % [lost, r.mend]
 	if key != _queue:
 		_queue = key
 		K.clear(chips)
 		if r.queue.is_empty():
-			chips.add_child(K.row(9, [K.icon("repair", 20, T.FAINT), K.label("The engineers have nothing to build. Choose a place", 17, T.MUTED)]))
+			if lost != "":
+				var c := UiCard.make(K.row(9, [K.icon("wreck", 20, T.DANGER), K.label("The %s is destroyed. Choose it to repair" % RefitRules.ITEMS[r.slots[lost].item].name.to_lower(), 17, T.TEXT)]), func() -> void:
+					ui.sound.emit("click")
+					place_ui.leave_list()
+					open(lost), Vector2(10, 0))
+				c.size_flags_vertical = SIZE_SHRINK_CENTER
+				chips.add_child(c)
+			else:
+				var words := "The engineers have nothing to build. Choose a place"
+				if r.mend != "":
+					words = "The engineers repair the %s" % RefitRules.ITEMS[r.slots[r.mend].item].name.to_lower()
+				chips.add_child(K.row(9, [K.icon("repair", 20, T.FAINT), K.label(words, 17, T.MUTED)]))
 		for i in r.queue.size():
 			chips.add_child(_chip(r.queue[i], i))
 		if r.queue.size() in range(1, 4): # one chip is not as wide as the whole line
@@ -158,6 +231,7 @@ func _chip(j: Dictionary, i: int) -> Control:
 	var name := K.label(text, 17, T.TEXT, "num")
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
+	name.custom_minimum_size.x = T.u(56)
 	var x := K.button("", "", "FlatButton", func() -> void:
 		RefitRules.cancel(ui.sim, j.slot)
 		ui.result("", "click"))
@@ -165,7 +239,9 @@ func _chip(j: Dictionary, i: int) -> Control:
 	x.tooltip_text = "Cancel. You get the goods back that are not used yet"
 	x.custom_minimum_size = Vector2(42, 42)
 	var under: Control = UiBar.make(5, T.TEAL) if i == 0 else K.label("Do it first", 16, T.TEAL, "cond")
-	var c := UiCard.make(K.row(7, [K.icon(icon, 22, T.TEAL if i == 0 else T.MUTED), K.grow(K.col(4 if i == 0 else -3, [name, under])), x]), func() -> void:
+	var pic := K.icon(icon, 22, T.TEAL if i == 0 else T.MUTED)
+	pic.visible = T.k < 1.2 # with large text the words need the room
+	var c := UiCard.make(K.row(7, [pic, K.grow(K.col(4 if i == 0 else -3, [name, under])), x]), func() -> void:
 		if i > 0:
 			RefitRules.hurry(ui.sim, j.slot)
 		ui.sound.emit("click")
@@ -257,6 +333,7 @@ class Spot:
 	var words: Label
 	var bar: UiBar
 	var ring: Ring
+	var red := false
 
 	func _ready() -> void:
 		super()
@@ -293,6 +370,10 @@ class Spot:
 		bar.modulate.a = 1.0 if hurt else 0.0
 		if hurt:
 			bar.put(s[4], K.hp_color(s[4]))
+		var lost: bool = own.ui.refit().slots[slot].state == "wreck"
+		if lost != red:
+			red = lost
+			look()
 		selected = own.slot == slot
 		tooltip_text = "%s: %s" % [UiPlace.title(slot), s[1].to_lower()]
 
@@ -393,7 +474,7 @@ class Cut:
 		return p
 
 	## The box of a place in the picture. Two places on both sides of the ship would cover each other from the side:
-	## the port one stands behind and higher, or next to the other one.
+	## the left one stands behind and higher, or next to the other one.
 	func box(id: String) -> Rect2:
 		var b: Array = ShipSlots.AT[id].box
 		var x0: float = b[0] - b[3] / 2.0
@@ -521,6 +602,9 @@ class Cut:
 		draw_line(at(-34.3, 27.3), at(-32.8, 27.3), CRANE, 1.5)
 		# rail of the bow
 		draw_line(at(43, 14.3), at(49.6, 14.3), Color(WALL_HI, 0.6), 1.0)
+		var px := 17.0 / maxf(1.0, T.k) # the picture does not grow with the text
+		UiDraw.text(self, at(-48.4, 7.0), "BACK", px, T.TEXT, "title", 0.5)
+		UiDraw.text(self, at(42.2, 7.0), "FRONT", px, T.TEXT, "title", 0.5)
 
 	func _place(id: String, on: bool, hot: bool) -> void:
 		var s := UiShip.state(own.ui, id)

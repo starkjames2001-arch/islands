@@ -12,6 +12,7 @@ const KIND := {"room": "room", "bay": "bay", "engine": "bed", "gun": "ring", "mo
 const STATE := {"empty": "Free", "junk": "Scrap", "locked": "Locked", "wreck": "Wreck"}
 const STATE_ICON := {"empty": "free", "junk": "rests", "locked": "lock", "wreck": "wreck"}
 const JOB := {"engineer": "engineer", "gunner": "gunner", "deck": "deck hand", "pilot": "pilot", "soldier": "soldier"}
+const GO := {"engine": "Open Power", "crew": "Hire people"} ## a station that helps: the words of the button
 const WORK := {"build": "Builds: %s", "repair": "Repairs: %s", "clear": "Clears the place", "open": "Opens the door"}
 
 var ui: Ui
@@ -110,6 +111,7 @@ func _fill(one: Dictionary, j: Dictionary) -> void:
 		"wreck":
 			sub.text = "%s: destroyed" % d.name
 			K.tint(sub, T.DANGER)
+			add_child(K.wrap(RefitRules.LOST[one.item] + ".", 17, T.TEXT))
 			_choice("repair", one.item, "Repair it", "repair", "The same thing again, for half the price.")
 			_choice("clear", "", "Clear it", "rests", "Then you can build something else.")
 		"ok":
@@ -123,15 +125,26 @@ func _thing(one: Dictionary, d: Dictionary) -> void:
 	var bar := UiBar.make(8)
 	var hp := K.label("", 17, T.TEXT, "num")
 	var how := K.label("", 17, T.TEXT, "bold")
+	var why := K.wrap("", 16, T.TEXT)
+	why.add_theme_constant_override("line_spacing", -2)
+	var help := K.button("Open Power", "engine", "", func() -> void: ui.station.emit(RefitRules.problem(ui.sim, slot).get("go", "crew")))
 	add_child(K.wrap(d.text, 17, T.TEXT))
 	add_child(K.row(12, [bar, hp]))
-	add_child(how)
+	add_child(K.col(2, [how, why]))
+	add_child(help)
 	_live.append(func() -> void:
 		bar.put(one.hp / 100.0, K.hp_color(one.hp / 100.0))
 		K.put(hp, "Health %d%%" % ceili(one.hp))
 		var w := works(ui, slot)
 		K.put(how, w[0])
-		K.tint(how, w[1]))
+		K.tint(how, w[1])
+		var bad := RefitRules.problem(ui.sim, slot)
+		why.visible = not bad.is_empty() and one.on
+		help.visible = why.visible and bad.go in GO
+		if not bad.is_empty():
+			K.put(why, "%s. %s." % [bad.effect, bad.cure])
+			K.put(help, GO.get(bad.go, ""))
+			help.icon = UiIcons.tex(bad.go, 20 * maxf(1.0, T.k)) if help.visible else null)
 	var takes := HFlowContainer.new()
 	takes.add_theme_constant_override("h_separation", 14)
 	takes.add_theme_constant_override("v_separation", 4)
@@ -141,25 +154,16 @@ func _thing(one: Dictionary, d: Dictionary) -> void:
 	add_child(K.gap(2))
 	if d.power != 0 or not d.crew.is_empty() or d.fuel > 0.0:
 		_choice("off" if one.on else "on", "-", "Switch off" if one.on else "Switch on", "power",
-			"It takes nothing while it is off." if one.on else "It works again at once.")
+			"It takes no power, people and Fuel while it is off." if one.on else "")
 	_choice("clear", "", "Remove", "close", "")
 
 
 ## [words, colour]: does the thing in this place work?
 static func works(ui: Ui, id: String) -> Array:
-	var one: Dictionary = ui.refit().slots[id]
-	var d: Dictionary = RefitRules.ITEMS[one.item]
-	if not one.on:
-		return ["Switched off", T.FAINT]
-	if one.get("stop", "") == "fuel":
-		return ["Stopped: no Fuel", T.DANGER]
-	if one.get("stop", "") != "":
-		return ["Stopped: not enough power", T.DANGER]
-	if not one.get("manned", true):
-		return ["Works at half: it needs %s" % crew_words(d.crew), AMBER]
-	if one.hp < 99.0:
-		return ["Damaged. The engineers repair it", AMBER]
-	return ["It works", T.GOOD]
+	var bad := RefitRules.problem(ui.sim, id)
+	if bad.is_empty():
+		return ["It works", T.GOOD]
+	return [bad.text, T.FAINT if not ui.refit().slots[id].on else T.DANGER if bad.bad == 2 else AMBER]
 
 
 static func crew_words(crew: Dictionary) -> String:
@@ -290,30 +294,70 @@ func _mark() -> void:
 # ---------- what changes ----------
 
 ## [icon, words, colour]: what the ship is like when this stands in the place. item "": nothing stands there.
-static func changes(ui: Ui, id: String, item: String) -> Array:
-	var a := RefitRules.stats(ui.sim)
-	var b := RefitRules.stats(ui.sim, id, item)
+## off: it stands there, but it is switched off. Red: something stops.
+static func changes(ui: Ui, id: String, item: String, hp := 100.0, off := false) -> Array:
+	var s := ui.sim as Sim
+	var a := RefitRules.after(s)
+	var b := RefitRules.after(s, id, item, hp, off)
 	var out := []
-	var d := int(roundf(b.weight - a.weight))
+	var comes := item != "" and not off
+	# weight, and what it does to the speed
+	var top := func(rate: float) -> int: return RefitRules.number(s, "engine", rate)
+	var t0: int = top.call(a.rate.engine)
+	var heavy := clampf(a.lift / maxf(b.weight, 1.0), RefitRules.SLOWEST, 1.0)
+	var tw: int = top.call(a.rate.engine / a.speed * heavy) # with the new weight, then with the new engine too
+	var t1: int = top.call(a.rate.engine / a.speed * b.speed)
+	var d := roundi(b.weight - a.weight)
 	if d != 0:
-		out.append(["weight", "%s%d t" % ["+" if d > 0 else "-", absi(d)], T.MUTED])
-	var s0 := roundi(a.speed * 100.0)
-	var s1 := roundi(b.speed * 100.0)
-	if s0 != s1:
-		out.append(["speed", "Speed %d%% → %d%%" % [s0, s1], T.DANGER if s1 < s0 else T.GOOD])
-	var u0 := ui.power_used(a)
-	var u1 := ui.power_used(b)
-	if u0 != u1 or a.power != b.power:
-		var good: bool = u1 - u0 < b.power - a.power
-		out.append(["engine", "Power %d → %d of %d" % [u0, u1, b.power] if a.power == b.power else "Power %d of %d → %d of %d" % [u0, a.power, u1, b.power], T.DANGER if u1 > b.power else T.GOOD if good else T.TEXT])
+		var words := "%s%d t" % ["+" if d > 0 else "-", absi(d)]
+		if t0 != tw and tw == t1:
+			words += ": " + RefitRules.step_words("engine", t0, tw)
+		elif d > 0 and b.speed >= 1.0:
+			words += ", still full speed"
+		out.append(["weight", words, T.MUTED if t0 == tw or tw != t1 else AMBER if tw < t0 else T.GOOD])
+	if t0 != t1 and (d == 0 or tw != t1):
+		out.append(["speed", "Top speed " + RefitRules.step_words("engine", t0, t1), AMBER if t1 < t0 else T.GOOD])
+	# power
+	var need: int = maxi(0, RefitRules.ITEMS[item].power) if comes else 0
+	var taken := 0
+	for key: String in b.sys:
+		var less: int = a.sys[key] - b.sys[key]
+		var v0: int = RefitRules.number(s, key, a.rate[key]) if key != "engine" else t1
+		var v1 := RefitRules.number(s, key, b.rate[key])
+		var name: String = Rules.SYSTEMS[key].name
+		if less > 0:
+			taken += less
+			out.append(["engine", ("Takes %d power from %s: %s" if comes else "%d power less for %s: %s") % [less, name, RefitRules.step_words(key, v0, v1)], AMBER])
+		elif v0 != v1 and key != "engine":
+			out.append([UiEngine.ICON[key], "%s %s" % [{"radar": "The ship sees", "guns": "Guns load", "repair": "Repair"}[key], RefitRules.step_words(key, v0, v1)], AMBER if v1 < v0 else T.GOOD])
+	if need > taken and id not in b.stops:
+		out.append(["engine", "Uses %d free power" % (need - taken), T.MUTED])
+	if b.power > a.power:
+		out.append(["engine", "%d more power to give" % (b.power - a.power), T.GOOD])
+	elif b.free > a.free:
+		out.append(["engine", "%d power is free again" % (b.free - a.free), T.GOOD])
+	for q: String in b.stops:
+		if q == id:
+			out.append(["engine", "It cannot run: too little power", T.DANGER])
+		elif q not in a.stops:
+			out.append(["engine", "%s stops: no power" % RefitRules.ITEMS[ui.refit().slots[q].item].name, T.DANGER])
+	for q: String in a.stops:
+		if q != id and q not in b.stops:
+			out.append(["engine", "%s runs again" % RefitRules.ITEMS[ui.refit().slots[q].item].name, T.GOOD])
+	# people
 	for who: String in JOB:
-		var more: int = b.crew.get(who, 0) - a.crew.get(who, 0)
-		if more != 0:
-			var few: bool = more > 0 and b.crew[who] > ui.people(who)
-			out.append(["crew", crew_words({who: absi(more)}) + (" free again" if more < 0 else " too few" if few else ""), T.DANGER if few else T.TEXT if more > 0 else T.GOOD])
+		var more: int = b.need.get(who, 0) - a.need.get(who, 0)
+		if more > 0:
+			var free: int = maxi(0, b.fit.get(who, 0) - b.need[who] + more)
+			out.append(["crew", "Needs %s: %d of %d %s free" % [crew_words({who: more}), free, ui.people(who), "is" if free == 1 else "are"], T.MUTED if free >= more else AMBER])
+		elif more < 0:
+			out.append(["crew", "%s free again" % crew_words({who: -more}), T.GOOD])
+	for q: String in b.manned:
+		if not b.manned[q] and a.manned[q]:
+			out.append(["crew", "%s works at half" % ("It" if q == id else RefitRules.ITEMS[ui.refit().slots[q].item].name), AMBER])
 	var f: float = b.fuel - a.fuel
 	if absf(f) > 0.01:
-		out.append(["fuel", "%s%s Fuel a minute" % ["-" if f > 0 else "+", K.num(absf(f))], AMBER if f > 0 else T.GOOD])
+		out.append(["fuel", "%s %s Fuel a minute" % ["Burns" if f > 0 else "Saves", K.num(absf(f))], AMBER if f > 0 else T.GOOD])
 	return out
 
 
@@ -328,14 +372,12 @@ class Choice:
 	var name_l: Label
 	var icon: TextureRect
 	var text: Label
-	var words := ""
 	var why: Label
 	var flow: HFlowContainer
 	var cost := {} ## steel, time -> [Label, TextureRect]
 	var _flow := "-"
 
 	func build(name: String, ic: String, line: String) -> void:
-		words = line
 		name_l = K.label(name, 18, T.TEXT, "bold")
 		icon = K.icon(ic, 30, T.TEXT)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -355,7 +397,8 @@ class Choice:
 		text = K.wrap(line, 16)
 		text.add_theme_constant_override("line_spacing", -2)
 		text.visible = line != ""
-		why = K.label("", 16, T.DANGER, "medium")
+		why = K.wrap("", 16, AMBER, "medium")
+		why.add_theme_constant_override("line_spacing", -2)
 		flow = HFlowContainer.new()
 		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flow.add_theme_constant_override("h_separation", 12)
@@ -375,33 +418,35 @@ class Choice:
 
 	func refresh() -> void:
 		var ui := own.ui
-		var no := ""
-		var danger: bool = own.sure and do == "clear" and ui.refit().slots[own.slot].state == "ok"
+		var one: Dictionary = ui.refit().slots[own.slot]
+		var no: PackedStringArray = []
+		var danger: bool = own.sure and do == "clear" and one.state == "ok"
 		if do in ["build", "repair", "clear", "open"]:
-			no = RefitRules.can(ui.sim, own.slot, do, item)
+			no = RefitRules.blocks(ui.sim, own.slot, do, item)
 			if cost.has("steel"):
 				K.tint(cost.steel, T.TEXT if ui.me().steel >= RefitRules.price(do, item).steel else T.DANGER)
 			if cost.has("men"):
 				K.tint(cost.men, T.TEXT if ui.me().men >= RefitRules.price(do, item).men else T.DANGER)
-		var goods := no.begins_with("Not enough")
-		card.off = no != ""
+		var free := no.is_empty()
+		card.off = not free
 		card.selected = own.focus == n - 1
-		K.tint(name_l, T.TEXT if no == "" else T.MUTED)
-		K.tint(icon, T.TEXT if no == "" else T.FAINT)
-		why.visible = no != ""
-		K.put(why, no)
-		K.tint(why, T.DANGER if goods else AMBER)
-		if do == "clear" and ui.refit().slots[own.slot].state == "ok":
+		K.tint(name_l, T.TEXT if free else T.MUTED)
+		K.tint(icon, T.TEXT if free else T.FAINT)
+		why.visible = not free
+		K.put(why, "\n".join(no)) # the reason is one more line: what the thing does stays there
+		if do == "clear" and one.state == "ok":
 			K.put(name_l, "Click again to remove it" if danger else "Remove")
 			K.tint(name_l, T.DANGER if danger else T.TEXT)
 			K.put(text, back(ui))
 			text.visible = true
-		else:
-			text.visible = words != "" and (no == "" or goods and item == "")
 		var list := []
-		if (no == "" or goods) and do in ["build", "repair"] or do == "clear" and ui.refit().slots[own.slot].state == "ok":
+		if do == "build" and RefitRules.count(ui.refit(), item) >= RefitRules.ITEMS[item].max:
+			pass # the ship cannot have one more
+		elif do in ["build", "repair"] or do == "clear" and one.state == "ok":
 			list = UiPlace.changes(ui, own.slot, item)
-		if do == "clear" and ui.refit().slots[own.slot].state != "ok":
+		elif do in ["on", "off"]:
+			list = UiPlace.changes(ui, own.slot, one.item, one.hp, do == "off")
+		elif do == "clear":
 			list = [["steel", back(ui), T.GOOD]]
 		var s := str(list)
 		if s != _flow:

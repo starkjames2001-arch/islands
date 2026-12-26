@@ -47,7 +47,7 @@ static func think(s: Sim) -> bool:
 
 static func _want(s: Sim, slot: String, do: String, item: String) -> bool:
 	var no := RefitRules.order(s, slot, do, item)
-	return no == "Not enough Steel."
+	return "Steel short" in no
 
 
 ## A wreck that is worth the way now, or {}.

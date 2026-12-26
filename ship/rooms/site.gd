@@ -1,6 +1,6 @@
 extends RefCounted
-## The port room and the starboard room in all their states: empty, full of rests, a building site, finished, damaged, burnt out.
-## All is in the coordinates of the port room (x -44 to -31, z -10.4 to -1.2, the door at x -38). For the other room ShipRoom turns it.
+## The left room and the right room in all their states: empty, full of rests, a building site, finished, damaged, burnt out.
+## All is in the coordinates of the left room (x -44 to -31, z -10.4 to -1.2, the door at x -38). For the other room ShipRoom turns it.
 ## Always free: the floor from z -3.8 to -2.7, and the way to the door. People and the player walk there in every state.
 
 const House := preload("res://ship/rooms/house.gd")

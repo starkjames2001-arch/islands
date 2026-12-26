@@ -110,15 +110,18 @@ func refresh() -> void:
 		c.hp.put(y.hp / 100.0, K.hp_color(y.hp / 100.0))
 		K.put(c.hurt, "No damage" if y.hp > 99 else "Broken, in repair" if y.out else "Damage %d%%" % roundi(100 - y.hp))
 	var all := Rules.POWER
+	var stopped := ""
 	if ui.refit():
-		var st := RefitRules.stats(ui.sim)
-		all = st.power
-		sum = ui.power_used(st)
-	K.put(free, "%d power is free" % (all - sum) if sum < all else "Too little power: %d of %d" % [sum, all] if sum > all else "All %d power in use. More for one system takes it from another" % all)
-	K.tint(free, T.DANGER if sum > all else T.MUTED)
+		var now := RefitRules.after(ui.sim)
+		all = now.power
+		sum = all - now.free
+		if not now.stops.is_empty():
+			stopped = RefitRules.ITEMS[ui.refit().slots[now.stops[0]].item].name
+	K.put(free, "No power for the %s: take some from a system" % stopped.to_lower() if stopped != "" else "%d power is free. Click a cell to give it" % (all - sum) if sum < all else "All %d power in use. More for one system takes it from another" % all)
+	K.tint(free, T.DANGER if stopped != "" else T.MUTED)
 	for i in pips.get_child_count():
 		(pips.get_child(i) as ColorRect).visible = i < maxi(all, sum)
-		(pips.get_child(i) as ColorRect).color = T.LINE if i >= sum else T.DANGER if i >= all else T.ORANGE
+		(pips.get_child(i) as ColorRect).color = T.LINE if i >= sum else T.ORANGE
 	_equipment()
 	ship.look(sys)
 
@@ -146,7 +149,7 @@ func _equipment() -> void:
 		var d: Dictionary = RefitRules.ITEMS[l[1]]
 		var on: bool = l[2] == "true"
 		var stop := l[3] != ""
-		var word := "off" if not on else "stopped" if stop else "%d" % d.power if d.power > 0 else "+%d" % -d.power
+		var word := "off" if not on else "no Fuel" if l[3] == "fuel" else "no power" if stop else "%d" % d.power if d.power > 0 else "+%d" % -d.power
 		var c := UiCard.make(K.row(8, [K.icon(l[1], 20, T.FAINT if not on else T.DANGER if stop else T.TEXT), K.label(d.name, 17, T.TEXT if on else T.FAINT, "medium"),
 			K.icon("engine", 14, T.ORANGE_HI if on and not stop else T.FAINT), K.label(word, 17, T.DANGER if stop and on else T.TEXT if on else T.FAINT, "num")]), func() -> void:
 				RefitRules.switch(ui.sim, id, not on)

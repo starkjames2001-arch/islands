@@ -192,6 +192,155 @@ func test_refit_power() -> void:
 	t.same([_slot(s, "deck_mount").stop, _slot(s, "bow_mount").stop], ["", "power"], "the newest one")
 
 
+## What the screen says before the player pays is what really happens: for each thing, in each place, on different ships.
+func test_refit_preview() -> void:
+	var checked := 0
+	for ship in ["start", "full", "low", "dry", "hurt"]:
+		for slot: String in RefitRules.SLOTS:
+			for item: String in RefitRules.ITEMS.keys() + [""]:
+				if item != "" and RefitRules.SLOTS[slot].kind not in RefitRules.ITEMS[item].fits:
+					continue
+				var s := _ship_for(ship)
+				_slot(s, slot).state = "empty"
+				_slot(s, slot).item = ""
+				RefitRules.refresh(s)
+				if item == "":
+					s = _ship_for(ship)
+				var before := [str(s.carrier(0).sys), str(s.sides[0].refit.slots), s.events.size()]
+				var said := RefitRules.after(s, slot, item)
+				t.same([str(s.carrier(0).sys), str(s.sides[0].refit.slots), s.events.size()], before, "it changes nothing")
+				if item != "":
+					_put(s, slot, item)
+				else:
+					_slot(s, slot).state = "empty"
+					_slot(s, slot).item = ""
+					RefitRules.refresh(s)
+				_same_ship(s, said, "%s: %s in %s" % [ship, item, slot])
+				checked += 1
+	t.check(checked > 200, "%d cases" % checked)
+	# switch off and on, also a damaged thing
+	for slot: String in RefitRules.SLOTS:
+		var s := _ship_for("hurt")
+		var one := _slot(s, slot)
+		if one.state != "ok":
+			continue
+		var said := RefitRules.after(s, slot, one.item, one.hp, true)
+		RefitRules.switch(s, slot, false)
+		_same_ship(s, said, "off: " + slot)
+		s.t += 3.0
+		said = RefitRules.after(s, slot, one.item, one.hp)
+		RefitRules.switch(s, slot, true)
+		_same_ship(s, said, "on: " + slot)
+
+
+static func _ship_for(kind: String) -> Sim:
+	var s := _wreck()
+	if kind == "start":
+		return s
+	for q: Array in [["port_room", "sick_bay"], ["star_room", "workshop"], ["aft_port", "generator"], ["aft_star", "magazine"], ["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["bow_mount", "mast"], ["deck_mount", "launcher"], ["hull", "armour"], ["fore_port", "smelter"]]:
+		s.t += 1.0
+		_put(s, q[0], q[1])
+	var c := s.carrier(0)
+	match kind:
+		"low": # each system has one unit, some things already stand still
+			for key: String in c.sys:
+				c.sys[key].power = 2 if key == "radar" else 1
+			_slot(s, "aft_port").on = false
+		"dry":
+			s.sides[0].fuel = 0.0
+		"hurt":
+			for id: String in ["aft_port", "bow_gun", "engine", "bow_mount"]:
+				_slot(s, id).hp = 40.0
+			c.sys.repair.hp = 50.0
+			for p in s.sides[0].crew.people:
+				if p.job == "gunner" and p.id % 2 == 0:
+					p.hp = 10.0
+	RefitRules.refresh(s)
+	return s
+
+
+func _same_ship(s: Sim, said: Dictionary, text: String) -> void:
+	var c := s.carrier(0)
+	t.same(said.sys, RefitRules._units(c), text + ", power")
+	t.same(said.power - said.gear, c.power_max, text + ", for the systems")
+	t.check(said.free >= 0 and said.gear + RefitRules._sum(said.sys) <= said.power, text + ": never 9 of 8")
+	var stops := []
+	for id: String in RefitRules.SLOTS:
+		if _slot(s, id).stop == "power":
+			stops.append(id)
+		t.same(said.manned[id], _slot(s, id).manned, "%s, people of %s" % [text, id])
+	said.stops.sort()
+	stops.sort()
+	t.same(said.stops, stops, text + ", what stops")
+	t.near(said.weight, RefitRules.stats(s).weight, 0.001, text + ", weight")
+	t.near(said.fuel, RefitRules.stats(s).fuel, 0.001, text + ", Fuel")
+	t.near(said.speed, c.ship.engine, 0.001, text + ", speed")
+	for key: String in said.rate:
+		var real := CarrierRules.rate(c, key)
+		t.near(maxf(said.rate[key], {"engine": 0.15, "radar": 90.0}.get(key, 0.0)), real, 0.001, "%s, %s" % [text, key])
+
+
+## The message at the end says what is better and what is worse.
+func test_refit_done_words() -> void:
+	var s := _wreck()
+	RefitRules.order(s, "bow_mount", "build", "mast")
+	t.until(s, 200.0, func() -> bool: return s.sides[0].refit.queue.is_empty())
+	t.same(t.took_events(s, "refit")[0].text, "Radar mast ready: the ship sees 300 → 405 m. Repair is slower: 100% → 50%.", "the mast")
+	RefitRules.order(s, "deck_mount", "build", "flak")
+	t.until(s, 200.0, func() -> bool: return s.sides[0].refit.queue.is_empty())
+	t.same(t.took_events(s, "refit")[0].text, "Anti-air gun ready: it shoots down missiles and planes near the ship.", "a gun without power")
+	for item: String in RefitRules.ITEMS:
+		t.check(RefitRules.LOST.has(item) and (RefitRules.DONE.has(item) or item in ["mast", "magazine"]), item + " has its words")
+
+
+func test_refit_short() -> void:
+	var s := _wreck(8.0)
+	t.same(RefitRules.short(s, "steel", 22.0), "14 Steel short: about 70 s", "with the income")
+	t.same(RefitRules.short(s, "steel", 8.0), "", "enough")
+	t.same(RefitRules.short(s, "men", 34.0), "20 Manpower short: about 10 min", "minutes")
+	s.sides[0].fuel = 0.5
+	_put(s, "aft_star", "generator")
+	_put(s, "engine", "big_engine")
+	_put(s, "fore_star", "smelter")
+	t.same(RefitRules.short(s, "fuel", 2.0), "2 Fuel short. Take a Fuel island", "nothing comes in")
+	t.same(RefitRules.blocks(s, "deck_mount", "build", "launcher"), PackedStringArray(["Needs a Steel island, for example Foundry", "26 Steel short: about 90 s"]), "all that is missing")
+	_hold(s, ["foundry"])
+	t.same(RefitRules.example(s, "steel"), "Harrow", "the next one")
+
+
+func test_refit_problems() -> void:
+	var s := _wreck()
+	t.same(RefitRules.problems(s).size(), 0, "the old ship works")
+	_put(s, "deck_mount", "launcher")
+	_put(s, "hull", "armour")
+	RefitRules.hurt(s, "deck_mount", 500.0)
+	s.carrier(0).sys.radar.hp = 80.0
+	s.carrier(0).sys.guns.out = true
+	for p in s.sides[0].crew.people:
+		if p.job == "gunner":
+			p.hp = 0.0
+			p.task = "dead"
+	RefitRules.refresh(s)
+	var list := RefitRules.problems(s)
+	var bad := list.map(func(p: Dictionary) -> int: return p.bad)
+	var sorted := bad.duplicate()
+	sorted.sort()
+	sorted.reverse()
+	t.same(bad, sorted, "the worst first")
+	t.same([list[0].slot, list[0].text], ["deck_mount", "Missile launcher: destroyed"], "a wreck")
+	t.check(list.any(func(p: Dictionary) -> bool: return p.system == "guns" and p.bad == 2), "a broken system")
+	t.check(list.any(func(p: Dictionary) -> bool: return p.system == "radar" and p.bad == 0), "a small damage")
+	t.check(list.any(func(p: Dictionary) -> bool: return "too heavy" in p.text), "too heavy")
+	t.check(list.any(func(p: Dictionary) -> bool: return p.slot == "bow_gun" and p.go == "crew"), "nobody at the gun")
+	t.check(list.any(func(p: Dictionary) -> bool: return p.text == "4 people are dead"), "the dead")
+	for p in list:
+		for key: String in ["slot", "system", "text", "effect", "cure"]:
+			t.check(p[key] is String and (p[key] != "" or key in ["slot", "system"]), "%s has %s" % [p.text, key])
+	t.check(RefitRules.trouble(s, "deck_mount").begins_with("Destroyed. Repair it for 17 Steel"), "trouble() names the cure")
+	s.sides[0].refit = null
+	t.check(RefitRules.problems(s).size() > 0, "a war without shipbuilding")
+
+
 func test_refit_people_needed() -> void:
 	var s := _wreck()
 	_put(s, "bow_gun", "heavy_gun")
@@ -362,7 +511,7 @@ func test_refit_sick_bay_and_bunks() -> void:
 	var s := _wreck()
 	var crew := s.sides[0].crew
 	s.sides[0].men = 3.0
-	t.same(RefitRules.can(s, "fore_star", "build", "bunks"), "Not enough Manpower.", "bunks need people")
+	t.same(RefitRules.can(s, "fore_star", "build", "bunks"), "1 Manpower short: about 30 s.", "bunks need people")
 	s.sides[0].men = 4.0
 	_hold(s, ["saltmarsh"])
 	t.same(RefitRules.order(s, "fore_star", "build", "bunks"), "", "bunks")

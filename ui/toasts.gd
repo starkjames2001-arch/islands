@@ -61,7 +61,9 @@ func add(text: String, kind := "info", at: Variant = null) -> void:
 	p.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	p.custom_minimum_size.y = T.u(T.BTN)
 	var l := K.label(text, 17, Color("ffe3de") if kind == "danger" else T.TEXT, "medium")
-	var most := 380.0 * maxf(1, T.k)
+	var most := 380.0 * maxf(1, T.k) if ui.mode != "ship" or ui.top.under and ui.top.under.visible else 860.0 # there it has one line between the top line and the panel
+	if ui.mode == "ship" and ui.top.under and ui.top.under.visible: # it stands left of the goal
+		most = minf(most, ui.top.under.get_global_rect().position.x - T.EDGE - 70.0)
 	if UiDraw.width(text, 17, "medium") > most:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = most

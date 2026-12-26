@@ -25,7 +25,9 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
    Later the key H, or the last cell of the station strip, shows all keys of the station. The menu has a page Controls.
 10. One name for one thing, everywhere: Power (station), Engines (system), Hull, Scout plane, Attack plane, Lifter.
 11. On the map no icon covers another. Units of one side join in a group with a number, all others move apart, and a thin line shows the true place.
-12. Icons with text. The most important action of a screen is one orange button.
+12. No choice hides a cost: say what gets worse, with numbers (100% → 50%). Red only when something stops. A problem names its cure. "Not enough" says how much and how long: "14 Steel short: about 70 s".
+13. Plain places on the ship: back, front, left, right. No port, starboard, aft, forward.
+14. Icons with text. The most important action of a screen is one orange button.
 
 ## Stations
 | Key | Station | Mouse | What the player does |
@@ -38,7 +40,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
 | 6 | Power | pointer | Power and repair |
 | 7 | Crew | pointer | See all people and what they do. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
-| 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places. Click a place, click what to build. The same choice opens with E at the place itself (`ui/build.gd`) |
+| 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
 
 ## Map: one zoom from chart to battle
 The real 3D world seen from above, with one continuous zoom. Far away it reads like a chart (icons, names, range circles).

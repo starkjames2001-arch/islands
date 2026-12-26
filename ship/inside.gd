@@ -221,7 +221,7 @@ func _renew() -> void:
 		_begin(q, ShipFit.key(q.id))
 
 
-## The doors of the port room and the starboard room: when the welds are cut, the door falls open.
+## The doors of the left room and the right room: when the welds are cut, the door falls open.
 func _doors(dt: float) -> void:
 	var o: ShipRoom = rooms.passage.o if rooms.has("passage") else null
 	if o == null: return

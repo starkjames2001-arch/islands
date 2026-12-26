@@ -23,8 +23,8 @@ const ROOMS := {
 	"captain": {"name": "Captain", "y": RADAR, "h": 2.7, "r": Rect2(-44, 0.2, 13, 9.8)},
 	"cabins": {"name": "Cabins", "y": FLIGHT, "h": 2.7, "r": Rect2(-44, -10.4, 13, 20.8)},
 	"mess": {"name": "Mess", "y": MESS, "h": 2.7, "r": Rect2(-44, -10.4, 13, 20.8)},
-	"sick_bay": {"name": "Port room", "y": MAIN, "h": 2.7, "r": Rect2(-44, -10.4, 13, 9.2)},
-	"workshop": {"name": "Starboard room", "y": MAIN, "h": 2.7, "r": Rect2(-44, 1.2, 13, 9.2)},
+	"sick_bay": {"name": "Left room", "y": MAIN, "h": 2.7, "r": Rect2(-44, -10.4, 13, 9.2)},
+	"workshop": {"name": "Right room", "y": MAIN, "h": 2.7, "r": Rect2(-44, 1.2, 13, 9.2)},
 	"passage": {"name": "", "y": MAIN, "h": 2.7, "r": Rect2(-44, -1.2, 13, 2.4)},
 	"main_deck": {"name": "Main deck", "y": MAIN, "h": 0.0, "r": Rect2(-31, -11, 51.4, 22)}, ## under the flight deck, open at the sides. It ends at the front stairs
 	"flight_deck": {"name": "Flight deck", "y": FLIGHT, "h": 0.0, "r": Rect2(-31, -15, 53, 30)},
