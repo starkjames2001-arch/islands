@@ -46,7 +46,7 @@ static func surface(s: Sim, x: float, z: float) -> float:
 
 
 ## The foot of a thing. Aircraft: its middle. drawn: where the picture shows it, between two steps.
-static func place(s: Sim, e: Ent, drawn := false) -> Vector3:
+static func place(s: Variant, e: Ent, drawn := false) -> Vector3:
 	var k := s.alpha() if drawn and not e.live else 1.0
 	var x := lerpf(e.px, e.x, k)
 	var z := lerpf(e.pz, e.z, k)
