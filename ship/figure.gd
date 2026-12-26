@@ -916,6 +916,12 @@ static func _tools(k: Array[Kit], l: Vector3, r: Vector3) -> void:
 
 
 ## The render layers: which lamps shine on this person.
+## Godot 4.7.2 keeps a link between a lamp and a visible body when the layers change so that they no longer match. When the lamp is then freed
+## (a room gets a new model), the game crashes. A hidden body has no links, so it is hidden for the change. Never set layers in another way.
 func light(layers: int) -> void:
-	if _body.layers != layers:
-		_body.layers = layers
+	if _body.layers == layers:
+		return
+	var id := _body.get_instance()
+	RenderingServer.instance_set_visible(id, false)
+	_body.layers = layers
+	RenderingServer.instance_set_visible(id, _body.is_visible_in_tree())
