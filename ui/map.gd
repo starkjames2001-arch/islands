@@ -546,7 +546,7 @@ func _island(i: Object) -> void:
 		draw_polyline(pts, Color(T.TEXT if open else c, a), 2.0 if open or hot else 1.5, true)
 	if open or hot and ui.sel.size():
 		for b: Ent in ui.sim.buildings: # how far its guns reach
-			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak", "trench"]:
+			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak", "trench"] and not i.silent.has(b.id):
 				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.DANGER, 0.55))
 
 

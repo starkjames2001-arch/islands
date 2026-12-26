@@ -18,7 +18,7 @@ Three goods, each with one job. Rules: `sim/supplies.gd` (`SupplyRules`). Screen
 - **Protect a boat:** select a gunboat and right click the boat (order `escort`). The gunboat also waits at the dock for the next boat.
 - **Port:** boats unload at the port of their side when it is nearer than the ship (`SupplyRules.unloads_at`). The port itself needs no boat. See "Jobs" in `docs/ISLANDS.md`.
 - **Raids:** the enemy gunboat goes for the island that brings the most (`SupplyRules.brings`) and has no gunboat near its boat (120 m, or on its way with the order `escort`).
-  It stays with this line for 2 raids. The player gets a warning with the place. If every boat has a gunboat, there is no raid.
+  It stays with this line for 2 raids, then it chooses again. After each raid it goes back to its ship. One gunboat of each computer side is only for this. The player gets a warning with the place. If every boat has a gunboat, there is no raid.
 - **On the screens:** a thin line on the map from each island to the place where its boat unloads, red for 120 s after a boat was sunk (`Island.lost_t`).
   The list shows one line for each island with its job. A second line comes only when something is wrong. A click opens the card of the island.
 - `SupplyRules.brings(sim, island, job, port)`: what an island gives each minute, also "as if it had this job" and "as if the port were there".
