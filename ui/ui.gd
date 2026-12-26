@@ -112,7 +112,7 @@ func _build() -> void:
 	strip = UiStrip.new()
 	top = UiTop.new()
 	menu = UiMenu.new()
-	for c in [map, hud, strip, hangar, engine, tray, side, toasts, top, menu]:
+	for c in [map, hud, engine, strip, hangar, tray, side, toasts, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)

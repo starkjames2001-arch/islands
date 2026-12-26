@@ -1,0 +1,46 @@
+# Standing Orders
+
+You command an aircraft carrier from its bridge. Take the islands, build tanks, boats and drones, and sink the enemy carrier.
+The game is made with [Godot 4.7](https://godotengine.org/download/).
+
+## Play
+
+**With the Mac app:** unzip `StandingOrders-mac.zip` and open *Standing Orders*. The app is not signed by a registered Apple developer, so macOS stops it the first time. Open *System Settings > Privacy & Security*, go down to *Security* and click *Open Anyway*. You do this one time.
+
+**With Godot:** install Godot 4.7.2, click *Import*, select `project.godot`, and press *Run* (Cmd+B on a Mac, F5 on Windows and Linux).
+
+## Controls
+
+| Key | What it does |
+| --- | --- |
+| Mouse | look, aim, point at things |
+| W A S D | walk, steer the ship, drive, fly, move the map |
+| 1 to 6 | helm, map, hangar, weapons, vehicles, power |
+| E | use the console in front of you, or leave a station |
+| Esc | one step back, then pause |
+| F (helm) | sail to the island that you look at |
+| Click, then right click (map) | select units, then send them |
+| Tab | the next vehicle |
+| Right mouse button | zoom. In a drone: the camera under it, which aims the deck gun |
+| R, G, Z | missile, torpedo, decoys |
+| R (vehicle) | send the vehicle home |
+| Space | pause or continue the time |
+
+The game saves the war by itself.
+
+## For developers
+
+- `docs/ARCHITECTURE.md`: the parts and the rules between them. `docs/UX.md`: the design of the controls and the screens.
+- `sim/` rules of the game, `world/` sea, islands and models, `bridge/` the room, `ui/` screens, `audio/` sound, `main/` input and camera.
+
+Run `godot --headless --path . --import` one time after a fresh clone. Then:
+
+```
+godot --headless --path . --script tests/run_tests.gd            # rules, about 1 minute
+godot --headless --path . res://main/dev/play.tscn               # a scripted player goes through all stations
+godot --headless --path . res://ui/dev/pointer_test.tscn         # clicks on the screens
+godot --headless --path . --script tests/balance.gd -- normal 1 4   # computer against computer
+godot --headless --path . --export-release macOS build/StandingOrders-mac.zip
+```
+
+The export needs the export templates of the same Godot version. The font is Barlow (`assets/fonts`, Open Font License). `tools/make_sounds.py` makes all sounds.

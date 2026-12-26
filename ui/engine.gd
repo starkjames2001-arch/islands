@@ -41,8 +41,12 @@ func _ready() -> void:
 	place()
 
 
+func _draw() -> void: # the console behind shows the same values: only a glow of it remains
+	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.86))
+
+
 func place() -> void:
-	panel.offset_top = T.u(T.TOP) + 14
+	panel.offset_top = T.u(T.TOP) + 60
 	panel.offset_bottom = panel.offset_top
 
 

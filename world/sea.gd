@@ -33,7 +33,8 @@ func setup(isles: Array, noise: Texture2D) -> void:
 	wake.material_override = wmat
 	wake.cast_shadow = SHADOW_CASTING_SETTING_OFF
 	wake.custom_aabb = custom_aabb
-	get_parent().add_child(wake)
+	if wake.get_parent() == null: # a new war uses the same sea
+		get_parent().add_child(wake)
 	mat.set_shader_parameter("noise", noise)
 	# picture of the distance to the coast: 4 m for each point, 0 to 80 m
 	var w := 700

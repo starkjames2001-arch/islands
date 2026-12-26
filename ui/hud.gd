@@ -104,16 +104,20 @@ func _keys(p: Vector2, list: Array) -> void:
 
 
 ## The plate at the bottom centre. It goes up when the station strip has no room next to it.
-func _plate(w: float, h: float) -> Rect2:
+func _plate(w: float, h: float, keys := true) -> Rect2:
 	var y := size.y - T.EDGE - h
 	if size.x / 2 + w / 2 > size.x - T.EDGE - ui.strip.width() - 12:
 		y -= ui.strip.height() + 10
 	var r := Rect2(roundf(size.x / 2 - w / 2), roundf(y), roundf(w), roundf(h))
 	draw_rect(r, T.PANEL)
-	var help: bool = _since < 14 and _seen.get(_mode, 0) <= 3
-	if help and ui.view.get("aim_target") == null:
+	if keys and _help() and ui.view.get("aim_target") == null:
 		_keys(Vector2(size.x / 2, r.position.y - 72 * T.k), KEYS[ui.mode])
 	return r
+
+
+## The keys of a station: only the first times, and only for some seconds.
+func _help() -> bool:
+	return _since < 14 and _seen.get(_mode, 0) <= 3
 
 
 ## A name and a value under it. Returns the x of the next one.
@@ -223,9 +227,13 @@ func _bridge(c: Vector2) -> void:
 func _helm() -> void:
 	var c := ui.carrier()
 	var gas: float = ui.view.get("gas", 0.0)
+	# the console shows the lever, the speed and the course: do not repeat them over it
+	if ui.view.get("console", false):
+		_helm_line(Vector2(size.x / 2, size.y * 0.59))
+		return
 	var cell := roundf(maxf(54, D.width("Stop", 17, "num") + 22))
 	var w := cell * 5 + 330 * T.k
-	var r := _plate(w, 72 * T.k)
+	var r := _plate(w, 72 * T.k, false)
 	var now := 1
 	for i in GAS.size():
 		if absf(GAS[i][1] - gas) < absf(GAS[now][1] - gas):
@@ -247,8 +255,12 @@ func _helm() -> void:
 	var rx := x + rw / 2 + rud * (rw / 2 - 5)
 	draw_rect(Rect2(minf(rx, x + rw / 2), ry - 3, absf(rx - x - rw / 2), 6), T.ORANGE)
 	draw_rect(Rect2(rx - 4, ry - 9, 8, 18), T.TEXT)
-	# one line over the plate: land ahead, or the autopilot
-	var p := Vector2(size.x / 2, r.position.y - 24 * T.k)
+	_helm_line(Vector2(size.x / 2, r.position.y - 24 * T.k))
+
+
+## One line: land ahead, the autopilot, the island in view, or the keys.
+func _helm_line(p: Vector2) -> void:
+	var c := ui.carrier()
 	var land := _land_ahead(c)
 	var auto: String = ui.view.get("autopilot", "")
 	var look = ui.view.get("look_island")
@@ -258,6 +270,8 @@ func _helm() -> void:
 		D.chip(self, p, "Sails to %s" % auto, "helm", T.TEAL, 17)
 	elif look:
 		_keys(p, [["F", "Sail to %s" % look.name]])
+	elif _help():
+		_keys(p, KEYS.helm)
 
 
 func _land_ahead(c: Ent) -> int:

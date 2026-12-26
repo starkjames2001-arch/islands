@@ -97,6 +97,6 @@ void fragment() {
 	vec3 sky = mix(sky_low, sky_high, pow(up, 0.6));
 	ALBEDO = mix(c, foam_color, foam) * (1.0 - fr * 0.7);
 	EMISSION = sky * fr * 0.85;
-	SPECULAR = 0.5 * (1.0 - foam) * (1.0 - 0.72 * smoothstep(0.35, 1.3, px) * nv);
+	SPECULAR = 0.5 * (1.0 - foam) * (1.0 - 0.95 * smoothstep(0.2, 0.7, px) * smoothstep(0.1, 0.6, nv));
 	ROUGHNESS = mix(mix(0.16, 0.42, smoothstep(0.3, 6.0, px)), 1.0, foam);
 }
