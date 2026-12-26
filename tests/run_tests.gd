@@ -71,6 +71,7 @@ static func quiet(level := "normal", new_seed := 7) -> Sim:
 	s.sides[0].refit = null
 	var c := s.carrier(0)
 	c.ship = {}
+	s.sides[0].crew.posts = {}
 	c.gun = ""
 	c.refresh_spec()
 	c.power_max = Rules.POWER

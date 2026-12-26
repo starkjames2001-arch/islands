@@ -140,26 +140,26 @@ const PRIZES := {
 ## gun: damage of the gun of the enemy carrier.
 const LEVELS := {
 	"easy": {"trickle": 0.5, "wave": 200.0, "first": 540.0, "need": 1.5, "pace": 19.0, "grab": 300.0, "max": 17.0, "hunt": 900.0, "pack": 3, "salvo": 1, "gun": 0.55},
-	"normal": {"trickle": 0.8, "wave": 130.0, "first": 400.0, "need": 1.35, "pace": 12.0, "grab": 180.0, "max": 22.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.75},
+	"normal": {"trickle": 0.85, "wave": 130.0, "first": 400.0, "need": 1.35, "pace": 11.5, "grab": 180.0, "max": 22.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.75},
 	"hard": {"trickle": 0.9, "wave": 95.0, "first": 280.0, "need": 1.2, "pace": 8.0, "grab": 125.0, "max": 30.0, "hunt": 480.0, "pack": 5, "salvo": 3, "gun": 1.1},
 }
 ## The deck guns. "" is the gun of the enemy carrier. far, salvo: reach and damage by hand and at a far target (SpotRules).
 const SHIP_GUNS := {
 	"": {"range": 130.0, "dmg": 26.0, "reload": 0.9, "far": 520.0, "salvo": 30.0},
 	"light_gun": {"range": 115.0, "dmg": 19.0, "reload": 0.95, "far": 420.0, "salvo": 21.0},
-	"heavy_gun": {"range": 170.0, "dmg": 56.0, "reload": 1.35, "far": 640.0, "salvo": 52.0},
+	"heavy_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.35, "far": 640.0, "salvo": 50.0},
 	"none": {"range": 100.0, "dmg": 0.0, "reload": 1.0, "far": 0.0, "salvo": 0.0},
 }
 
 ## Wrecks at sea. They lie away from the short way to the enemy. The ship takes the goods, see SalvageRules.
 const WRECKS := [
-	{"id": "ferry", "name": "Old ferry", "x": 215.0, "z": 1330.0, "steel": 14.0, "parts": 4.0},
-	{"id": "trawler", "name": "Trawler", "x": 225.0, "z": 235.0, "steel": 12.0, "parts": 6.0},
-	{"id": "tanker", "name": "Tanker", "x": 1090.0, "z": 170.0, "steel": 20.0, "parts": 4.0},
-	{"id": "coaster", "name": "Coaster", "x": 1010.0, "z": 1185.0, "steel": 16.0, "parts": 6.0},
-	{"id": "frigate", "name": "Frigate", "x": 1430.0, "z": 610.0, "steel": 22.0, "parts": 10.0},
-	{"id": "freighter", "name": "Freighter", "x": 1390.0, "z": 1330.0, "steel": 20.0, "parts": 6.0},
-	{"id": "cruiser", "name": "Cruiser", "x": 1870.0, "z": 1430.0, "steel": 28.0, "parts": 12.0},
+	{"id": "ferry", "name": "Old ferry", "x": 215.0, "z": 1330.0, "steel": 12.0, "parts": 4.0},
+	{"id": "trawler", "name": "Trawler", "x": 225.0, "z": 235.0, "steel": 10.0, "parts": 6.0},
+	{"id": "tanker", "name": "Tanker", "x": 1090.0, "z": 170.0, "steel": 17.0, "parts": 4.0},
+	{"id": "coaster", "name": "Coaster", "x": 1010.0, "z": 1185.0, "steel": 14.0, "parts": 6.0},
+	{"id": "frigate", "name": "Frigate", "x": 1430.0, "z": 610.0, "steel": 18.0, "parts": 10.0},
+	{"id": "freighter", "name": "Freighter", "x": 1390.0, "z": 1330.0, "steel": 17.0, "parts": 6.0},
+	{"id": "cruiser", "name": "Cruiser", "x": 1870.0, "z": 1430.0, "steel": 24.0, "parts": 12.0},
 ]
 
 const LAST_BATTLE := 1740.0 ## seconds. Then the shield fails and the enemy carrier attacks, so that each war ends
