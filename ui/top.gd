@@ -5,7 +5,8 @@ extends Control
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 
-const PANELS := ["engine", "crew", "ship", "hangar"] ## stations with panels right under the top line
+const PANELS := ["engine", "crew", "ship"] ## stations with panels right under the top line
+const NEWS := 12.0 ## seconds in which the reason of a new goal stands on the plate
 
 var ui: Ui
 var bar: PanelContainer
@@ -33,6 +34,10 @@ var under_goal: Control
 var under_text: Label
 var why: Label
 var aim: Label
+var messages: Button ## opens the page Last messages
+var over := false ## the pointer is on the goal: the plate shows the reason and the aim of the war
+var _goal := ""
+var _new := -99.0 ## time when this goal came
 
 
 func _ready() -> void:
@@ -53,6 +58,20 @@ func _ready() -> void:
 	mid = K.grow(K.row(8, [K.grow(K.gap()), goal_icon, goal, K.grow(K.gap())]))
 	mid.clip_contents = true
 	h.add_child(mid)
+	messages = K.button("", "messages", "FlatButton", func() -> void:
+		ui.sound.emit("click")
+		ui.toasts.page.toggle())
+	messages.icon = UiIcons.tex("messages", 18)
+	messages.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	messages.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	messages.tooltip_text = "The last messages, with their time and place"
+	messages.custom_minimum_size = Vector2(T.u(42), T.u(T.TOP))
+	messages.add_theme_font_override("font", T.font("text"))
+	messages.add_theme_font_size_override("font_size", T.fs(16))
+	messages.add_theme_constant_override("h_separation", 7)
+	for c in ["font_color", "icon_normal_color"]:
+		messages.add_theme_color_override(c, T.MUTED)
+	h.add_child(messages)
 	sky_icon = K.icon("clear", 18, T.MUTED)
 	sky = K.label("", 16, T.MUTED)
 	h.add_child(K.row(7, [sky_icon, sky]))
@@ -139,6 +158,17 @@ func _item(to: Control, icon: String, name: String, tip: String, color: Color) -
 	return [n, r, p, 0]
 
 
+## The pointer on the goal, in the line or on the plate. The plate itself lets clicks through to the map.
+func _input(e: InputEvent) -> void:
+	if e is not InputEventMouseMotion or mid == null:
+		return
+	var on: bool = is_visible_in_tree() and ui.pointer_free() and (mid.get_global_rect().has_point(e.position) or under_goal.is_visible_in_tree() and under.get_global_rect().has_point(e.position))
+	if on != over:
+		over = on
+		if ui.sim:
+			refresh()
+
+
 ## level: 0 good, 1 low (yellow), 2 very low (red plate)
 func _alarm(item: Array, level: int) -> void:
 	if item[3] != level:
@@ -164,6 +194,7 @@ func place() -> void:
 
 func reset() -> void:
 	warned.clear()
+	_goal = ""
 
 
 func refresh() -> void:
@@ -200,45 +231,59 @@ func refresh() -> void:
 	_show_goal(now == 0)
 
 
-## The goal has one place: in the line, or on the plate under it when the line has no room. The word for the weather goes first.
-## On the plate: why, and the aim of the war. The panels of the stations leave room for one row, the other views for two.
+## The goal has one place: in the line, or on the plate under it when the line has no room. The words for the weather and the messages go first.
+## The reason stands on the plate for some seconds when the goal is new, and while the pointer is on the goal, then with the aim of the war:
+## the plate would hide names on the map. The panels of the stations leave room for one row, the other views for two.
 func _show_goal(still: bool) -> void:
 	var g := ui.goals
 	var need := UiDraw.width(g.text, 17, "medium") + 40
-	var room := size.x - 32 - UiDraw.width(sky.text, 16) - 7
+	if g.id != _goal or danger.visible or ui.opening.visible: # the time counts while the player can read it
+		_goal = g.id
+		_new = ui.time
+	var told := over or ui.time - _new < NEWS
+	var word := UiDraw.width("Messages", 16) + 7
+	var room := size.x - 32 - UiDraw.width(sky.text, 16) - 7 - word
 	for part: Control in line.get_children():
-		if part != mid:
+		if part == messages:
+			room -= messages.get_combined_minimum_size().x - (word if messages.text != "" else 0.0) + 8
+		elif part != mid:
 			room -= (part.get_combined_minimum_size().x if part != sky.get_parent() else sky_icon.get_combined_minimum_size().x) + 8
 	sky.visible = need < room
-	var fits := need < room + UiDraw.width(sky.text, 16) + 7
+	room += UiDraw.width(sky.text, 16) + 7
+	K.put(messages, "Messages" if need < room else "")
+	var fits := need < room + word
 	goal.visible = fits
 	goal_icon.visible = fits and g.text != ""
 	K.put(goal, g.text)
 	K.put(under_text, g.text)
 	K.put(why, g.why)
 	K.put(aim, UiGoals.AIM)
-	under_goal.visible = not fits
-	var one_row: bool = ui.mode in PANELS
+	if under_goal.visible == fits:
+		under_goal.visible = not fits
+		ui.hangar.place.call_deferred() # with large text its panels leave room for the goal
+	var one_row: bool = not over and (ui.mode in PANELS or ui.mode == "hangar" and not fits)
 	K.put(paused_text, "Paused" if one_row else "Paused. You can still give orders")
 	paused.visible = still
 	# the free part of the screen under the line
 	var left := T.EDGE
 	var right := size.x - T.EDGE
-	if ui.supplies.panel.visible:
-		left += ui.supplies.panel.size.x + 8
+	for list: Control in [ui.supplies.panel, ui.toasts.page.panel]:
+		if list.visible:
+			left = T.EDGE + list.size.x + 8
 	if ui.mode == "map" and ui.side.panel.visible:
 		right = size.x - T.EDGE - ui.side.panel.custom_minimum_size.x - 8
+	elif ui.mode == "hangar" and fits: # between the panels
+		left = maxf(left, T.EDGE + ui.hangar.left_width() + 8)
+		right = size.x + ui.hangar.right.offset_left - 8
 	elif ui.mode == "ship": # the messages are at the left
 		left = maxf(left, 420.0)
 	var free := right - left - 28 - (paused.get_combined_minimum_size().x + 8 if still else 0.0)
 	var w := [need if not fits else 0.0, UiDraw.width(g.why, 16) + 14, UiDraw.width(aim.text, 16) + 14]
-	why.visible = g.why != "" and (w[0] + w[1] < free if one_row else w[1] < free)
-	aim.visible = g.id not in ["kettle", "sink"] and (not one_row or w[0] + (w[1] if why.visible else 0.0) + w[2] < free)
-	parts.vertical = not one_row and w[0] + w[1] + w[2] > minf(free, 860.0)
+	why.visible = told and g.why != "" and (w[0] + w[1] < free if one_row else w[1] < free)
+	aim.visible = over and g.id not in ["kettle", "sink"] and (not one_row or w[0] + (w[1] if why.visible else 0.0) + w[2] < free)
+	parts.vertical = not one_row and w[0] + (w[1] if why.visible else 0.0) + (w[2] if aim.visible else 0.0) > minf(free, 860.0)
 	var show := (under_goal.visible or why.visible or aim.visible) and not danger.visible
-	if under.visible != show:
-		under.visible = show
-		ui.hangar.place.call_deferred()
+	under.visible = show
 	stack.offset_left = (left + right - size.x) / 2.0
 	stack.offset_right = stack.offset_left
 

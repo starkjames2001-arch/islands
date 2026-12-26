@@ -4,6 +4,7 @@ extends "res://ui/dev/shots.gd"
 
 var got := {"pan": Vector2.ZERO, "zoom": 1.0, "look": 0, "station": "", "speed": -1, "drive": null, "level": "", "sounds": []}
 var bad := 0
+const KEYS_OF := ["engine", "repair", "radar", "guns"]
 
 
 func _run() -> void:
@@ -119,16 +120,46 @@ func _run() -> void:
 	sim.sides[0].steel = 40
 	sim.sides[0].fuel = 40
 	n = c.queue.size()
-	await click(centre(ui.hangar.cards.tank[0]))
-	check("a build card builds", c.queue.size() == n + 1)
+	await click(centre(ui.hangar.cards.tank.text))
+	await click(centre(ui.hangar.cards.tank.name))
+	check("a click on the words of a card builds nothing", c.queue.size() == n)
+	await click(centre(ui.hangar.cards.tank.build))
+	check("the button Build builds", c.queue.size() == n + 1)
 	n = c.queue.size()
 	await click(centre(ui.hangar.chips.tank.missile))
 	check("a weapon on the card changes the weapon and builds nothing", sim.sides[0].kit.tank == "missile" and c.queue.size() == n)
-	await click(centre(ui.hangar.cards.tank[2]))
+	check("the card says it", "missiles" in ui.hangar.cards.tank.text.text and "click Build" in ui.hangar.cards.tank.text.text)
+	await click(centre(ui.hangar.cards.tank.build))
 	check("the next tank has this weapon", c.queue[-1].kit == "missile")
+	ui.goals.text = ui.goals.steps.filter(func(q: Dictionary) -> bool: return q.id == "train")[0].hangar
+	ui.hangar.refresh()
+	check("only the unit of the goal has an orange button", UiHangar.BUILD.filter(func(t: String) -> bool: return ui.hangar.cards[t].build.theme_type_variation == "MainButton") == ["tank"])
+	sim.sides[0].steel = 1
+	await tick()
+	check("a button that cannot build says why: " + ui.hangar.cards.tank.why.text, "5 Steel short" in ui.hangar.cards.tank.why.text and ui.hangar.cards.tank.build.theme_type_variation == "")
+	for t: String in ["tank", "gunboat", "scout", "striker", "lifter", "missile"]:
+		var b: Button = ui.hangar.cards[t].build
+		check("the words fit on the button: %s %s" % [t, ui.hangar.cards[t].why.text], b.get_child(0).get_combined_minimum_size().x <= b.size.x and b.get_child(0).get_combined_minimum_size().y <= b.size.y + 1.0)
+	sim.sides[0].steel = 40
 	ui.mode = "engine"
 	await tick()
 	var bar: Control = ui.engine.cols.engine.bar
+	var rect := bar.get_global_rect()
+	for k: String in c.sys:
+		c.sys[k].power = 2
+	c.sys.guns.out = true
+	move(bar.global_position + Vector2(bar.size.x * 0.65, 20))
+	await tick()
+	check("the pointer on a cell shows what loses power, first the broken system: " + ui.engine.free.text, ui.engine.cols.guns.bar.then == 1 and "Weapons" in ui.engine.free.text and c.sys.guns.power == 2)
+	c.sys.guns.out = false
+	move(bar.global_position + Vector2(bar.size.x * 0.9, 20))
+	await tick()
+	var would := KEYS_OF.map(func(k: String) -> int: return ui.engine.cols[k].bar.then)
+	check("with numbers: %s, %s" % [ui.engine.free.text, ui.engine.cols.engine.value.text], "→" in ui.engine.free.text and "→" in ui.engine.cols.engine.value.text)
+	check("the columns do not move under the pointer %s %s" % [bar.get_global_rect(), rect], bar.get_global_rect() == rect)
+	await click(bar.global_position + Vector2(bar.size.x * 0.9, 20))
+	check("the click does what it said %s" % [would], KEYS_OF.map(func(k: String) -> int: return c.sys[k].power) == would)
+	await click(bar.global_position + Vector2(bar.size.x * 0.1, 20))
 	await click(bar.global_position + Vector2(bar.size.x * 0.9, 20))
 	check("the power bar takes 4", c.sys.engine.power == 4)
 	await drag(bar.global_position + Vector2(bar.size.x * 0.9, 20), bar.global_position + Vector2(bar.size.x * 0.3, 20), MOUSE_BUTTON_LEFT)
@@ -150,6 +181,7 @@ func _run() -> void:
 	check("the same message comes once", ui.toasts.list.size() == 1)
 	for i in 5: ui.toast("Message %d" % i)
 	check("never more than three messages", ui.toasts.list.size() <= 3)
+	await _messages()
 	ui.mode = "title"
 	ui.menu.open("levels")
 	await tick()
@@ -166,6 +198,142 @@ func _run() -> void:
 		ui.sync(0.016, view)
 	print("map sync without drawing: %.2f ms" % ((Time.get_ticks_usec() - t0) / 100000.0))
 	print("FAILED: %d" % bad if bad else "all ok")
+
+
+## The messages: what stays, what joins, and that they are never in the way.
+func _messages() -> void:
+	var on := func() -> Array: return ui.toasts.list.filter(func(q: Dictionary) -> bool: return q.p.visible).map(func(q: Dictionary) -> String: return q.note.text)
+	ui.mode = "map"
+	ui.toasts.reset()
+	ui.toast("Red one.", "danger")
+	for i in 4: ui.toast("Green %d." % i, "good")
+	check("green messages do not push out a red one %s" % [on.call()], "Red one." in on.call() and on.call().size() == 3)
+	ui.mode = "crew"
+	check("a station with one line shows the red one at once %s" % [on.call()], on.call() == ["Red one."])
+	ui.toast("Not enough.", "warn")
+	check("the answer to a click comes first", on.call() == ["Not enough."])
+	for i in 30: ui.toasts.sync(0.2)
+	check("then the red one comes back %s" % [on.call()], on.call() == ["Red one."])
+	ui.mode = "map"
+	ui.toasts.reset()
+	var tank: Ent = sim.units.filter(func(u): return u.side == 0 and u.type == "tank")[0]
+	for i in 3: ui.event({"type": "dead", "side": 0, "unit": "tank", "x": 500.0 + i, "z": 700.0})
+	for i in 2: ui.event({"type": "made", "side": 0, "unit": "tank", "id": tank.id})
+	check("equal news joins %s" % [on.call()], on.call() == ["3 tanks lost.", "2 tanks ready."])
+	ui.time += 11.0
+	ui.event({"type": "dead", "side": 0, "unit": "tank", "x": 500.0, "z": 700.0})
+	check("after ten seconds it is new", ui.toasts.log[-1].text == "Tank lost.")
+	check("plural", UiToasts.plural("Factory") == "factories" and UiToasts.plural("Trench") == "trenches" and UiToasts.plural("Scout plane") == "scout planes")
+	ui.toasts.reset()
+	ui.event({"type": "capture", "side": 1, "old": 0, "island": "cinder"})
+	ui.toast("Red one.", "danger")
+	check("the loss of an island is larger", ui.toasts.list[0].note.big and ui.toasts.list[0].l.get_theme_font_size("font_size") > ui.toasts.list[1].l.get_theme_font_size("font_size"))
+	# the page
+	for i in 25: ui.toast("Old %d." % i)
+	await click(centre(ui.top.messages))
+	var page := ui.toasts.page
+	check("the button opens the last 20 messages", page.panel.visible and page.box.get_child_count() == 20 and "Old 24." in page.box.get_child(0).find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	check("the page is on the screen", ui.root.get_rect().encloses(page.panel.get_global_rect()) and not page.panel.get_global_rect().intersects(ui.strip.panel.get_global_rect()))
+	ui.toast("There.", "danger", Vector2(500, 700))
+	await tick()
+	got.look = 0
+	await press_in(page.box, "Show")
+	check("Show on the page goes there", got.look == 1)
+	ui.supplies.toggle()
+	await tick()
+	check("the Supplies list takes its place", ui.supplies.panel.visible and not page.panel.visible)
+	check("the messages stand beside the list", ui.toasts.list.all(func(q: Dictionary) -> bool: return not q.p.visible or not q.p.get_global_rect().intersects(ui.supplies.panel.get_global_rect())))
+	ui.supplies.toggle()
+	page.toggle()
+	check("Esc closes the page", ui.back() and not page.panel.visible)
+	# the reason of the goal
+	ui.time += 20.0
+	await tick()
+	move(Vector2(720, 400))
+	await tick()
+	check("the plate with the reason goes away", not ui.top.under.visible or ui.top.under_goal.visible)
+	move(centre(ui.top.mid))
+	await tick()
+	check("it comes back under the pointer, with the aim", ui.top.why.is_visible_in_tree() and ui.top.aim.is_visible_in_tree())
+	move(Vector2(720, 400))
+	await tick()
+	check("and goes again", not ui.top.why.is_visible_in_tree() and not ui.top.aim.is_visible_in_tree())
+	# never in the way
+	var s := war()
+	full(s)
+	RefitRules.refresh(s)
+	var foe: Object = s.island("cinder")
+	for size_: Vector2i in [Vector2i(1280, 720), Vector2i(1440, 810), Vector2i(1280, 800)]:
+		for text: int in [100, 120, 140]:
+			get_window().size = size_
+			UiTheme.k = text / 100.0
+			ui._build()
+			await tick()
+			for m: String in ["helm", "map", "map card", "map list", "hangar", "hangar list", "engine", "crew", "ship", "weapons", "vehicles"]:
+				ui.isle = ""
+				ui.mode = m.get_slice(" ", 0)
+				ui.supplies.open = m.ends_with("list")
+				if m == "map card": ui.open_island("cinder")
+				ui.toasts.reset()
+				await tick()
+				ui.toast("You took Cinder.", "good", foe)
+				ui.toast("The enemy sank the supply boat of Cinder with 12 Fuel. A new one is ready in 40 s.", "danger", foe)
+				ui.toasts.add("The enemy took Cinder.", "danger", Vector2(foe.x, foe.z), true)
+				await tick()
+				var name := "%s %s text %d" % [m, size_, text]
+				var hit := covers()
+				check("messages cover nothing: %s %s" % [name, hit], hit.is_empty() and on.call().size() > 0)
+			ui.mode = "map"
+			ui.toasts.reset()
+			for i in 3: ui.toast("The enemy sank the supply boat of Cinder with %d Fuel. A new one is ready in 40 s." % i, "danger", foe)
+			await tick()
+			ui.mode = "hangar"
+			await tick()
+			got.station = ""
+			await click(centre(ui.strip.cells.helm[0]))
+			check("the strip works with messages from the map: %s text %d" % [size_, text], got.station == "helm" and covers().is_empty())
+	ui.supplies.open = false
+	get_window().size = Vector2i(1440, 810)
+	UiTheme.k = 1.0
+	ui._build()
+	ui.mode = "map"
+	ui.toasts.reset()
+	await tick()
+	ui.toast("Click through.", "info", Vector2(500, 700))
+	await tick()
+	var q: Dictionary = ui.toasts.list[0]
+	ui.isle = "cinder"
+	await click(centre(q.l))
+	check("a click goes through a message to the map", ui.isle == "")
+	got.look = 0
+	await click(centre(q.b))
+	check("Show takes the click", got.look == 1)
+	ui.setup(sim)
+	await tick()
+
+
+## What the messages cover now: things to click, lists, the strip, or the edge of the screen.
+func covers() -> Array:
+	var out := []
+	for q in ui.toasts.list:
+		if not q.p.visible:
+			continue
+		var r: Rect2 = q.p.get_global_rect().grow(-1.0)
+		if not ui.root.get_global_rect().encloses(r):
+			out.append("edge")
+		for n in ui.root.find_children("*", "Control", true, false):
+			var c := n as Control
+			if (c is BaseButton or c is UiCard or c is UiEngine.Power or c in [ui.strip.panel, ui.supplies.panel, ui.hangar.left, ui.hangar.right]) and c.is_visible_in_tree() and not ui.toasts.is_ancestor_of(c) and c.get_global_rect().intersects(r):
+				var clip := c.get_global_rect()
+				var up := c.get_parent()
+				while up is Control: # a part of a list that is scrolled away is not on the screen
+					if up is ScrollContainer: clip = clip.intersection(up.get_global_rect())
+					up = up.get_parent()
+				if clip.intersects(r):
+					out.append("%s %s" % [c.get_class(), c.tooltip_text.left(20)])
+		if ui.hud.visible and ui.hud.plate.intersects(r):
+			out.append("plate")
+	return out
 
 
 ## The Ship station on the real rules: choose, order, cancel, switch, remove, and the panel at a place.
@@ -250,6 +418,7 @@ func _ship_station() -> void:
 	ui.mode = "hangar"
 	await tick()
 	got.station = ""
+	check("all cards of the hangar fit without scrolling", ui.hangar.left.find_children("*", "ScrollContainer", true, false).all(func(c: ScrollContainer) -> bool: return c.get_child(0).get_combined_minimum_size().y <= c.size.y))
 	await click(centre(ui.hangar.need))
 	check("the missile card leads to the place of the launcher", got.station == "ship" and RefitRules.SLOTS[ui.ship.slot].kind == "mount" and r.slots[ui.ship.slot].state in ["empty", "build"])
 	for m in ["ship", "engine"]:
@@ -425,6 +594,14 @@ func drag(from: Vector2, to: Vector2, button: MouseButton) -> void:
 	b.pressed = false
 	send(b)
 	await tick()
+
+
+func press_in(at_: Node, words: String) -> void:
+	for c in at_.find_children("*", "Button", true, false):
+		if c.text == words:
+			await click(centre(c))
+			return
+	check("found the button " + words, false)
 
 
 ## Clicks the thing with these words on it.

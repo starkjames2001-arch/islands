@@ -112,6 +112,17 @@ func test_kits_and_power() -> void:
 	for part: Dictionary in c.sys.values():
 		sum += part.power
 	t.same(sum, Rules.POWER, "the sum stays")
+	# a broken system gives first, also when others have more. What the screen says before the click is what happens
+	for key: String in c.sys:
+		c.sys[key].power = {"engine": 3, "repair": 1, "radar": 2, "guns": 2}[key]
+	c.sys.guns.out = true
+	var said := CarrierRules.power_after(c, "repair", 4)
+	t.same(said, {"engine": 2, "repair": 4, "radar": 2, "guns": 0}, "two from the broken weapons, then one from the engine")
+	for i in 3:
+		s.set_power(0, "repair", 1)
+	t.same(c.sys.keys().map(func(k: String) -> int: return c.sys[k].power), c.sys.keys().map(func(k: String) -> int: return said[k]), "as it said")
+	t.check(not s.set_power(0, "repair", 1), "4 is the most")
+	t.same(CarrierRules.power_after(c, "repair", 3).repair, 3, "less takes nothing from others")
 
 
 func test_tanks_take_island() -> void:

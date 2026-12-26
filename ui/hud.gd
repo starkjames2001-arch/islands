@@ -22,6 +22,9 @@ var _rects: Array[Rect2] = []
 var _way_at := Vector3.ZERO ## the mark on the way glides from door to door
 
 
+var plate := Rect2() ## the plate at the bottom, empty when there is none. The messages keep clear of it
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -45,6 +48,7 @@ func _draw() -> void:
 		return
 	var dt := ui.time - _last
 	_last = ui.time
+	plate = Rect2()
 	hit_t += dt
 	struck_t += dt
 	if ui.mode != _mode:
@@ -127,6 +131,7 @@ func _plate(w: float, h: float, keys := true) -> Rect2:
 		x = minf(x, ui.keycard.panel.position.x - w - 12)
 	var r := Rect2(roundf(x), roundf(y), roundf(w), roundf(h))
 	draw_rect(r, T.PANEL)
+	plate = r
 	if keys and _help() and ui.view.get("aim_target") == null and Keys.HINTS.has(ui.keys_page()):
 		_keys(Vector2(size.x / 2, r.position.y - 72 * T.k), Keys.HINTS[ui.keys_page()])
 	return r

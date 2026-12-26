@@ -6,8 +6,10 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 ## Rules
 1. **One screen, one job.** Each station shows only its own things. Never more than one side panel at a time.
    The only thing that is always there is a thin top line: Steel, Manpower, Fuel, Hull, the goal, weather, time, speed.
-   A small plate under it gives the reason of the goal and the aim of the war. In danger the red line takes its place.
+   A small plate under it gives the reason of a new goal for 12 s. It comes back, with the aim of the war, while the pointer is on the goal:
+   a plate that stays would hide names on the map. In danger the red line takes its place.
    C, or a click on the goods, opens the list Supplies: where each good comes from, and where the boats are.
+   "Messages" in the top line opens the last 20 messages with their time and "Show", in the same place.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
    V, or a short right click = zoom on and off in 3D views. Holding right zooms while it is down, a pinch zooms by any amount.
    Leaving the station ends the zoom. On the map the right button gives an order. E = use, and leave. Esc = one step back, always:
@@ -33,7 +35,11 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 11. On the map no icon covers another. Units of one side join in a group with a number, all others move apart, and a thin line shows the true place.
 12. No choice hides a cost: say what gets worse, with numbers (100% → 50%). Red only when something stops. A problem names its cure. "Not enough" says how much and how long: "14 Steel short: about 70 s".
 13. Plain places on the ship: back, front, left, right. No port, starboard, aft, forward.
-14. Icons with text. The most important action of a screen is one orange button.
+14. Icons with text. The most important action of a screen is one orange button. In the Hangar this is only the unit that the goal names.
+15. Messages (`ui/toasts.gd`) are never in the way. They have only the free part of the screen (`area()`), at each text size: no panel, button or station strip under them.
+    A click goes through them, only "Show" takes it. A red one is not pushed out by a green or blue one: it waits until there is room. A new yellow one, often the answer to a click, comes first for 4 s.
+    Equal news within 10 s joins ("3 tanks lost"). "The enemy took X" is larger and stays 14 s. When the station changes, its limit counts at once (Crew, Ship 1; Power 2; others 3).
+16. The state of a thing is always its health in %, not its damage. Broken is "Broken".
 
 ## Stations
 | Key | Station | Mouse | What the player does |
@@ -41,10 +47,10 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | Esc / E | Bridge | captured | Walk, look at a console, E to use it |
 | 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). The view turns first to the island of the goal, and F takes that one while it is on the screen. Any W, S, A, D ends the autopilot |
 | 2 | Map | pointer | The command view. See below |
-| 3 | Hangar | pointer | Build units, choose the weapon of the next unit on its card, see the deck |
+| 3 | Hangar | pointer | Build units: each card has one button Build with the price. When it cannot build, the button says why and how long. A click on a weapon only chooses it, for the next unit. See the deck |
 | 4 | Weapons | captured | Left = deck gun, V = zoom. W, S, A, D = lever and rudder like at the helm, shown small over the weapons. Broken or no power: one line with the cure, no other hints. R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
-| 6 | Power | pointer | Power and repair |
+| 6 | Power | pointer | Power and repair. The pointer on a cell shows before the click which cells go out, and the effect with numbers. A broken system gives its power first |
 | 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
 | 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
 
