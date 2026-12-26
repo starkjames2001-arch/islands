@@ -2,7 +2,7 @@ extends SceneTree
 ## Lets the computer play both sides and prints who wins.
 ## godot --headless --path . --script tests/balance.gd -- <level> <first seed> <count>
 ## Level "bare_normal" (easy, hard): the computer in the place of the player does not build the ship.
-## "normal@gun" (plane, yard, none): the ship gets the upgrades of this role, or none. Without it the seed chooses. See ShipBrain.PLANS.
+## "normal@gun" (plane, yard, none): the ship gets the upgrades of this role, or none. "normal@gun0": the same things without upgrades. Without it the seed chooses. See ShipBrain.PLANS.
 ## The seeds are k * 77, like in the browser version. Level "idle" = easy, and the player does nothing.
 
 

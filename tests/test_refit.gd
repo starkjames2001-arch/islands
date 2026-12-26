@@ -748,7 +748,7 @@ func test_refit_mark_order() -> void:
 	t.check(RefitRules.can(s, "star_room", "mark", "shell_shop") != "", "one job")
 	var time: float = t.until(s, 200.0, _done.bind(s))
 	t.check(time > 20.0 and time < 75.0, "it takes %.0f s" % time)
-	t.same([_slot(s, "star_room").mark, c.ship.repair], ["dock_shop", 2.0], "it works")
+	t.same([_slot(s, "star_room").mark, c.ship.repair], ["dock_shop", 2.25], "it works")
 	var news: Array = t.took_events(s, "refit")
 	t.check(news.size() == 1 and news[0].do == "mark" and news[0].item == "dock_shop" and news[0].text.begins_with("Dock workshop ready."), "one message")
 	t.check(RefitRules.can(s, "star_room", "mark", "dock_shop") != "", "it has it already")
@@ -758,7 +758,7 @@ func test_refit_mark_order() -> void:
 	RefitRules.order(s, "star_room", "mark", "shell_shop")
 	t.near(steel - s.sides[0].steel, 10.0, 0.001, "10 Steel")
 	RefitRules.cancel(s, "star_room")
-	t.same([_slot(s, "star_room").mark, s.sides[0].steel, c.ship.repair], ["dock_shop", steel, 2.0], "cancel: the old one stays")
+	t.same([_slot(s, "star_room").mark, s.sides[0].steel, c.ship.repair], ["dock_shop", steel, 2.25], "cancel: the old one stays")
 	RefitRules.order(s, "star_room", "mark", "shell_shop")
 	t.until(s, 200.0, _done.bind(s))
 	t.same(_slot(s, "star_room").mark, "shell_shop", "changed")
@@ -842,7 +842,7 @@ func test_refit_mark_effects() -> void:
 	t.near(c.ship.repair, 1.2, 0.001, "shell workshop: repair")
 	t.near(RefitRules.work_speed(s, "hull"), RefitRules.ALONE * 1.2, 0.001, "shell workshop: building")
 	_put(s, "star_room", "workshop", "dock_shop")
-	t.near(c.ship.repair, 2.0, 0.001, "dock workshop")
+	t.near(c.ship.repair, 2.25, 0.001, "dock workshop")
 	t.same(CrewRules.posts(s).engineer.need, 2, "dock workshop: people")
 	_put(s, "star_room", "workshop")
 	_put(s, "engine", "big_engine", "race_engine")
@@ -861,7 +861,7 @@ func test_refit_mark_effects() -> void:
 	t.near(c.spec.reload, 1.0, 0.001, "twin barrel")
 	t.same([CrewRules.posts(s).gunner.need, RefitRules.stats(s).weight - weight], [4, 30.0], "twin barrel: people and weight")
 	_put(s, "bow_gun", "heavy_gun", "long_gun")
-	t.same([c.spec.far, c.spec.salvo, c.spec.reload], [820.0, 60.0, 1.7], "long barrel")
+	t.same([c.spec.far, c.spec.salvo, c.spec.reload], [820.0, 70.0, 1.5], "long barrel")
 	_put(s, "bow_gun", "light_gun")
 	_put(s, "bow_mount", "mast", "gun_radar")
 	t.near(c.ship.flak, RefitRules.FLAK * 1.4, 0.001, "gun radar: anti-air")
@@ -880,7 +880,7 @@ func test_refit_mark_effects() -> void:
 	s.train(c, "tank")
 	var left: float = c.queue[0].left
 	s.produce(c)
-	t.near(left - c.queue[0].left, Sim.DT * 1.4, 0.0001, "assembly line: builds faster")
+	t.near(left - c.queue[0].left, Sim.DT * 1.6, 0.0001, "assembly line: builds faster")
 	var burnt: float = RefitRules.stats(s).fuel
 	weight = RefitRules.stats(s).weight
 	_put(s, "fore_star", "tanks", "ship_tanks")
@@ -907,7 +907,7 @@ func test_refit_role_effects() -> void:
 	_put(s, "bow_mount", "mast")
 	var was: float = c.ship.guns
 	_put(s, "bow_mount", "mast", "gun_radar")
-	t.near(c.ship.guns / was, 1.3, 0.001, "a gun ship")
+	t.near(c.ship.guns / was, 1.25, 0.001, "a gun ship")
 	# plane
 	s = _wreck()
 	c = s.carrier(0)
@@ -934,7 +934,7 @@ func test_refit_role_effects() -> void:
 	left = c.queue.map(func(q: Dictionary) -> float: return q.left)
 	s.step()
 	for i in 3:
-		t.near(left[i] - c.queue[i].left, Sim.DT * 1.4 if i < 2 else 0.0, 0.0001, "yard ship, %d" % i)
+		t.near(left[i] - c.queue[i].left, Sim.DT * 1.6 if i < 2 else 0.0, 0.0001, "yard ship, %d" % i)
 	var n := s.count(0)
 	c.queue[0].left = 0.05
 	c.queue[1].left = 0.05

@@ -13,19 +13,19 @@ const PLANS := {
 		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["fore_port", "bunks"], ["aft_port", "stores"], ["hull", "armour"],
 	],
 	"plane": [
-		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["aft_port", "stores"], ["deck_mount", "mast"], ["star_room", "workshop"], ["hull", "plates"], ["fore_star", "stores"], ["aft_star", "generator"],
-		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_port", "tanks"], ["hull", "armour"],
+		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["aft_port", "stores"], ["deck_mount", "mast"], ["star_room", "workshop"], ["hull", "plates"], ["aft_star", "generator"],
+		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["fore_port", "tanks"], ["hull", "armour"],
 	],
 	"yard": [
 		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["star_room", "workshop"], ["deck_mount", "launcher"], ["hull", "plates"], ["aft_port", "stores"], ["aft_star", "generator"],
-		["engine", "big_engine"], ["fore_star", "stores"], ["bow_gun", "heavy_gun"], ["fore_port", "bunks"], ["hull", "armour"],
+		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["fore_port", "stores"], ["hull", "armour"],
 	],
 }
 ## The upgrades of each plan, the best first. It buys them with Steel that it does not need for units.
 const MARKS := {
 	"none": [],
 	"gun": ["shell_shop", "twin_gun", "gun_radar", "race_engine"],
-	"plane": ["flight_store", "search_radar", "plane_tanks", "long_gun"],
+	"plane": ["flight_store", "search_radar", "long_gun", "plane_tanks"],
 	"yard": ["dock_shop", "assembly", "tug_engine", "ship_tanks"],
 }
 const PLANES := 6 ## attack planes of a plane ship
@@ -81,15 +81,17 @@ static func think(s: Sim) -> bool:
 	return false
 
 
-## The plan for this war: one for each role. "none" buys no upgrades.
+## The plan for this war: one for each role. "none" buys no upgrades, "gun0" builds the same things as "gun" without upgrades.
 static func plan_of(s: Sim) -> String:
-	var plan := s.sides[0].refit.plan
+	var plan := s.sides[0].refit.plan.trim_suffix("0")
 	return plan if PLANS.has(plan) else RefitRules.ROLES.keys()[absi(hash(s._sky)) % RefitRules.ROLES.size()]
 
 
 ## Returns true when the engineers got a new upgrade to do.
 static func _upgrade(s: Sim, fight: bool) -> bool:
 	var slots := s.sides[0].refit.slots
+	if s.sides[0].refit.plan.ends_with("0"):
+		return false
 	for key: String in MARKS[plan_of(s)]:
 		var item: String = RefitRules.MARKS[key].item
 		if fight and item in ["heavy_gun", "big_engine"]:
@@ -142,7 +144,7 @@ static func _use_role(s: Sim) -> void:
 	var c := s.carrier(0)
 	var plan := plan_of(s)
 	var me := s.sides[0]
-	if plan == "yard" and s.sides[0].refit.role == "yard" and c.queue.size() < 2 and me.steel > 20.0 and s.count(0) < SupplyRules.MOST - 8:
+	if plan == "yard" and s.sides[0].refit.role == "yard" and c.queue.size() < 2 and me.steel > 45.0 and s.count(0) < SupplyRules.MOST - 8:
 		s.train(c, "gunboat" if s.count(0, "gunboat") * 2 < s.count(0, "tank") else "tank")
 	if plan != "plane" or RefitRules.count(s.sides[0].refit, "stores") == 0:
 		return
@@ -152,8 +154,8 @@ static func _use_role(s: Sim) -> void:
 	if ready.size() < 2:
 		return
 	var best: Ent = null
-	for e in SpotRules.ground_foes(s, 0):
-		if c.dist_to(e) < 900.0 and not s.shielded(e) and s.seen(0, e) and (best == null or c.dist_to(e) < c.dist_to(best)):
+	for e in s.foe_units(0): # no buildings: their guns cost too many planes
+		if not e.flies and not e.deck and c.dist_to(e) < 600.0 and not s.shielded(e) and s.seen(0, e) and (best == null or c.dist_to(e) < c.dist_to(best)):
 			best = e
 	var foe := s.carrier(1)
 	if not s.shielded(foe) and c.dist_to(foe) < 900.0 and s.seen(0, foe):

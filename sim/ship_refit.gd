@@ -18,4 +18,4 @@ var bay := 12 ## how many units travel inside the ship now
 var speed := 0.0 ## how fast the first job goes now: 1 = the time of the job. See RefitRules.left()
 var taken := {} ## id of an island -> true: it gave its steel already
 var role := "" ## what the ship is now: "" or a key of RefitRules.ROLES. For the event; ask RefitRules.role()
-var plan := "" ## only for ShipBrain: gun, plane, yard, none. "" = by the seed of the war
+var plan := "" ## only for ShipBrain: gun, plane, yard, none, or gun0 = without upgrades. "" = by the seed of the war

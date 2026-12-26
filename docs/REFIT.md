@@ -24,20 +24,20 @@ A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision:
 | Thing | Upgrade | Role | Better | Worse |
 |---|---|---|---|---|
 | Workshop | Shell workshop | gun | weapons load 15% faster | bonus of the workshop 50% → 20% |
-| | Dock workshop | yard | bonus 50% → 100% | 1 more engineer |
+| | Dock workshop | yard | bonus 50% → 125% | 1 more engineer |
 | Large engine | Race engine | gun | speed x1.2 | Fuel 3 → 5 a minute |
 | | Tug engine | yard | lift 340 → 440 t | speed x0.9 |
 | Heavy gun | Twin barrel | gun | reload 1.35 → 1.0 s | 30 t, 1 more gunner |
-| | Long barrel | plane | far shots 640 → 820 m, 50 → 60 damage | reload 1.35 → 1.7 s |
+| | Long barrel | plane | far shots 640 → 820 m, 50 → 70 damage | reload 1.35 → 1.5 s |
 | Radar mast | Gun radar | gun | anti-air x1.4 | sight bonus 35% → 15% |
 | | Search radar | plane | sight bonus 35% → 60% | 1 more power |
 | Vehicle store | Flight store | plane | planes ready 25% → 60% faster | no room for more units |
-| | Assembly line | yard | the hangar builds 40% faster | no help for planes |
+| | Assembly line | yard | the hangar builds 60% faster | no help for planes |
 | Fuel tanks | Plane tanks | plane | planes fly 30% → 60% longer | 20 t |
 | | Ship tanks | yard | equipment burns 40% less Fuel | no help for planes |
 
 **Roles** (`ROLES`): 3 upgrades of one role on things that are `ok` and not in work. Too little power or too few people do not end it.
-Gun ship: all weapons load 30% faster. Plane ship: planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time.
+Gun ship: all weapons load 25% faster. Plane ship: planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time.
 
 `Ent.ship` holds all effects. `RefitRules._does` makes it for the war and for the preview (`after`), so both say the same.
 

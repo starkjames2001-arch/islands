@@ -151,7 +151,7 @@ const SHIP_GUNS := {
 	"light_gun": {"range": 115.0, "dmg": 19.0, "reload": 0.95, "far": 420.0, "salvo": 21.0},
 	"heavy_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.35, "far": 640.0, "salvo": 50.0},
 	"twin_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.0, "far": 640.0, "salvo": 50.0},
-	"long_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.7, "far": 820.0, "salvo": 60.0},
+	"long_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.5, "far": 820.0, "salvo": 70.0},
 	"none": {"range": 100.0, "dmg": 0.0, "reload": 1.0, "far": 0.0, "salvo": 0.0},
 }
 
