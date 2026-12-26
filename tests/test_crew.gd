@@ -318,8 +318,7 @@ func test_crew_lost_with_the_plane() -> void:
 		s.events.clear()
 		Combat.kill(s, scout)
 		if not near:
-			t.same([p.hp, p.task], [0.0, "dead"], "lost")
-			t.same(t.took_events(s, "crew_dead").size(), 1, "message")
+			t.same([p.alive(), p.task, p.unit], [true, "swim", 0], "in the water, see TestSwim")
 			continue
 		t.same(t.took_events(s, "crew_saved").size(), 1, "saved")
 		t.run(s, 10.0)

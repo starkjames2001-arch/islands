@@ -532,6 +532,95 @@ func _feel() -> void:
 	await settle("bridge")
 
 
+## A pilot is in the water. The player sees the mark on the map, and sends a boat with a right click.
+func _swim() -> void:
+	var s := g.sim
+	var c := s.carrier(0)
+	var at := Vector2.ZERO
+	for k in 60: # open water, and nobody is near
+		var q := Vector2(c.x, c.z) + Vector2.from_angle(k * 0.4) * (340.0 + k * 4.0)
+		if q.x < 100 or q.y < 100 or q.x > Rules.MAP_W - 100 or q.y > Rules.MAP_H - 100 or s.island_at(q.x, q.y, 90.0) != null:
+			continue
+		if s.own_units[0].any(func(u: Ent) -> bool: return u.dist_xz(q.x, q.y) < 270.0) or s.own_units[1].any(func(u: Ent) -> bool: return u.dist_xz(q.x, q.y) < 300.0):
+			continue
+		at = q
+		break
+	want(at != Vector2.ZERO, "a free place in the water: %s" % at)
+	var p: Person = s.sides[0].crew.people.filter(func(q: Person) -> bool: return q.job == "pilot" and q.unit == 0 and q.alive() and q.back == 0.0)[0]
+	var plane := s.add_unit("scout", 0, at.x, at.y, 0.0)
+	plane.alt = 25.0
+	p.unit = plane.id
+	var boat := s.add_unit("gunboat", 0, c.x, c.z + 60.0, 0.0)
+	s.order(s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "gunboat"), {"t": "hold"}) # so nobody goes alone
+	Combat.kill(s, plane)
+	await war(1.5)
+	await frames(16)
+	want(p.task == "swim" and s.rafts.size() == 1, "%s swims" % p.name)
+	want(g.ui.toasts.log.any(func(q: Dictionary) -> bool: return q.text.begins_with(p.name + " is in the water") and q.at != null), "one message with Show: " + g.ui.toasts.log[-1].text)
+	want(g.ui.goals.id == "rescue" or s.ent(s.raid) != null, "the goal line helps: " + g.ui.goals.text)
+	g.ui.look_at.emit(at.x, at.y) # Show
+	await frames(60)
+	var raft := s.rafts[0]
+	var m: UiSwimmers.Mark = g.ui.swim.marks.get(raft.id)
+	want(m != null and m.dot.visible and Rect2(Vector2.ZERO, g.ui.root.size).encloses(m.plate.get_global_rect()), "the mark is on the map")
+	want(p.name in m.names.text and m.left.text.ends_with(" s") and " s away" in m.state.text and m.btn.visible, "name, seconds, who can come, button: %s, %s, %s, %s" % [m.names.text, m.left.text, m.state.text, m.btn.text])
+	await shot("swim_map")
+	g.ui.select([boat.id])
+	var click := get_viewport().get_final_transform() * m.dot.get_global_rect().get_center()
+	var e := InputEventMouseMotion.new()
+	e.position = click
+	e.global_position = click
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await frames(3)
+	await shot("swim_hover")
+	button(MOUSE_BUTTON_RIGHT, true, click)
+	button(MOUSE_BUTTON_RIGHT, false, click)
+	await frames(20)
+	want(boat.order.get("swim", 0) == raft.id, "a right click on the mark sends the boat: %s" % boat.order)
+	want("Gunboat comes" in m.state.text and not m.btn.visible, "the mark says it: " + m.state.text)
+	await shot("swim_sent")
+	g._zoom_map(0.3, Vector2(720, 405))
+	await frames(40)
+	await shot("swim_far")
+	g._zoom_map(12.0, m.dot.get_global_rect().get_center())
+	await frames(50)
+	await shot("swim_near")
+	await tap(KEY_1)
+	await settle("helm")
+	for t in 3:
+		g._to_goal = false
+		g.yaw = wrapf(atan2(at.y - c.z, at.x - c.x) - c.a, -PI, PI)
+		g.pitch = -0.03
+		await frames(4)
+	await war(3)
+	await shot("swim_helm")
+	await tap(KEY_2)
+	await settle("map")
+	g.ui.drive.emit(boat)
+	await settle("vehicles")
+	want(g.pilot.driven() == boat, "drives the boat")
+	boat.x = at.x - 62.0
+	boat.z = at.y + 12.0
+	for t in 8: # it stops there, and the player looks at them
+		g.pilot.look(Vector2(Rules.turn_diff(g.yaw, atan2(at.y - boat.z, at.x - boat.x)) * 0.0, 0.0))
+		boat.a = atan2(at.y - boat.z, at.x - boat.x)
+		await frames(2)
+	await shot("swim_boat")
+	await hold(KEY_W, true)
+	for t in 40:
+		await war(0.25)
+		if s.rafts.is_empty():
+			break
+	await hold(KEY_W, false)
+	want(s.rafts.is_empty() and p.task == "saved" and p.saved_by == "gunboat", "he drives there and %s is on board: %s" % [p.name, p.task])
+	want(g.ui.toasts.log.any(func(q: Dictionary) -> bool: return q.text == "You saved %s." % p.name), "and the message: " + g.ui.toasts.log[-1].text)
+	await frames(16)
+	want(g.ui.goals.id != "rescue", "the goal line goes on: " + g.ui.goals.text)
+	await tap(KEY_ESCAPE)
+	await settle("map")
+
+
 func _play() -> void:
 	await frames(5)
 	await war(5 if parts in [["walk"], ["ship"]] else 30)
@@ -556,6 +645,11 @@ func _play() -> void:
 		g.sim.sides[0].refit.slots.port_room.state = "ok"
 		await frames(20)
 		await _feel()
+		return
+	if parts == ["swim"]:
+		await tap(KEY_2)
+		await settle("map")
+		await _swim()
 		return
 	if parts == ["walk"]: # only the rooms of the ship
 		await _aboard()
@@ -657,6 +751,9 @@ func _play() -> void:
 	await shot("supplies")
 	await tap(KEY_C)
 	want(not g.ui.supplies.panel.visible, "C closes it")
+	await _swim()
+	await tap(KEY_2)
+	await settle("map")
 	await tap(KEY_3)
 	await settle("hangar")
 	await shot("hangar")

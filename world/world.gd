@@ -33,6 +33,7 @@ var fx := Fx.new()
 var decks: RefitDecks ## what is built in the places of the ship of the player, outside
 var wrecks: SeaWrecks ## old ships that stick out of the sea
 
+var rafts: SeaRafts ## people from lost units who wait for a boat
 var nature: NatureFx ## eruptions, tides and falling rocks
 
 var ghost := {} ## the building that the player is about to place: {type, x, z, a, ok}. Game writes it
@@ -151,6 +152,8 @@ func setup(s: Variant) -> void:
 	add_child(_root)
 	wrecks = SeaWrecks.new()
 	_root.add_child(wrecks)
+	rafts = SeaRafts.new()
+	_root.add_child(rafts)
 	var pts := []
 	for is_: Variant in sim.islands:
 		var q := IslandMesh.new(is_)
@@ -357,6 +360,7 @@ func sync(alpha: float, dt: float) -> void:
 	nature.sync(dt, cam)
 	_shells()
 	wrecks.sync(dt, sim.get("wrecks"), sea, fx, cam)
+	rafts.sync(dt, sim.get("rafts"), self, cam)
 
 	# light, water, effects
 	var inside := false

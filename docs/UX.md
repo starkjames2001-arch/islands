@@ -19,6 +19,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
    The table is in `ui/keys.gd`. No other file names a key: texts write `{home}`, and `Keys.fill` puts in the present key of the player.
 3. **One order model.** Select, then right click on the target. The game picks the right order from what is under the
    pointer: water or own land = move, enemy = attack, free or enemy island = attack and take it, own carrier = come back.
+   The orange mark of people in the water = take them on board (with nothing selected the nearest boat goes; the mark also has a button for it).
    Units that are still inside the carrier can be selected and ordered too. They launch alone. There is no separate launch step.
 4. **No precision work.** The player chooses where a building stands (James asked for this): click the island, click "Gun tower", click the ground.
    A see-through model shows it. Within 9 m of a bad place it moves to a good one alone. Hold and drag = turn. Shift = build more.
@@ -62,6 +63,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 - **The first minute:** one enemy gunboat comes at the ship (`Setup.raid`, only in a new war with a player). The ship alone sinks it, so nobody can fail.
 - **The goal line never asks for something impossible.** A lost island: "Take Foundry back" with the way to do it. Tanks on their way: "Your tanks swim to Foundry". Autopilot: "Your ship sails to Cinder".
   No tanks: build some. An enemy who stops the building: who it is, and what to send. In the last 5 minutes of the shield the line counts down. Code: `UiGoals._tell()`.
+- **People in the water** (`ui/swimmers.gd`, docs/RESCUE.md): the first time in a war the goal line says how to send a boat. It stands aside when the case is over.
 - **Save:** `Sim.notes` keeps the step and `used`. A war without it finds the step from the islands that were taken.
 - **End screen:** who sank the ship, how the islands stood, one piece of advice, up to 7 moments of the war and the names of the dead. Data: `sim/war_log.gd`.
 - **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).

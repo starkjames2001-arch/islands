@@ -121,6 +121,9 @@ func update(u: Ui) -> void:
 			_later.erase(one)
 		elif s == steps[now] and not one.wait.call(u):
 			s = one
+	var help := u.swim.goal() if u.swim != null else {}
+	if s.id != "raid" and not help.is_empty(): # people in the water, the first time in this war
+		s = help
 	_began.get_or_add(s.id, u.sim.t)
 	why = s.why
 	isle = s.get("isle", "")

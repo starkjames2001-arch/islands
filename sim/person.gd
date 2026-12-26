@@ -16,12 +16,14 @@ var goal := "cabins" ## the place where the task is. A person who already walks 
 var run := false
 
 # what
-var task := "rest" ## watch repair build fire shoot fuel arm ready drill guard rest safe heal carried unit saved dead
+var task := "rest" ## watch repair build fire shoot fuel arm ready drill guard rest safe heal carried unit swim saved dead
 var thing := "" ## for watch, repair and fire: the system, a key of Rules.SYSTEMS. For build: the place, a key of RefitRules.SLOTS
 var target := 0 ## for fuel and arm: the id of the aircraft. For build: 1 = gets steel from the dock
 var since := 0.0 ## time of the war when this task began
 var unit := 0 ## id of the unit that this pilot or soldier belongs to. See CrewRules.assign()
-var back := 0.0 ## saved from a lost unit: time when this person is on the ship again. 0 = not lost
+var back := 0.0 ## saved from a lost unit: time when this person is on the ship again. 0 = not lost, INF = still in the water. See SwimRules
+var saved := 0.0 ## time of the last rescue, 0 = never
+var saved_by := "" ## the type of the unit that did it
 
 var relief := 0.0 ## a dead person: time when the hired person takes this place. 0 = nobody comes
 

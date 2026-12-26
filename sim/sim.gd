@@ -5,7 +5,7 @@ extends RefCounted
 ## The rules are in the other files of this folder. They are static functions that get the Sim as `s`.
 
 const DT := Rules.DT
-const STORY := ["capture", "prize", "dead", "refit", "flee"] ## events that WarLog hears
+const STORY := ["capture", "prize", "dead", "refit", "flee", "rescue"] ## events that WarLog hears
 
 var level := "normal"
 var numbers: Dictionary ## the row of Rules.LEVELS
@@ -19,6 +19,8 @@ var torps: Array[Ent] = []
 var noise: Array[Dictionary] = [] ## noisemakers in the water: id, side, x, z, life
 var islands: Array[Island] = []
 var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
+var rafts: Array[Dictionary] = [] ## people of lost units who wait for a boat. See SwimRules
+var swim := {"n": 0, "call": -99.0, "first": 0, "saved": 0, "lost": 0} ## the same: numbers of the whole war
 var nature := {} ## what happens on the islands now. See Nature
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
@@ -613,6 +615,11 @@ func hire(job: String) -> String:
 	return CrewRules.hire(self, job)
 
 
+## Sends the unit that is first at these people from a lost unit. id: of a row in rafts
+func rescue(id: int) -> String:
+	return SwimRules.send(self, id)
+
+
 func take_hand(u: Ent) -> String:
 	return HandRules.take(self, u)
 
@@ -677,6 +684,7 @@ func step() -> void:
 	IslandRules.step(self)
 	Nature.step(self)
 	CrewRules.step(self)
+	SwimRules.step(self)
 	SalvageRules.step(self)
 	RefitRules.step(self)
 	if ticks() % 5 == 0:

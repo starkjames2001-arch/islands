@@ -188,6 +188,7 @@ func _run() -> void:
 	await click(centre(ui.menu.col.get_child(4)))
 	check("a level starts a war", got.level in ["easy", "normal", "hard"])
 	await _ship_station()
+	await _swim()
 	await _keys()
 	await _groups()
 	await _sizes()
@@ -430,6 +431,72 @@ func _ship_station() -> void:
 				small.append("%s %s" % [c.tooltip_text, c.size])
 		check("all things to click are large enough: %s %s" % [m, small], small.is_empty())
 	ui.setup(sim)
+
+
+## People in the water: the mark on the map at each text size, its button and the right click.
+func _swim() -> void:
+	for size_: Vector2i in [Vector2i(1280, 720), Vector2i(1440, 810)]:
+		for text: int in [90, 100, 140]:
+			get_window().size = size_
+			UiTheme.k = text / 100.0
+			ui._build()
+			var s := war()
+			var c := s.carrier(0)
+			var boat := s.add_unit("gunboat", 0, c.x, c.z + 60.0, 0.0)
+			s.order(s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "gunboat"), {"t": "hold"}) # so nobody goes alone
+			var men: Array = s.sides[0].crew.people.filter(func(p: Person) -> bool: return p.unit == 0 and p.job in ["pilot", "soldier"])
+			var plane := s.add_unit("scout", 0, c.x + 330.0, c.z + 40.0, 0.0)
+			men[0].unit = plane.id
+			men[1].unit = plane.id
+			Combat.kill(s, plane)
+			for i in 15: s.step()
+			var name := "%s text %d" % [size_, text]
+			if s.rafts.is_empty():
+				check("two people swim: " + name, false)
+				continue
+			var raft: Dictionary = s.rafts[0]
+			ui.mode = "map"
+			ui.select([])
+			above(c.x + 160.0, c.z, 620)
+			await tick()
+			var m: UiSwimmers.Mark = ui.swim.marks[raft.id]
+			var r := m.plate.get_global_rect()
+			check("the mark says who, how long and who can come: %s, %s" % [name, m.state.text], men[0].name in m.names.text and men[1].name in m.names.text and m.left.text.ends_with(" s") and " s away" in m.state.text)
+			check("the plate is on the screen and covers nothing: " + name, ui.root.get_global_rect().encloses(r) and not r.intersects(ui.strip.panel.get_global_rect()) and ui.tray.cards.values().all(func(q: Array) -> bool: return not q[0].visible or not r.intersects(q[0].get_global_rect())) and not r.intersects(centre_rect(m.dot)))
+			check("the first time the button is there, large enough: " + name, m.btn.visible and m.btn.size.y >= 40.5 and m.btn.icon == null)
+			await click(centre(m.dot))
+			check("a click on the mark closes it: " + name, not m.btn.visible)
+			await click(centre(m.dot))
+			check("and opens it: " + name, m.btn.visible)
+			got.pan = Vector2.ZERO
+			var g := InputEventPanGesture.new()
+			g.position = centre(m.dot)
+			g.delta = Vector2(1, 2)
+			send(g)
+			check("two fingers on the mark move the map: " + name, got.pan.length() > 30.0)
+			await click(centre(m.btn))
+			var sent: Array = s.own_units[0].filter(func(u: Ent) -> bool: return u.order.get("swim", 0) == raft.id)
+			check("the button sends one: " + name, sent.size() == 1 and not m.btn.visible)
+			s.order(sent, {"t": "hold"})
+			ui.select([boat.id])
+			await tick()
+			await click(centre(m.dot), MOUSE_BUTTON_RIGHT)
+			check("a right click sends the selected boat: " + name, boat.order.get("swim", 0) == raft.id)
+			s.order([boat], {"t": "hold"})
+			ui.open_island("cinder")
+			await tick()
+			check("the plate is clear of the island card: " + name, not m.plate.visible or not m.plate.get_global_rect().intersects(ui.side.panel.get_global_rect()))
+			ui.isle = ""
+	get_window().size = Vector2i(1440, 810)
+	UiTheme.k = 1.0
+	ui._build()
+	ui.setup(sim)
+	ui.mode = "map"
+	await tick()
+
+
+func centre_rect(c: Control) -> Rect2:
+	return Rect2(centre(c) - Vector2(2, 2), Vector2(4, 4))
 
 
 func key(k: Key) -> void:

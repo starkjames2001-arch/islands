@@ -168,7 +168,7 @@ static func _autopilot(s: Sim, c: Ent) -> PackedFloat64Array:
 	while not c.path.is_empty() and c.dist_xz(c.path[0].x, c.path[0].y) < (36.0 if c.path.size() > 1 else 20.0):
 		c.path.remove_at(0)
 	if c.path.is_empty():
-		if o.t == "move" or o.t == "go":
+		if (o.t == "move" or o.t == "go") and not o.has("swim"):
 			c.order = {"t": "idle"}
 		return PackedFloat64Array([0.0, 0.0])
 	var p := c.path[0]

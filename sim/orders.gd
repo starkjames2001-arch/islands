@@ -225,6 +225,9 @@ static func command(s: Sim, side: int, list: Array, x: float, z: float, target: 
 	z = clampf(z, 4.0, Rules.MAP_H - 4.0)
 	if target != null and target.side != side and target.kind != "building" and s.shielded(target):
 		return MissileRules.SHIELD
+	var raft := SwimRules.at_place(s, x, z) if side == 0 and target == null else {}
+	if not raft.is_empty() and mine.any(func(u: Ent) -> bool: return SwimRules.REACH.has(u.type)):
+		return SwimRules.command(s, mine, raft, add)
 	var at := s.island_at(x, z, 12.0)
 	var enemy_land := at != null and at.owner != side
 	if _whole_squad(s, mine, target, at if enemy_land else null, x, z, add):

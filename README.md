@@ -38,7 +38,7 @@ The game saves the war by itself.
 ## For developers
 
 - `docs/ARCHITECTURE.md`: the parts and the rules between them. `docs/UX.md`: the design of the controls and the screens.
-- `sim/` rules of the game, `world/` sea, islands and models, `bridge/` the bridge, `ship/` the other rooms and the people (`docs/SHIP.md`, shipbuilding: `docs/REFIT.md`, goods and supply boats: `docs/SUPPLIES.md`), `ui/` screens, `audio/` sound, `main/` input and camera.
+- `sim/` rules of the game, `world/` sea, islands and models, `bridge/` the bridge, `ship/` the other rooms and the people (`docs/SHIP.md`, shipbuilding: `docs/REFIT.md`, goods and supply boats: `docs/SUPPLIES.md`, lost people at sea: `docs/RESCUE.md`), `ui/` screens, `audio/` sound, `main/` input and camera.
 
 Run `godot --headless --path . --import` one time after a fresh clone. Then:
 

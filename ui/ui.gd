@@ -62,6 +62,7 @@ var talk: UiTalk
 var build: UiBuild
 var lift: UiLift
 var supplies: UiSupplies
+var swim: UiSwimmers ## people who wait for a boat
 var opening: UiOpening ## the card at the start of a new war
 
 var _tick := 0.0
@@ -139,6 +140,7 @@ func _build() -> void:
 	talk = UiTalk.new()
 	build = UiBuild.new()
 	lift = UiLift.new()
+	swim = UiSwimmers.new()
 	var open := supplies != null and supplies.open
 	supplies = UiSupplies.new()
 	supplies.open = open
@@ -149,7 +151,7 @@ func _build() -> void:
 	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
 	lift.opened.connect(func(on: bool) -> void: pointer.emit(on))
 	lift.go.connect(func(stop: int) -> void: ride.emit(stop))
-	for c in [map, hud, talk, engine, crew, ship, strip, build, lift, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
+	for c in [map, hud, swim, talk, engine, crew, ship, strip, build, lift, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -300,6 +302,7 @@ func sync(dt: float, new_view: Dictionary) -> void:
 		_tick = 0.2
 		refresh()
 	talk.sync(dt)
+	swim.sync()
 	if mode == "map":
 		map.sync(dt)
 	elif hud.visible:
@@ -686,6 +689,8 @@ func event(e: Dictionary) -> void:
 		"fixed":
 			if e.side == 0:
 				toast("%s: working again.%s" % [Rules.SYSTEMS[e.key].name, " %s did it." % e.name if e.get("name", "") != "" else ""], "good")
+		"swim_call", "rescue", "swim_lost":
+			swim.hear(e)
 		"crew_hurt", "crew_dead", "crew_saved", "fire", "fire_out", "hired":
 			crew.hear(e)
 		"aground":

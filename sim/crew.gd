@@ -444,13 +444,12 @@ static func unit_lost(s: Sim, u: Ent, at: Ent) -> void:
 		p.goal = "dock"
 		p.to = ""
 		if by == "":
-			p.hp = 0.0
-			_task(s, p, "dead", "sea")
-			s.emit("crew_dead", {"who": p.id, "name": p.name, "job": p.job, "place": p.place})
+			SwimRules.lost(s, p, at) # they swim, and wait for a boat
 		else:
 			p.hp = minf(p.hp, SAVE_HP)
 			p.back = s.t + SAVE_TIME
 			_task(s, p, "saved")
+			SwimRules.thank(s, p, by)
 			s.emit("crew_saved", {"who": p.id, "name": p.name, "job": p.job, "by": by})
 
 

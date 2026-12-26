@@ -86,7 +86,7 @@ static func _fight(s: Sim, u: Ent) -> void:
 	if kind == "hold":
 		return
 	if kind == "go":
-		if follow(s, u):
+		if follow(s, u) and not o.has("swim"): # else it waits until the people are on board: SwimRules ends the order
 			u.stand_down()
 		return
 	if kind == "escort":

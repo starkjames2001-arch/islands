@@ -34,6 +34,8 @@ static func hear(s: Sim, e: Dictionary) -> void:
 		"refit":
 			if e.do == "build":
 				_note(s, "ship", {"item": e.item})
+		"rescue":
+			_note(s, "rescue", {"text": "%s saved %s %s" % ["You" if e.you else SwimRules.saver(e.by), SwimRules.several(e.names), e.where], "n": e.names.size()})
 		"flee":
 			_note(s, "flee", {})
 
@@ -123,6 +125,7 @@ static func moments(s: Sim) -> Array[Dictionary]:
 		most = maxi(most, q.get("held", 0))
 	var peak := false
 	var lost := 0
+	var saved := false
 	for q in s.story:
 		var name: String = s.island(q.isle).name if q.has("isle") else ""
 		var one := {"t": q.t, "text": "", "good": true, "worth": 0.0}
@@ -156,6 +159,10 @@ static func moments(s: Sim) -> Array[Dictionary]:
 			"ship":
 				one.text = "New on your ship: %s" % RefitRules.ITEMS.get(q.item, {"name": q.item}).name.to_lower()
 				one.worth = 2.0
+			"rescue":
+				one.text = q.text
+				one.worth = 1.5 + 0.5 * q.n if saved else 5.5
+				saved = true
 			"flee":
 				one.text = "The enemy carrier ran away with heavy damage"
 				one.worth = 8.0

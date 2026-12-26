@@ -53,10 +53,13 @@ Shots are not Ents. They come as events.
 ### Crew
 `sides[0].crew: ShipCrew` (null for the enemy) = {people: 24 `Person` (28 with bunks), fires: {place: {key, heat 0..1, since}}, alarm, fix_first, fire_rule, ready_first, lost}. Rules and numbers: `sim/crew.gd`.
 `Person` = {id, name, job, hp, skill 0..3, place, to, walk 0..1, goal, run, task, thing, target, since, unit}. `to == ""`: stands at `place`.
-Else on the way from `place` to `to`, and `walk` is the part of the way that is done. `there()`: at work. `task`: watch repair fire shoot fuel arm ready drill guard rest safe heal carried unit saved dead.
+Else on the way from `place` to `to`, and `walk` is the part of the way that is done. `there()`: at work. `task`: watch repair fire shoot fuel arm ready drill guard rest safe heal carried unit saved swim dead.
 The places are in `CrewRules.PLACES`. The walking times come from the real ways of `ShipPlan` (`ShipWays`: 1.6 m/s, running 3.4 m/s).
 An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules.pilot_in()`, `riders_in()`; after 12 s they go without). `away(sim, person)`: out there in the unit. `Ent.hands` of the carrier = how well the people do their work (1 = normal).
 `crew_order(what, value)`, `hire(job)`, `CrewRules.assign(sim, person, unit_id)` (pilots and soldiers).
+
+### Lost people at sea
+`Sim.rafts`, `Sim.swim`, `rescue(id)`. Rules: `sim/swimmers.gd`. All of it: `docs/RESCUE.md`.
 
 ### Shipbuilding
 `sides[0].refit: ShipRefit` (null for the enemy), `Sim.wrecks`. Rules: `sim/refit.gd`, `sim/salvage.gd`. All of it: `docs/REFIT.md`.

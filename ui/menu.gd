@@ -213,6 +213,8 @@ func _end() -> void:
 		for i in ui.sim.islands:
 			held += int(i.owner == 0)
 		var rows := [["Time", K.clock(o.t if o else ui.sim.t)], ["Islands that you hold", "%d of %d" % [held, ui.sim.islands.size()]], ["Units built", str(int(ui.sim.sides[0].built))], ["Units lost", str(int(ui.sim.sides[0].lost))], ["Enemy units destroyed", str(int(ui.sim.sides[1].lost))]]
+		if real and real.swim.saved > 0:
+			rows.insert(4, ["People saved", str(int(real.swim.saved))])
 		for r in rows:
 			var h := K.row(0, [K.grow(K.label(r[0], 19, T.MUTED)), K.label(r[1], 24, T.TEXT, "num")])
 			h.custom_minimum_size.x = 380 * maxf(1, T.k)
