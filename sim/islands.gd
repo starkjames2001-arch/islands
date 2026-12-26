@@ -255,6 +255,8 @@ static func _change_owner(s: Sim, one: Island, side: int) -> void:
 			b.known = true
 		if b.prog < 1.0:
 			Combat.kill(s, b)
+	if one.known != null and (side == 0 or old == 0):
+		one.known = side
 	s.version += 1
 	s.emit("capture", {"island": one.id, "side": side, "old": old, "guns": guns})
 	if not one.prize.is_empty() and not s.sides[side].prizes.has(one.prize.key):
