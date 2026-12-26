@@ -153,12 +153,39 @@ func test_warnings_of_the_strip() -> void:
 	for p in s.sides[0].crew.people:
 		if p.job == "gunner":
 			p.hp = 0.0
-	t.same(u.crew.needs().gunner, {"n": 1, "have": 0, "items": ["light gun"]}, "the light gun has nobody")
 	RefitRules.refresh(s)
+	t.same(u.crew.posts().gunner, {"need": 1, "filled": 0, "free": 0, "people": 0}, "the light gun has nobody")
 	var at := u.problems().map(func(p: Dictionary) -> String: return p.at)
 	t.same(at.count("engine"), 1, "the radar")
 	t.same(at.count("crew"), 2, "the dead, and too few gunners")
 	t.check(at.count("ship") >= 2, "the wreck, and the gun without people")
+	_free(u)
+
+
+func test_goal_of_the_first_upgrade() -> void:
+	var s := Sim.new("easy", 7)
+	var r := s.sides[0].refit
+	var u := _ui(s, "ship")
+	for q: Array in [["port_room", "workshop"], ["aft_port", "stores"], ["deck_mount", "flak"]]:
+		r.slots[q[0]].state = "ok"
+		r.slots[q[0]].item = q[1]
+	_own(s, ["cinder"])
+	_pump(s, "cinder")
+	u.used.supplies = true
+	s.sides[0].steel = 5.0
+	_goal(u, "train", "no Steel for it")
+	s.sides[0].steel = 50.0
+	_goal(u, "mark", "3 things are built")
+	t.check("Click Left room" in u.goals.text and u.goals.slot == "port_room", u.goals.text)
+	u.mode = "helm"
+	_goal(u, "mark", "at another station")
+	t.check("press" in u.goals.text and "%" not in u.goals.text, u.goals.text)
+	s.t += UiGoals.MOST + 1.0
+	_goal(u, "train", "it goes away")
+	_goal(u, "train", "and does not come back")
+	u.goals.reset()
+	t.same(RefitRules.order(s, "port_room", "mark", "dock_shop"), "", "an upgrade")
+	_goal(u, "train", "the player knows it")
 	_free(u)
 
 

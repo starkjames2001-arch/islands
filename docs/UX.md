@@ -30,7 +30,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 11. On the map no icon covers another. Units of one side join in a group with a number, all others move apart, and a thin line shows the true place.
 12. No choice hides a cost: say what gets worse, with numbers (100% → 50%). Red only when something stops. A problem names its cure. "Not enough" says how much and how long: "14 Steel short: about 70 s".
 13. Plain places on the ship: back, front, left, right. No port, starboard, aft, forward.
-14. Icons with text. The most important action of a screen is one orange button.
+14. One colour is one role: red = Gun ship, blue = Plane ship, yellow = Yard ship. Each lamp also has its own sign, for people who do not see the colours.
+15. Icons with text. The most important action of a screen is one orange button.
 
 ## Stations
 | Key | Station | Mouse | What the player does |
@@ -38,18 +39,32 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | Esc / E | Bridge | captured | Walk, look at a console, E to use it |
 | 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). Any W, S, A, D ends the autopilot |
 | 2 | Map | pointer | The command view. See below |
-| 3 | Hangar | pointer | Build units, choose the weapon of the next unit on its card, see the deck |
+| 3 | Hangar | pointer | Build units, choose the weapon of the next unit on its card, see the deck. A Yard ship shows two units in work |
 | 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
 | 6 | Power | pointer | Power and repair |
-| 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
+| 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one. See "Posts" below |
 | 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
+
+## Upgrades and roles (`ui/ship.gd`, `ui/place.gd`)
+- **Badge** over the ship, always there: four lamps (filled = the upgrade works, only a frame = it comes, grey = free) and one sentence: "No role yet: 3 upgrades of one colour", "2 of 3 for Gun ship", "GUN SHIP. All weapons ...". An upgraded place has the colour at its left edge and its sign, and its thing has the name of the upgrade.
+- **Panel of a place:** a thing that can be upgraded shows two cards: name, role with "2 of 3", what is better (green), what is worse (red), the price, and what changes on this ship (`UiPlace.changes` with `RefitRules.after`). The one that is there says "Chosen" and is no choice for the keys. "Switch off" and "Remove" are small there; what they change is in the totals and the tooltip. The list of problems is one line.
+- **All 4 used:** the panel says it and shows the four. A click opens the place, there the change costs less.
+- **Planning:** a choice of equipment says "Can be upgraded: Gun or Yard".
+- `UiPlace.plan()` = the upgrades with those in the queue, `UiPlace.Lamp` = one lamp.
+
+## Posts (`ui/crew.gd`)
+- Each group says how many posts are filled and who is free, in words for its job: "Posts 3 of 4. 1 free to repair and build". People with a post come first: "Runs the workshop". A star = an expert, who fills two posts.
+- A click on a person, or the arrows and Enter: "Learn another job" with the price, what is lost, and the reason when it is not possible. Esc closes it.
+- Messages on Crew and Ship are low and wide, so that they cover no button. On Ship the reason of the goal goes away for as long as there is a message.
 
 ## The start and the goals
 - **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim, the first job. The time stands still until a click or Enter.
 - **Goals** (`ui/goals.gd`): each step has `text` and `why`. A step can have other words for a station (`"ship": ...`), at the place (`near`) and in its panel (`panel`),
   so the goal never names a key that does something else there. A step with `wait` stands aside while it makes no sense (the engineers still work, no wreck is known),
   comes back later, and goes away after 3 minutes.
+- **First upgrade:** when 3 things are built and there is Steel for it, one goal names a place and the reason. It goes away with the first upgrade or after 3 minutes.
+- **At the helm** the plate with the reason stands in the window, under the screens.
 - **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).
   A small orange bar on Ship = the engineers have no job, and there is something that they can do (`Ui.idle_engineers()`).
 - **Helm:** a ship with too much weight shows its top speed next to the speed.

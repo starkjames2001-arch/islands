@@ -425,7 +425,7 @@ func _key(k: Key) -> bool:
 		return true
 	if ui.talk.key(k) or ui.build.key(k) or ui.lift.key(k):
 		return true
-	if mode == "ship" and _next == "" and ui.ship.key(k):
+	if mode == "ship" and _next == "" and ui.ship.key(k) or mode == "crew" and _next == "" and ui.crew.key(k):
 		return true
 	var act := Keys.action(k)
 	if act.begins_with("to_"):

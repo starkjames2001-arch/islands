@@ -39,6 +39,11 @@ func place() -> void:
 	box.offset_bottom = -up
 
 
+## Width of the messages now
+func wide() -> float:
+	return list.reduce(func(most: float, q: Dictionary) -> float: return maxf(most, q.p.get_combined_minimum_size().x), 0.0)
+
+
 func reset() -> void:
 	list.clear()
 	said.clear()
@@ -55,15 +60,18 @@ func add(text: String, kind := "info", at: Variant = null) -> void:
 		kind = "info"
 	var bg := Color(T.DANGER_BG, 0.95) if kind == "danger" else T.PANEL
 	var p := PanelContainer.new()
-	var st := T.box(bg, COLOR[kind], 0, Vector2(14, 8))
+	var low: bool = ui.mode in ["crew", "ship"] # little room: beside the strip under the orders, or between the top line and the panels
+	var st := T.box(bg, COLOR[kind], 0, Vector2(14, 8 if not low else 4))
 	st.border_width_left = 4
 	p.add_theme_stylebox_override("panel", st)
 	p.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	p.custom_minimum_size.y = T.u(T.BTN)
-	var l := K.label(text, 17, Color("ffe3de") if kind == "danger" else T.TEXT, "medium")
-	var most := 380.0 * maxf(1, T.k) if ui.mode != "ship" or ui.top.under and ui.top.under.visible else 860.0 # there it has one line between the top line and the panel
-	if ui.mode == "ship" and ui.top.under and ui.top.under.visible: # it stands left of the goal
-		most = minf(most, ui.top.under.get_global_rect().position.x - T.EDGE - 70.0)
+	var l := K.label(text, 17 if not low else 16, Color("ffe3de") if kind == "danger" else T.TEXT, "medium")
+	var most := 380.0 * maxf(1, T.k)
+	if ui.mode == "ship": # it stands left of the goal, when that is not in the top line. The reason of the goal makes room, see UiTop
+		most = size.x - 2.0 * T.EDGE - 60.0 - (0.0 if ui.top.goal.visible else UiDraw.width(ui.goals.text, 17, "medium") + 80.0)
+	elif low:
+		most = size.x - ui.strip.width() - 3.0 * T.EDGE - 60.0
 	if UiDraw.width(text, 17, "medium") > most:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = most
@@ -83,6 +91,8 @@ func add(text: String, kind := "info", at: Variant = null) -> void:
 	var most_rows := 1 if ui.mode in ["crew", "ship"] else 2 if ui.mode == "engine" else 3
 	while list.size() > most_rows:
 		list.pop_front().p.queue_free()
+	if ui.mode == "ship":
+		ui.top.refresh()
 	if kind == "danger":
 		ui.sound.emit("alarm")
 

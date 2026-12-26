@@ -158,7 +158,7 @@ func _warn(key: String, low: bool, good: bool, words: String) -> void:
 
 func place() -> void:
 	var compass: bool = ui.mode in ["weapons", "vehicles"]
-	get_node("stack").offset_top = T.u(T.TOP) + (52 if compass else 8)
+	get_node("stack").offset_top = roundf(ui.root.size.y * 0.225) if ui.mode == "helm" else T.u(T.TOP) + (52 if compass else 8) # at the helm: under the screens over the window
 	bar.custom_minimum_size.y = T.u(T.TOP)
 
 
@@ -229,11 +229,14 @@ func _show_goal(still: bool) -> void:
 	if ui.mode == "map" and ui.side.panel.visible:
 		right = size.x - T.EDGE - ui.side.panel.custom_minimum_size.x - 8
 	elif ui.mode == "ship": # the messages are at the left
-		left = maxf(left, 420.0)
+		left = maxf(left, 420.0 if ui.toasts.list.is_empty() else ui.toasts.wide() + T.EDGE + 10.0)
 	var free := right - left - 28 - (paused.get_combined_minimum_size().x + 8 if still else 0.0)
 	var w := [need if not fits else 0.0, UiDraw.width(g.why, 16) + 14, UiDraw.width(aim.text, 16) + 14]
 	why.visible = g.why != "" and (w[0] + w[1] < free if one_row else w[1] < free)
 	aim.visible = g.id not in ["kettle", "sink"] and (not one_row or w[0] + (w[1] if why.visible else 0.0) + w[2] < free)
+	if ui.mode == "ship" and not ui.toasts.list.is_empty(): # the message needs the line
+		why.visible = false
+		aim.visible = false
 	parts.vertical = not one_row and w[0] + w[1] + w[2] > minf(free, 860.0)
 	var show := (under_goal.visible or why.visible or aim.visible) and not danger.visible
 	if under.visible != show:

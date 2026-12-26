@@ -18,6 +18,9 @@ var wait: PanelContainer
 var cut: Cut
 var place_ui: UiPlace
 var totals := {} ## key -> [Label, UiBar or null, Label with the words under it]
+var lamps: Array[UiPlace.Lamp] = [] ## one for each upgrade that the ship can carry
+var role: Label ## what the ship is, or how far it is
+var used: Label
 var wrong: VBoxContainer ## the worst problems of the ship. A click opens the place or the station that helps
 var _wrong := "-"
 var chips: HBoxContainer
@@ -51,7 +54,7 @@ func _ready() -> void:
 	var sums := K.row(24)
 	for t: Array in TOTALS:
 		sums.add_child(_total(t[0], t[1]))
-	left.add_child(K.col(8, [cut, K.line(), sums]))
+	left.add_child(K.col(8, [_badge(), cut, K.line(), sums]))
 	place_ui = UiPlace.new()
 	place_ui.ui = ui
 	place_ui.looked.connect(_sums)
@@ -82,6 +85,59 @@ func place() -> void:
 	wait.offset_top = -T.EDGE - ui.strip.height()
 
 
+## Four lamps for the upgrades, and the role that they make
+func _badge() -> Control:
+	var h := K.row(6)
+	for i in RefitRules.MARKS_MAX:
+		lamps.append(UiPlace.Lamp.make("", "free", 22))
+		h.add_child(lamps[-1])
+	role = K.grow(K.label("", 18, T.TEXT, "bold"))
+	role.clip_text = true
+	role.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	used = K.label("", 16, T.MUTED)
+	h.add_child(K.gap(0, 4))
+	h.add_child(role)
+	h.add_child(used)
+	return h
+
+
+func _role() -> void:
+	var r := ui.refit()
+	var them := UiPlace.plan(r)
+	var i := 0
+	for want: String in UiPlace.ROLE_COLOR: # the same colours stand together
+		for id: String in them:
+			var d: Dictionary = RefitRules.MARKS[them[id]]
+			if d.role == want and i < lamps.size():
+				var there: bool = r.slots[id].get("mark", "") == them[id] and UiPlace.job(r, id).get("do", "") != "mark"
+				lamps[i].put(want, "on" if there else "work")
+				lamps[i].tooltip_text = "%s: %s%s" % [UiPlace.title(id), d.name, "" if there else ", in work"]
+				i += 1
+	K.put(used, "%d of %d upgrades" % [i, lamps.size()])
+	for q in range(i, lamps.size()):
+		lamps[q].put("", "free")
+		lamps[q].tooltip_text = "Free: one more upgrade"
+	var words := role_words(ui)
+	K.put(role, words[0])
+	K.tint(role, words[1])
+
+
+## [words, colour] for the role of the ship. Only upgrades that work count.
+static func role_words(u: Ui) -> Array:
+	var now := RefitRules.role(u.sim)
+	if now != "":
+		return ["%s. %s" % [RefitRules.ROLES[now].name.to_upper(), RefitRules.ROLES[now].text], UiPlace.ROLE_COLOR[now]]
+	var n := RefitRules.role_count(u.sim)
+	var at := RefitRules.ROLE_AT
+	var names: PackedStringArray = []
+	for key: String in n:
+		if n[key] == at - 1:
+			names.append(RefitRules.ROLES[key].name)
+	if names.is_empty():
+		return ["No role yet: %d upgrades of one colour" % at, T.TEXT]
+	return ["%d of %d for %s" % [at - 1, at, " and for ".join(names)], T.TEXT]
+
+
 func _total(key: String, name: String) -> Control:
 	var v := K.label("", 21, T.TEXT, "num")
 	var bar: UiBar = UiBar.make(5) if key in ["weight", "engine"] else null
@@ -108,6 +164,7 @@ func refresh() -> void:
 	place_ui.open(slot)
 	for id: String in cards:
 		cards[id].refresh()
+	_role()
 	_problems()
 	_sums()
 	_wait()
@@ -117,13 +174,27 @@ func refresh() -> void:
 ## The worst problems, without the one of the place that is open: its panel says it already.
 func _problems() -> void:
 	var list := RefitRules.problems(ui.sim).filter(func(p: Dictionary) -> bool: return p.bad > 0 and (p.slot != slot or p.slot == ""))
-	var key := str(list.map(func(p: Dictionary) -> Array: return [p.text, p.cure]))
+	var one: Dictionary = ui.refit().slots[slot]
+	var short: bool = one.state == "ok" and not UiPlace.branches(one.item).is_empty() # the two upgrades need the room
+	var key := str(list.map(func(p: Dictionary) -> Array: return [p.text, p.cure])) + str(short)
 	if key == _wrong:
 		return
 	_wrong = key
 	K.clear(wrong)
 	wrong.visible = not list.is_empty()
 	if list.is_empty():
+		return
+	if short:
+		var go := func() -> void:
+			ui.sound.emit("click")
+			_go(list[0])
+		var c: Color = T.DANGER if list[0].bad == 2 else AMBER
+		var l := K.label(list[0].text, 17, c, "medium")
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var card := UiCard.make(K.row(10, [K.icon("warning", 18, c), K.grow(l), K.label("%d more" % (list.size() - 1) if list.size() > 1 else "", 16, T.MUTED)]), go, Vector2(10, 3))
+		card.tooltip_text = "\n".join(list.map(func(p: Dictionary) -> String: return "%s. %s" % [p.text, p.cure]))
+		wrong.add_child(card)
 		return
 	wrong.add_child(K.heading("Problems", K.row(0, [K.label("%d more" % (list.size() - TROUBLES), 16, T.MUTED), K.gap(0, 8)]) if list.size() > TROUBLES else null))
 	for p: Dictionary in list.slice(0, TROUBLES):
@@ -132,15 +203,20 @@ func _problems() -> void:
 		cure.add_theme_constant_override("line_spacing", -2)
 		var card := UiCard.make(K.row(10, [K.icon("warning", 18, c), K.grow(K.col(-1, [K.label(p.text, 17, c, "medium"), cure]))]), func() -> void:
 			ui.sound.emit("click")
-			if p.go in UiPlace.GO:
-				ui.station.emit(p.go)
-			elif p.slot != "":
-				place_ui.leave_list()
-				open(p.slot), Vector2(10, 4))
+			_go(p), Vector2(10, 4))
 		card.tooltip_text = p.effect
 		wrong.add_child(card)
 	wrong.add_child(K.gap(2))
 	wrong.add_child(K.line())
+
+
+## To the station or the place that helps
+func _go(p: Dictionary) -> void:
+	if p.go in UiPlace.GO:
+		ui.station.emit(p.go)
+	elif p.slot != "":
+		place_ui.leave_list()
+		open(p.slot)
 
 
 ## The numbers of the ship. While the player looks at a choice: how they would be with it.
@@ -150,7 +226,7 @@ func _sums() -> void:
 	var s := ui.sim as Sim
 	var a := RefitRules.after(s)
 	var l := place_ui.look()
-	var b := RefitRules.after(s, slot, l.item) if not l.is_empty() else a
+	var b := RefitRules.after(s, slot, l.item, l.hp, l.off, l.mark) if not l.is_empty() else a
 	var over: bool = b.weight > b.lift
 	_total_is("weight", "%d of %d t" % [b.weight, b.lift], b.weight / maxf(1.0, b.lift), AMBER if over else T.GOOD, RefitRules.weight_words(s, b), a.weight != b.weight or a.lift != b.lift, over)
 	var used: int = b.power - b.free
@@ -159,24 +235,31 @@ func _sums() -> void:
 		who.append("%s %d" % [Rules.SYSTEMS[key].name, b.sys[key]])
 	who.append("Equipment %d" % b.gear)
 	_total_is("engine", "%d of %d" % [used, b.power], float(used) / maxf(1.0, b.power), T.ORANGE, ", ".join(who), a.sys != b.sys or a.gear != b.gear or a.power != b.power, false)
-	var posts: PackedStringArray = []
+	var free: PackedStringArray = []
 	var few := 0
 	var sum := 0
 	for job: String in b.need:
-		var there: int = mini(b.need[job], b.fit.get(job, 0))
-		sum += there
-		few += b.need[job] - there
-		var gone := ", %d missing" % (b.need[job] - there) if b.need[job] > there else ""
-		var name: String = CrewRules.JOBS[job].name + ("" if job == "deck" else "s")
-		posts.append("%s %d of %d" % [name if posts.is_empty() else name.to_lower(), there, ui.people(job)] + gone)
-	_total_is("crew", "%d have a post" % sum if few == 0 else "%d missing" % few, 0.0, T.GOOD, ", ".join(posts) if sum + few > 0 else "No equipment needs people", a.need != b.need, few > 0)
+		sum += b.need[job]
+		few += maxi(0, b.need[job] - UiPlace.posts(ui, b, job))
+	for job: String in ["engineer", "gunner", "deck"]:
+		free.append(UiPlace.crew_words({job: UiPlace.spare(ui, b, job)}))
+	_total_is("crew", "%d of %d posts" % [sum - few, sum] if sum > 0 else "No posts yet", 0.0, T.GOOD, "Free: " + ", ".join(free), a.need != b.need or a.posts.size() != b.posts.size(), few > 0)
 	var burns: PackedStringArray = []
+	var saves := false
 	for id: String in RefitRules.SLOTS:
 		var one: Dictionary = ui.refit().slots[id]
-		var item: String = l.item if id == slot and not l.is_empty() else one.item if one.state == "ok" and one.on else ""
-		if item != "" and RefitRules.ITEMS[item].fuel > 0.0:
-			burns.append("%s %s" % [RefitRules.ITEMS[item].name, K.num(RefitRules.ITEMS[item].fuel)])
-	_total_is("fuel", "%s a minute" % K.num(b.fuel), 0.0, T.GOOD, ", ".join(burns) if burns.size() else "Nothing burns Fuel", a.fuel != b.fuel, false)
+		var here: bool = id == slot and not l.is_empty()
+		var item: String = ("" if l.off else l.item) if here else one.item if one.state == "ok" and one.on else ""
+		if item == "":
+			continue
+		var up: String = RefitRules._mark_for(s, id, item, l.mark) if here else one.mark
+		var f := RefitRules._num("fuel", item, up)
+		saves = saves or up == "ship_tanks"
+		if f > 0.0:
+			burns.append("%s %s" % [RefitRules.MARKS[up].name if up != "" else RefitRules.ITEMS[item].name, K.num(f)])
+	if saves and burns.size():
+		burns.append("less with ship tanks")
+	_total_is("fuel", "%s a minute" % K.num(snappedf(b.fuel, 0.1)), 0.0, T.GOOD, ", ".join(burns) if burns.size() else "Nothing burns Fuel", absf(a.fuel - b.fuel) > 0.01, false)
 
 
 func _total_is(key: String, words: String, k: float, color: Color, under: String, changed: bool, bad: bool) -> void:
@@ -226,8 +309,8 @@ func _wait() -> void:
 
 
 func _chip(j: Dictionary, i: int) -> Control:
-	var icon: String = j.item if j.item != "" else "rests" if j.do == "clear" else "lock"
-	var text: String = RefitRules.ITEMS[j.item].name if j.item != "" else "Clear" if j.do == "clear" else "Door"
+	var icon: String = RefitRules.MARKS[j.item].item if j.do == "mark" else j.item if j.item != "" else "rests" if j.do == "clear" else "lock"
+	var text: String = RefitRules.MARKS[j.item].name if j.do == "mark" else RefitRules.ITEMS[j.item].name if j.item != "" else "Clear" if j.do == "clear" else "Door"
 	var name := K.label(text, 17, T.TEXT, "num")
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
@@ -249,7 +332,7 @@ func _chip(j: Dictionary, i: int) -> Control:
 	c.size_flags_horizontal = SIZE_EXPAND_FILL
 	c.custom_minimum_size.y = T.u(46)
 	c.size_flags_vertical = SIZE_SHRINK_CENTER
-	c.tooltip_text = "%s: %s" % [UiPlace.title(j.slot), {"build": "build", "repair": "repair", "clear": "clear", "open": "open the door"}[j.do]]
+	c.tooltip_text = "%s: %s" % [UiPlace.title(j.slot), {"mark": "upgrade", "build": "build", "repair": "repair", "clear": "clear", "open": "open the door"}[j.do]]
 	if i == 0:
 		c.set_meta("bar", under)
 	return c
@@ -304,7 +387,7 @@ static func state(ui: Ui, id: String) -> Array:
 	var one: Dictionary = r.slots[id]
 	var j := UiPlace.job(r, id)
 	var icon: String = one.item if one.item != "" else UiPlace.STATE_ICON.get(one.state, "free")
-	if not j.is_empty():
+	if not j.is_empty() and (j.do != "mark" or r.queue[0] == j): # an upgrade that waits changes nothing yet
 		var first := r.queue[0] == j
 		return [icon, "%d%%" % int(j.done * 100.0) if first or j.done > 0.0 else "Waits", T.TEAL if first else T.MUTED, j.done, -1.0]
 	match one.state:
@@ -317,7 +400,7 @@ static func state(ui: Ui, id: String) -> Array:
 		"wreck":
 			return [icon, "Destroyed", T.DANGER, -1.0, 0.0]
 	var w := UiPlace.works(ui, id)
-	var name: String = RefitRules.ITEMS[one.item].name
+	var name := UiPlace.name_of(one)
 	if not one.on:
 		return [icon, "Off", T.FAINT, -1.0, one.hp / 100.0]
 	return [icon, name if w[1] != T.DANGER else "No Fuel" if one.get("stop", "") == "fuel" else "No power", T.DANGER if w[1] == T.DANGER else AMBER if not one.get("manned", true) else T.TEXT, -1.0, one.hp / 100.0]
@@ -334,12 +417,14 @@ class Spot:
 	var bar: UiBar
 	var ring: Ring
 	var red := false
+	var role := "" ## the colour of the upgrade that stands here
+	var _fits := ""
 
 	func _ready() -> void:
 		super()
 		pad = Vector2(9, 5)
 		name_l = K.label(UiPlace.title(slot), 16.0 * minf(1.0, 1.08 / T.k), T.MUTED, "cond")
-		words = K.label("", 19.0 * minf(1.0, 1.08 / T.k), T.TEXT, "num") # the cards do not grow with the text
+		words = K.label("", 19.0, T.TEXT, "num")
 		icon = K.icon("free", 22.0 / maxf(1.0, T.k))
 		ring = Ring.new()
 		ring.custom_minimum_size = Vector2(28, 28)
@@ -354,6 +439,7 @@ class Spot:
 			own.ui.sound.emit("click")
 			own.place_ui.leave_list()
 			own.open(slot))
+		resized.connect(_fit)
 		mouse_entered.connect(own.cut.queue_redraw)
 		mouse_exited.connect(own.cut.queue_redraw)
 		accent = T.ORANGE
@@ -363,6 +449,12 @@ class Spot:
 		var s := UiShip.state(own.ui, slot)
 		K.set_icon(icon, s[0])
 		K.put(words, s[1])
+		_fit()
+		var one: Dictionary = own.ui.refit().slots[slot]
+		var up: String = RefitRules.MARKS[one.mark].role if one.get("mark", "") != "" else ""
+		if up != role:
+			role = up
+			queue_redraw()
 		K.tint(words, s[2])
 		K.tint(icon, s[2])
 		ring.put(s[3])
@@ -376,6 +468,32 @@ class Spot:
 			look()
 		selected = own.slot == slot
 		tooltip_text = "%s: %s" % [UiPlace.title(slot), s[1].to_lower()]
+
+	## The whole name is on the card: with large words the icon goes away first, then the letters get smaller.
+	func _fit() -> void:
+		var key := "%s %d" % [words.text, size.x]
+		if key == _fits or size.x < 20.0:
+			return
+		_fits = key
+		var room := size.x - 2.0 * pad.x - 1.0
+		var px := T.fs(19.0 * minf(1.0, 1.08 / T.k))
+		var wide := func(n: int) -> float: return T.font("num").get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x
+		ring.visible = wide.call(maxi(16, px - 2)) <= room - 35.0
+		if ring.visible:
+			room -= 35.0
+		while px > 16 and wide.call(px) > room:
+			px -= 1
+		words.add_theme_font_size_override("font_size", px)
+
+	func _draw() -> void:
+		if role == "":
+			return
+		var c: Color = UiPlace.ROLE_COLOR[role]
+		draw_rect(Rect2(0, 0, 4, size.y), c)
+		var px := 18.0
+		var box := Rect2(size.x - px - 5.0, 5.0, px, px)
+		draw_rect(box, c)
+		UiDraw.icon(self, box.get_center(), UiPlace.ROLE_ICON[role], 13, T.BG)
 
 	func look() -> void:
 		super()
@@ -632,6 +750,8 @@ class Cut:
 				UiDraw.icon(self, b.get_center(), s[0], px, s[2])
 			if one.state != "empty" or on or hot:
 				draw_rect(b, c if on or hot else Color(c, 0.75), false, 2.5 if on or hot else 1.5)
+			if one.get("mark", "") != "":
+				draw_rect(Rect2(b.position, Vector2(5, b.size.y)), UiPlace.ROLE_COLOR[RefitRules.MARKS[one.mark].role])
 			if s[4] >= 0.0 and s[4] < 0.99 and one.state == "ok":
 				UiDraw.bar(self, Rect2(b.position.x + 2, b.end.y - 4, b.size.x - 4, 3), s[4], UiKit.hp_color(s[4]))
 		# the line to its card

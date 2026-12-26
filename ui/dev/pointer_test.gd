@@ -156,6 +156,7 @@ func _run() -> void:
 	await click(centre(ui.menu.col.get_child(4)))
 	check("a level starts a war", got.level in ["easy", "normal", "hard"])
 	await _ship_station()
+	await _upgrades()
 	await _keys()
 	await _groups()
 	await _sizes()
@@ -260,6 +261,82 @@ func _ship_station() -> void:
 			if (c is BaseButton or c is UiCard) and c.is_visible_in_tree() and (c.size.y < 40.5 or c.size.x < 40.5):
 				small.append("%s %s" % [c.tooltip_text, c.size])
 		check("all things to click are large enough: %s %s" % [m, small], small.is_empty())
+	ui.setup(sim)
+
+
+## Upgrades, the role of the ship, the posts and another job, on the real rules.
+func _upgrades() -> void:
+	var s := war()
+	var r: ShipRefit = s.sides[0].refit
+	full(s)
+	for id: String in r.slots:
+		r.slots[id].hp = 100.0
+		r.slots[id].on = true
+	s.sides[0].steel = 100.0
+	RefitRules.refresh(s)
+	ui.mode = "ship"
+	ui.ship.open("star_room")
+	await tick()
+	var place: UiPlace = ui.ship.place_ui
+	check("two upgrades, switch off and remove", place.rows.size() == 4 and place.rows[0].mark == "shell_shop" and place.have == null)
+	await click(centre(place.rows[0].card))
+	check("a click orders the upgrade", r.queue.size() == 1 and r.queue[0].do == "mark" and s.sides[0].steel == 80.0)
+	check("a lamp shows that it comes", ui.ship.lamps[0].how == "work")
+	r.queue[0].done = 0.9999
+	for i in 40:
+		RefitRules.step(s)
+	await tick()
+	check("the upgrade is there", r.slots.star_room.mark == "shell_shop" and ui.ship.lamps[0].how == "on" and place.have != null and place.rows.size() == 3)
+	await click(centre(place.have.card))
+	check("a click on it does nothing", r.queue.is_empty())
+	check("the change costs less", place.rows[0].cost.steel.text == "10")
+	ui.ship.open("engine")
+	ui.ship.key(KEY_ENTER)
+	await tick()
+	check("the totals show the upgrade", "Race engine 5" in ui.ship.totals.fuel[2].text)
+	ui.ship.key(KEY_ENTER)
+	check("Enter orders it", r.queue.size() == 1 and r.queue[0].item == "race_engine")
+	r.queue.clear()
+	r.slots.engine.mark = "race_engine"
+	ui.ship.open("bow_gun")
+	await tick()
+	check("the card says what it makes: " + place.rows[0].makes.text, "Gun ship 3 of 3" in place.rows[0].makes.text)
+	s.events.clear()
+	r.slots.bow_gun.mark = "twin_gun"
+	RefitRules.refresh(s)
+	for e in s.events:
+		ui.event(e)
+	await tick()
+	check("the message about the role", ui.toasts.said.keys().any(func(w: String) -> bool: return "gun ship now" in w))
+	check("the badge: " + ui.ship.role.text, ui.ship.role.text.begins_with("GUN SHIP"))
+	r.slots.fore_port.mark = "assembly"
+	ui.ship.open("bow_mount")
+	await tick()
+	check("the limit: no order", place.rows[0].card.off and place.rows[0].small)
+	await press("Race engine")
+	check("a click on a used upgrade opens its place", ui.ship.slot == "engine")
+	# the crew
+	ui.mode = "crew"
+	await tick()
+	var row: UiCrew.Row = ui.crew.groups.engineer.rows[-1]
+	check("the first engineer has a post: " + ui.crew.groups.engineer.rows[0].what.text, ui.crew.groups.engineer.rows[0].what.text.begins_with("Runs"))
+	var who := row.who
+	await click(centre(row))
+	check("a click on a person opens the choice", ui.crew.learn.who == who and ui.crew.learn.cards.size() == 4)
+	check("the choice is on the screen", ui.root.get_rect().encloses(ui.crew.learn.box.get_global_rect()) and not ui.crew.learn.box.get_global_rect().intersects(ui.strip.panel.get_global_rect()))
+	check("Esc closes it", ui.back() and ui.crew.learn.who == 0 and ui.mode == "crew")
+	await click(centre(row))
+	s.sides[0].men = 5.0
+	await click(centre(ui.crew.learn.cards[0][1]))
+	var p: Person = s.sides[0].crew.people.filter(func(q: Person) -> bool: return q.id == who)[0]
+	check("one click teaches the job", p.job == "gunner" and s.sides[0].men == 4.0 and ui.crew.learn.who == 0)
+	ui.crew.key(KEY_S)
+	ui.crew.key(KEY_S)
+	ui.crew.key(KEY_ENTER)
+	check("the keys open the choice", ui.crew.learn.who == ui.crew.groups.engineer.rows[1].who)
+	ui.crew.key(KEY_S)
+	ui.crew.key(KEY_ENTER)
+	check("and choose the job", s.sides[0].men == 3.0 and ui.crew.learn.who == 0)
 	ui.setup(sim)
 
 

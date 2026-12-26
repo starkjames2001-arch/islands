@@ -134,7 +134,7 @@ func _equipment() -> void:
 		for id: String in r.slots:
 			var one: Dictionary = r.slots[id]
 			if one.state == "ok" and RefitRules.ITEMS[one.item].power != 0:
-				key += "%s %s %s %s," % [id, one.item, one.on, one.get("stop", "")]
+				key += "%s %s %s %s %s," % [id, one.item, one.on, one.get("stop", ""), one.get("mark", "")]
 	if key == _gear:
 		return
 	_gear = key
@@ -146,11 +146,11 @@ func _equipment() -> void:
 	for part in key.split(",", false):
 		var l := part.split(" ")
 		var id := l[0]
-		var d: Dictionary = RefitRules.ITEMS[l[1]]
+		var units: int = UiPlace.numbers_of(l[1], l[4]).power
 		var on: bool = l[2] == "true"
 		var stop := l[3] != ""
-		var word := "off" if not on else "no Fuel" if l[3] == "fuel" else "no power" if stop else "%d" % d.power if d.power > 0 else "+%d" % -d.power
-		var c := UiCard.make(K.row(8, [K.icon(l[1], 20, T.FAINT if not on else T.DANGER if stop else T.TEXT), K.label(d.name, 17, T.TEXT if on else T.FAINT, "medium"),
+		var word := "off" if not on else "no Fuel" if l[3] == "fuel" else "no power" if stop else "%d" % units if units > 0 else "+%d" % -units
+		var c := UiCard.make(K.row(8, [K.icon(l[1], 20, T.FAINT if not on else T.DANGER if stop else T.TEXT), K.label(RefitRules.MARKS[l[4]].name if l[4] != "" else RefitRules.ITEMS[l[1]].name, 17, T.TEXT if on else T.FAINT, "medium"),
 			K.icon("engine", 14, T.ORANGE_HI if on and not stop else T.FAINT), K.label(word, 17, T.DANGER if stop and on else T.TEXT if on else T.FAINT, "num")]), func() -> void:
 				RefitRules.switch(ui.sim, id, not on)
 				ui.result("", "click"), Vector2(12, 4))

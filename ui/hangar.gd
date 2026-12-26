@@ -18,9 +18,8 @@ var chips := {} ## unit type -> {weapon -> card}
 var about: Label ## the weapon that the pointer touched last
 var about_text: Label
 var _about := ["tank", ""]
-var bar: UiBar
+var bars: Array = [] ## for each unit in work: [UiBar, Label with the time]
 var need: Button
-var left_time: Label
 var _q := "-"
 var _b := "-"
 
@@ -161,42 +160,53 @@ func refresh() -> void:
 	_kits(s)
 
 
+## How many units are in work at the same time: a Yard ship builds two.
+func _works() -> int:
+	return 2 if ui.refit() != null and RefitRules.role(ui.sim) == "yard" else 1
+
+
 func _queue(c: Ent) -> void:
-	var key := ",".join(c.queue.map(func(q): return "%s%s" % [q.type, q.get("kit", "")]))
+	var most := _works()
+	var key := ",".join(c.queue.map(func(q): return "%s%s" % [q.type, q.get("kit", "")])) + str(most)
 	if key != _q:
 		_q = key
 		K.clear(queue_box)
-		bar = null
-		K.put(queue_count, "%d of 6" % c.queue.size() if c.queue.size() else "")
+		bars.clear()
+		K.put(queue_count, "%d of 6%s" % [c.queue.size(), ", two at a time" if most > 1 else ""] if c.queue.size() else "")
 		if c.queue.is_empty():
 			queue_box.add_child(K.label("Nothing. Click a card on the left.", 16, T.MUTED))
-		else:
-			var q: Dictionary = c.queue[0]
-			bar = UiBar.make(6, T.TEAL)
-			left_time = K.label("", 16, T.MUTED, "num")
-			var x := K.button("", "close", "FlatButton", func(): _cancel(0))
-			x.icon = UiIcons.tex("close", 14)
-			x.tooltip_text = "Cancel. You get the goods back"
-			var kit: String = Rules.KITS.get(q.type, {}).get(q.get("kit", ""), {}).get("name", "")
-			var first := PanelContainer.new()
-			first.add_theme_stylebox_override("panel", T.box(T.RAISED, T.LINE, 1, Vector2(12, 3)))
-			var name := K.label(Rules.UNITS[q.type].name + (", " + kit.to_lower() if kit != "" else ""), 17, T.TEXT, "medium")
-			name.clip_text = true
-			name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			first.add_child(K.row(11, [K.icon("robots" if q.get("kit", "") == "robots" else q.type, 26), K.grow(K.col(3, [K.row(6, [K.grow(name), left_time]), bar])), x]))
-			queue_box.add_child(first)
-			if c.queue.size() > 1:
-				var h := K.row(6)
-				for i in range(1, c.queue.size()):
-					var w: Dictionary = c.queue[i]
-					var card := UiCard.make(K.row(5, [K.icon("robots" if w.get("kit", "") == "robots" else w.type, 22), K.icon("close", 9, T.FAINT)]), func(): _cancel(i), Vector2(9, 4))
-					card.tooltip_text = "%s. Click to cancel it" % Rules.UNITS[w.type].name
-					h.add_child(card)
-				queue_box.add_child(h)
-	if bar and c.queue.size():
-		var q: Dictionary = c.queue[0]
-		bar.put(1.0 - q.left / Rules.UNITS[q.type].time)
-		K.put(left_time, "%d s" % ceili(q.left))
+		for i in mini(most, c.queue.size()):
+			queue_box.add_child(_in_work(c.queue[i], i))
+		if c.queue.size() > most:
+			var h := K.row(6)
+			for i in range(most, c.queue.size()):
+				var w: Dictionary = c.queue[i]
+				var card := UiCard.make(K.row(5, [K.icon("robots" if w.get("kit", "") == "robots" else w.type, 22), K.icon("close", 9, T.FAINT)]), func(): _cancel(i), Vector2(9, 4))
+				card.tooltip_text = "%s. Click to cancel it" % Rules.UNITS[w.type].name
+				h.add_child(card)
+			queue_box.add_child(h)
+	for i in bars.size():
+		var q: Dictionary = c.queue[i]
+		bars[i][0].put(1.0 - q.left / Rules.UNITS[q.type].time)
+		K.put(bars[i][1], "%d s" % ceili(q.left / c.ship.get("build", 1.0)))
+
+
+## One unit in work: its name, the time and how far it is
+func _in_work(q: Dictionary, i: int) -> Control:
+	var bar := UiBar.make(6, T.TEAL)
+	var left_time := K.label("", 16, T.MUTED, "num")
+	bars.append([bar, left_time])
+	var x := K.button("", "close", "FlatButton", func(): _cancel(i))
+	x.icon = UiIcons.tex("close", 14)
+	x.tooltip_text = "Cancel. You get the goods back"
+	var kit: String = Rules.KITS.get(q.type, {}).get(q.get("kit", ""), {}).get("name", "")
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", T.box(T.RAISED, T.LINE, 1, Vector2(12, 3)))
+	var name := K.label(Rules.UNITS[q.type].name + (", " + kit.to_lower() if kit != "" else ""), 17, T.TEXT, "medium")
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(K.row(11, [K.icon("robots" if q.get("kit", "") == "robots" else q.type, 26), K.grow(K.col(3, [K.row(6, [K.grow(name), left_time]), bar])), x]))
+	return box
 
 
 func _cancel(i: int) -> void:
