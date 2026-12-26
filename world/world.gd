@@ -25,6 +25,8 @@ var indoors := false ## Game: the camera is in a closed room of the ship, so the
 var quality := 1
 var parts := {} ## parts of the ship of the player that the game shows or hides: see show_part()
 var isles := {} ## id -> IslandMesh
+var marks := {} ## island id -> Landmarks
+var land: IsleLife ## birds, fires, burnt trees and craters on the islands
 var sea := Sea.new()
 var sky := SkyLight.new()
 var fx := Fx.new()
@@ -129,7 +131,7 @@ func setup(s: Variant) -> void:
 	sim = s
 	if _root:
 		_root.queue_free()
-	_views.clear(); _wrecks.clear(); _hits.clear(); _isl_nodes.clear(); _hidden.clear(); isles.clear()
+	_views.clear(); _wrecks.clear(); _hits.clear(); _isl_nodes.clear(); _hidden.clear(); isles.clear(); marks.clear()
 	_sees_all = false
 	shake = 0.0
 	decks = null
@@ -142,6 +144,9 @@ func setup(s: Variant) -> void:
 		var q := IslandMesh.new(is_)
 		isles[is_.id] = q
 		q.build(_root, _tree_mat)
+		var mark := Landmarks.make(q)
+		marks[is_.id] = mark
+		_root.add_child(mark)
 		var y := q.height(q.cx, q.cz)
 		var cmd := MeshInstance3D.new()
 		cmd.material_override = Models.material()
@@ -174,7 +179,12 @@ func setup(s: Variant) -> void:
 		for x: float in [-9.0, 12.0]:
 			pts.append([Vector3(q.cx + c * (sh + x) + n * 2.2, 5.2, q.cz + n * (sh + x) - c * 2.2), 0xffd79a, 1.4, 0.05, 0, 0])
 		pts.append([pole.position + Vector3(0, 20.7, 0), 0xff4030, 1.2, 0.05, 0, 0.3])
+	for mark: Landmarks in marks.values():
+		pts.append_array(mark.lamps)
 	_root.add_child(_lamp_node(_lamp_mesh(pts)))
+	land = IsleLife.new()
+	_root.add_child(land)
+	land.setup(self)
 	sea.setup(isles.values(), _noise)
 	sync(1.0, 0.0)
 
@@ -324,6 +334,9 @@ func sync(alpha: float, dt: float) -> void:
 			if randf() < 0.3:
 				fx.puff(Vector3(q.x, 0.2, q.z), Vector3.ZERO, 6.0, 1.5, 0xd9eef0, 0.3, 0, Fx.FLAT)
 	_islands(dt)
+	for mark: Landmarks in marks.values():
+		mark.sync(dt, night, cam)
+	land.sync(dt, cam)
 	_shells()
 	wrecks.sync(dt, sim.get("wrecks"), sea, fx, cam)
 
@@ -1008,6 +1021,8 @@ func _near(p: Vector3) -> float: # how strong the camera feels it: 0 to 1
 
 
 func _boom(p: Vector3, s: float) -> void:
+	if land:
+		land.blast(p, s)
 	fx.boom(p, s)
 	if s > 1.5:
 		shake = maxf(shake, minf(1.5, s * 0.3) * _near(p))
