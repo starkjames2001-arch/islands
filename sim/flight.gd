@@ -295,12 +295,13 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 			u.lock = true
 			u.ph = "park"
 			return
-	var more := RefitRules.has(s, u.side, "tanks", 0.0) > 0.0
-	if more != u.more_air:
-		u.more_air = more
+	var tanks: int = c.ship.get("air", 0)
+	if (tanks == 1) != u.more_air or (tanks == 2) != u.most_air:
+		u.more_air = tanks == 1
+		u.most_air = tanks == 2
 		u.refresh_spec()
 		d = u.spec
-	var dt := Sim.DT * CrewRules.deck_rate(s, u) * (1.0 + RefitRules.STORES_RATE * RefitRules.has(s, u.side, "stores", 0.0))
+	var dt: float = Sim.DT * CrewRules.deck_rate(s, u) * c.ship.get("planes", 1.0)
 	u.hp = minf(u.hp_max, u.hp + 7.0 * dt)
 	u.air = minf(d.air, u.air + 8.0 * dt)
 	if d.ammo > 0.0:
