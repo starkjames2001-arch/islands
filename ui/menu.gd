@@ -71,9 +71,9 @@ func open(p: String) -> void:
 	_first = null
 	listen = ""
 	var wide := p in ["controls", "keys"]
-	dim.color = Color(T.BG, 0.9 if wide else 0.0 if ui.mode == "title" else 0.45)
+	dim.color = Color(T.BG, 0.9 if wide else 0.0 if ui.mode == "title" else 0.6 if ui.mode == "end" else 0.95) # the words of a console do not shine through the pause menu
 	shade.visible = not wide
-	shade.reach = 0.74 if p in ["", "leave"] else 0.92
+	shade.reach = 0.74 if p in ["", "leave"] and ui.mode != "end" else 0.92
 	shade.queue_redraw()
 	match p:
 		"settings":
@@ -195,9 +195,19 @@ func _help() -> void:
 func _end() -> void:
 	var o = ui.sim.over if ui.sim else null
 	var win: bool = o != null and o.win
-	_h1("The sea is yours" if win else "Your carrier sank", 68)
-	col.add_child(K.label("You sank the enemy carrier." if win else "The enemy won this war. Scout early, and keep your ship away from gun towers.", 20, T.MUTED))
-	col.add_child(K.gap(18))
+	_h1("The sea is yours" if win else "Your carrier sank", 60)
+	var real: Sim = ui.sim if ui.sim is Sim else null
+	if win or real == null:
+		col.add_child(K.label("You sank the enemy carrier." if win else "The enemy won this war.", 20, T.TEXT))
+	else:
+		var words := WarLog.defeat(real)
+		col.add_child(K.label(words[0], 20, T.TEXT))
+		col.add_child(K.label("Next time: " + Keys.fill(words[1][0].to_lower() + words[1].substr(1)), 18, Color("e8c25a")))
+	col.add_child(K.gap(10))
+	var left := K.col(6)
+	left.size_flags_vertical = SIZE_SHRINK_BEGIN
+	var both := K.row(56, [left])
+	col.add_child(both)
 	if ui.sim:
 		var held := 0
 		for i in ui.sim.islands:
@@ -205,13 +215,47 @@ func _end() -> void:
 		var rows := [["Time", K.clock(o.t if o else ui.sim.t)], ["Islands that you hold", "%d of %d" % [held, ui.sim.islands.size()]], ["Units built", str(int(ui.sim.sides[0].built))], ["Units lost", str(int(ui.sim.sides[0].lost))], ["Enemy units destroyed", str(int(ui.sim.sides[1].lost))]]
 		for r in rows:
 			var h := K.row(0, [K.grow(K.label(r[0], 19, T.MUTED)), K.label(r[1], 24, T.TEXT, "num")])
-			h.custom_minimum_size.x = 420 * maxf(1, T.k)
-			var box := K.col(6, [h, K.line()])
-			box.size_flags_horizontal = SIZE_SHRINK_BEGIN
-			col.add_child(box)
-	col.add_child(K.gap(20))
-	_btn("New war", "take", func(): open("levels"), true)
-	_btn("Main menu", "home", func(): ui.main_menu.emit())
+			h.custom_minimum_size.x = 380 * maxf(1, T.k)
+			left.add_child(K.col(6, [h, K.line()]))
+	left.add_child(K.gap(12))
+	for b: Button in [_btn("New war", "take", func(): open("levels"), true), _btn("Main menu", "home", func(): ui.main_menu.emit())]:
+		col.remove_child(b)
+		left.add_child(b)
+	if real:
+		both.add_child(_war_log(real))
+
+
+## The large moments of the war, and the people who died. It scrolls when it is long.
+func _war_log(s: Sim) -> Control:
+	var list := K.col(5)
+	var row := func(t: float, words: String, color: Color) -> void:
+		var when := K.label(K.clock(t), 18, T.MUTED, "num")
+		when.custom_minimum_size.x = T.u(52)
+		when.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		when.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		list.add_child(K.row(12, [when, K.wrap(words, 18, color)]))
+	list.add_child(K.label("The log of the war", 21, T.ORANGE_HI, "title"))
+	for q in WarLog.moments(s):
+		row.call(q.t, q.text, T.TEXT if q.good else Color("ffb3a6"))
+	if s.over != null:
+		row.call(s.over.t, "You sank the enemy carrier" if s.over.win else "Your ship sank", T.TEXT if s.over.win else Color("ffb3a6"))
+	var dead := WarLog.dead(s)
+	list.add_child(K.gap(4))
+	list.add_child(K.label("Those who did not come back" if not dead.is_empty() else "All your people came back", 21, T.ORANGE_HI, "title"))
+	for q in dead:
+		row.call(q.t, "%s, %s" % [q.name, q.job], T.TEXT)
+	var m := MarginContainer.new() # the bar at the right does not cover the words
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_child(K.grow(list))
+	var scroll := K.scroll(m)
+	scroll.custom_minimum_size = Vector2(520 * maxf(1, T.k), 0)
+	scroll.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, size.y - 60.0 - T.u(190))
+	list.minimum_size_changed.connect(fit)
+	resized.connect(fit)
+	scroll.tree_exiting.connect(func() -> void: resized.disconnect(fit))
+	fit.call_deferred()
+	return scroll
 
 
 # ---------- settings ----------

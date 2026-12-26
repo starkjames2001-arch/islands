@@ -182,7 +182,9 @@ func to_title() -> void:
 
 func start(level: String) -> void:
 	demo = false
-	_use(Sim.new(level, randi() % 1000000 + 1))
+	var war := Sim.new(level, randi() % 1000000 + 1)
+	Setup.raid(war)
+	_use(war)
 	_begin()
 	ui.opening.show_card()
 

@@ -145,6 +145,8 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 	var blow := dmg # without the plates
 	if e.type == "carrier":
 		dmg = RefitRules.armour(s, e, dmg)
+		if e.side == 0:
+			WarLog.hurt(s, from, dmg)
 	if at != null or from != null and from.hand != null:
 		s.emit("hit", {"id": e.id, "dead": e.hp <= dmg})
 	if from != null and from.type == "carrier" and from.hand != null and e.kind != "missile" and s.sides[from.side].crew != null:

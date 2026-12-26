@@ -5,7 +5,9 @@ extends RefCounted
 
 ## text: one sentence with the key. why: the reason, one short sentence. isle: an island to point at. slot: a place of the ship, with a mark
 ## on the way to it. done: a test on the war. In place of text, when the player is there: near (at the place), panel (its panel is open),
-## or the name of a station. wait: this step stands aside until the test is false, and the goals go on without it. It comes one time, for MOST seconds.
+## or the name of a station. wait: this step stands aside until the test is false, and the goals go on without it. It comes one time.
+## most: after so many seconds on the screen the goals go on without it (a step with wait: MOST).
+## The words can change: a lost island, tanks on their way, the autopilot, an enemy who stops the work. See _tell().
 var steps: Array[Dictionary] = []
 var now := 0 ## the step of the main line. The one on the screen is `id`: a step that stood aside comes before it
 var id := ""
@@ -14,10 +16,12 @@ var why := ""
 var isle := ""
 var slot := ""
 var _later: Array[Dictionary] = [] ## steps that stand aside
-var _began := {} ## id of such a step -> time when it came on the screen
+var _began := {} ## id of a step -> time when it came on the screen
 var _new := true
 
 const MOST := 180.0
+const COUNT := 300.0 ## the last seconds of the shield stand in the goal
+const LESSONS := ["cinder", "foundry", "saltmarsh"]
 const AIM := "War: take Kettle, then sink the enemy carrier"
 
 
@@ -27,8 +31,10 @@ func _init() -> void:
 	var fits := RefitRules.ITEMS.values().filter(func(d: Dictionary) -> bool: return "room" in d.fits).map(func(d: Dictionary) -> String: return d.name.to_lower())
 	var any := "%s or %s" % [", ".join(fits.slice(0, -1)), fits[-1]]
 	steps = [
+		{"id": "raid", "text": "An enemy gunboat comes. Press {to_weapons} and fire", "weapons": "Turn to the enemy gunboat and hold the click to fire", "why": "It shoots at your ship. Your deck gun shoots farther", "most": MOST,
+			"done": func(u: Ui) -> bool: return not _raid(u)},
 		{"id": "room", "text": "Press {to_ship} to clear the %s" % small, "bridge": "Walk to the %s. Follow the orange mark" % small, "ship": "Click %s, then click Clear the scrap" % room,
-			"why": "Your ship is a wreck. You need free places to build", "slot": "port_room",
+			"why": "Your ship needs repair, and free places for new things", "slot": "port_room",
 			"done": func(u: Ui) -> bool: return _skip(u) or u.view.get("slot_near", "") == "port_room" or _state(u, "port_room") != "junk" or _job(u, "port_room")},
 		{"id": "clear", "text": "Press {to_ship} to clear the %s" % small, "bridge": "Go to the %s and clear the scrap" % small, "near": "Press {use}, then clear the scrap", "panel": "Click Clear the scrap", "ship": "Click %s, then click Clear the scrap" % room,
 			"why": "Your engineers do the work alone. The scrap gives %d Steel" % RefitRules.CLEAR.steel, "slot": "port_room",
@@ -52,16 +58,21 @@ func _init() -> void:
 		{"id": "wreck", "text": "A wreck at sea gives Steel. Find it on the map (key {to_map})", "map": "Right click the wreck. Your ship sails there and takes the Steel", "why": "The ship stops next to it for %d seconds. Then the Steel is on board" % SalvageRules.TIME,
 			"done": func(u: Ui) -> bool: return u.refit() == null or u.refit().found > 0 or _own(u, "foundry"),
 			"wait": func(u: Ui) -> bool: return u.wrecks().is_empty()},
-		{"id": "next", "text": "Build one more thing on your ship: press {to_ship}", "ship": "Click a free place and choose what to build", "why": "An empty place does nothing. More guns, plates or a better radar: you choose",
-			"done": func(u: Ui) -> bool: return _own(u, "foundry") or u.refit() == null or _built(u) >= 2},
 		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "hangar": "Click Tank to build 2 more tanks", "why": "Foundry has a gun tower. A larger group wins the fight",
 			"done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
 		{"id": "scout", "text": "Open the map (key {to_map}) and scout Foundry", "map": "Click Foundry, then click Scout it", "why": "The scout plane shows you the guns before your tanks go", "isle": "foundry",
 			"done": func(u: Ui) -> bool: return u.sim.island("foundry").known != null or _own(u, "foundry")},
+		{"id": "drive", "text": "Your tanks reach Foundry. Drive one yourself: press {to_vehicles}", "vehicles": "Drive with {forward}, {left}, {back}, {right}. Aim with the mouse, click to fire", "why": "If you like: the tanks also fight alone", "most": 45.0,
+			"done": func(u: Ui) -> bool: return _own(u, "foundry") or u.used.has("tank"),
+			"wait": func(u: Ui) -> bool: return not _tank_at(u, "foundry", 230.0)},
 		{"id": "foundry", "text": "Take Foundry", "map": "Take Foundry: click it, then click Send tanks", "why": "Steel there unlocks the heavy gun and missiles", "isle": "foundry",
 			"done": func(u: Ui) -> bool: return _own(u, "foundry")},
-		{"id": "pump2", "text": "Build a supply depot on Foundry", "why": "Its boat brings Steel. Steel builds units, buildings and your ship", "isle": "foundry",
+		{"id": "pump2", "text": "Build a supply depot on Foundry", "why": "Its boat brings Steel. Steel builds units, buildings and your ship", "isle": "foundry", "most": 300.0,
 			"done": func(u: Ui) -> bool: return _pump(u, "foundry")},
+		{"id": "tower", "text": "The enemy will come back. Build a gun tower on Foundry", "map": "Click Foundry and build a gun tower. The enemy will come back", "why": "A gun tower holds the island while your tanks are away", "isle": "foundry", "most": MOST,
+			"done": func(u: Ui) -> bool: return _gun(u, "foundry") or not _own(u, "foundry") and _long(steps[_at("pump2")], u)},
+		{"id": "next", "text": "Build one more thing on your ship: press {to_ship}", "ship": "Click a free place and choose what to build", "why": "Steel from Foundry unlocks the heavy gun and missiles. You choose", "most": 240.0,
+			"done": func(u: Ui) -> bool: return u.refit() == null or _built(u) >= 2},
 		{"id": "farm", "text": "Take Saltmarsh and build a supply depot", "why": "People join you there: more Manpower for tanks and planes", "isle": "saltmarsh",
 			"done": func(u: Ui) -> bool: return _own(u, "saltmarsh") and _pump(u, "saltmarsh")},
 		{"id": "six", "text": "Hold 6 islands", "why": "Kettle has many guns. More islands give you the goods for a strong attack",
@@ -76,7 +87,7 @@ func _init() -> void:
 func reset() -> void:
 	now = 0
 	_later.clear()
-	_began.clear()
+	_began = {}
 	_new = true
 	id = ""
 	text = ""
@@ -86,13 +97,19 @@ func reset() -> void:
 
 
 func update(u: Ui) -> void:
-	if _new: # a loaded war with a supply depot: the player knows the list
+	if _new:
 		_new = false
-		if u.sim.buildings.any(func(b: Ent) -> bool: return b.side == 0 and b.type == "pump"):
-			u.used["supplies"] = true
+		_remember(u)
+	_drives(u)
+	var open: bool = not u.sim.shielded(u.sim.sides[1].carrier)
+	if open: # the last battle does not wait for the lessons
+		now = _at("sink")
+		_later.clear()
+	elif steps[now].id == "sink": # Kettle is lost again
+		now = _at("kettle")
 	for i in range(now, steps.size()):
 		now = i
-		if steps[i].done.call(u):
+		if steps[i].done.call(u) or not steps[i].has("wait") and _long(steps[i], u):
 			continue
 		if not steps[i].has("wait"):
 			break
@@ -100,20 +117,94 @@ func update(u: Ui) -> void:
 			_later.append(steps[i])
 	var s := steps[now]
 	for one: Dictionary in _later.duplicate():
-		if one.done.call(u) or u.sim.t - _began.get(one.id, u.sim.t) > MOST:
+		if one.done.call(u) or _long(one, u):
 			_later.erase(one)
 		elif s == steps[now] and not one.wait.call(u):
 			s = one
-			_began.get_or_add(one.id, u.sim.t)
-	text = Keys.fill(words(s, u))
+	_began.get_or_add(s.id, u.sim.t)
 	why = s.why
 	isle = s.get("isle", "")
 	slot = s.get("slot", "")
-	if s.id == "six":
-		text += ". You have %d" % _held(u)
+	text = Keys.fill(_tell(s, u))
+	var left := WarLog.left(u.sim) if u.sim is Sim else -1.0
+	if left > 0.0 and left <= COUNT:
+		text += ". Its shield fails in %s" % UiKit.clock(left) if s.id == "kettle" else ". Enemy shield fails in %s" % UiKit.clock(left)
 	if s.id != id and id != "" and u.sim.t > 1:
 		u.sound.emit("ready")
 	id = s.id
+	if u.sim is Sim: # for the save
+		u.sim.notes = {"step": steps[now].id, "later": _later.map(func(q: Dictionary) -> String: return q.id), "began": _began, "used": u.used}
+
+
+## A loaded war: the step from the save. A war from before 0.9 has none: then the islands that were taken show the place.
+func _remember(u: Ui) -> void:
+	var notes = u.sim.get("notes")
+	if notes is Dictionary and notes.has("step"):
+		now = maxi(0, _at(notes.step))
+		for one: Dictionary in steps:
+			if one.id in notes.get("later", []):
+				_later.append(one)
+		_began = notes.get("began", {})
+		u.used.merge(notes.get("used", {}))
+		return
+	if u.sim.buildings.any(func(b: Ent) -> bool: return b.side == 0 and b.type == "pump"): # the player knows the list
+		u.used["supplies"] = true
+	for i in LESSONS.size():
+		if _own(u, LESSONS[i]) or _lost(u, LESSONS[i]):
+			now = _at(["pump", "pump2", "farm"][i])
+	if _held(u) >= 4:
+		now = _at("six")
+
+
+func _at(step: String) -> int:
+	return steps.find_custom(func(q: Dictionary) -> bool: return q.id == step)
+
+
+## This step was on the screen long enough.
+func _long(s: Dictionary, u: Ui) -> bool:
+	return (s.has("most") or s.has("wait")) and u.sim.t - _began.get(s.id, u.sim.t) > s.get("most", MOST)
+
+
+## The words for what the war shows now. It can also change `isle` and `why`.
+func _tell(s: Dictionary, u: Ui) -> String:
+	if s.id == "sail" and u.view.get("autopilot", "") == u.sim.island(isle).name:
+		return "Your ship sails to %s. Wait, or look around" % u.sim.island(isle).name
+	if s.id == "drive" and u.mode == "vehicles":
+		var unit = u.view.get("driven")
+		if unit == null or unit.type != "tank":
+			return "Press {next} until you drive a tank"
+	var more := ""
+	if s.id == "six":
+		more = ". You have %d" % _held(u)
+		var gone: Array[String] = WarLog.gone(u.sim) if u.sim is Sim else ([] as Array[String])
+		if not gone.is_empty():
+			isle = gone[-1]
+			more = ". You hold %d of 6 islands" % _held(u)
+	if isle == "" or s.id == "sail":
+		return words(s, u) + more
+	var at: Object = u.sim.island(isle)
+	if at.owner != 0:
+		var way := _tanks(u).filter(func(one: Ent) -> bool: return _goes_to(u, one, isle))
+		if way.any(func(one: Ent) -> bool: return not one.aboard and Rules.dist(one.x, one.z, at.x, at.z) < at.r):
+			return "Your tanks are on %s. Wait until it is yours" % at.name + more
+		if not way.is_empty():
+			return ("Your tanks swim to %s" if u.mode == "map" else "Your tanks swim to %s. You see them on the map (key {to_map})") % at.name + more
+		if _tanks(u).is_empty():
+			why = "Only tanks can take %s" % at.name
+			return ("Click Tank to build new tanks" if u.mode == "hangar" else "You have no tanks. Build some in the hangar: press {to_hangar}") + more
+		if _lost(u, isle):
+			why = "The enemy took it from you. Send more tanks than before"
+			return ("Take %s back: click it, then click Send tanks" if u.mode == "map" else "Take %s back: open the map (key {to_map}) and send tanks") % at.name + more
+		if s.id == "cinder" and at.owner == 1 and at.known == 1:
+			why = "The enemy holds it now. Send all your tanks"
+	elif s.id in ["pump", "pump2", "farm", "tower"]:
+		var foe: Ent = u.sim.besieger(at, 0) if u.sim is Sim else null
+		if foe != null:
+			why = "Nobody can build while enemies are near"
+			return "An enemy %s is near %s. Send your %s" % [foe.spec.low_name, at.name, "gunboat" if foe.type == "gunboat" else "tanks"]
+		if s.id == "farm":
+			return "Build a supply depot on %s" % at.name
+	return words(s, u) + more
 
 
 ## The words that fit to the place where the player is now.
@@ -170,3 +261,49 @@ func _held(u: Ui) -> int:
 		if i.owner == 0:
 			n += 1
 	return n
+
+
+## The gunboat of the first minute still comes.
+func _raid(u: Ui) -> bool:
+	var boat = u.sim.get("raid")
+	return boat is int and boat > 0 and u.sim.by_id.has(boat)
+
+
+## The enemy, or nobody, has an island now that was ours.
+func _lost(u: Ui, one: String) -> bool:
+	return u.sim is Sim and one in WarLog.gone(u.sim)
+
+
+func _gun(u: Ui, one: String) -> bool:
+	return u.sim.buildings.any(func(b: Ent) -> bool: return b.island == one and b.type == "tower" and b.side == 0)
+
+
+## All tanks of the player, also those that still wait in the ship.
+func _tanks(u: Ui) -> Array[Ent]:
+	var out: Array[Ent] = []
+	var c := u.carrier()
+	for one: Ent in u.sim.units + c.bay + c.out:
+		if one.side == 0 and one.type == "tank" and one not in out:
+			out.append(one)
+	return out
+
+
+func _goes_to(u: Ui, tank: Ent, one: String) -> bool:
+	if tank.squad != "" and u.sim is Sim:
+		var q: Squad = u.sim.squads.of(tank)
+		return q != null and q.kind == "attack" and q.island == one
+	return ([tank.order] + tank.next).any(func(o: Dictionary) -> bool: return o.get("t", "") == "take" and o.get("island", "") == one)
+
+
+## A tank with a gun is outside and near this island.
+func _tank_at(u: Ui, one: String, d: float) -> bool:
+	var i: Object = u.sim.island(one)
+	return _tanks(u).any(func(q: Ent) -> bool: return not q.aboard and q.kit != "robots" and Rules.dist(q.x, q.z, i.x, i.z) < d)
+
+
+## He knows how to drive after 10 seconds in a tank.
+func _drives(u: Ui) -> void:
+	var unit = u.view.get("driven")
+	if u.mode == "vehicles" and unit is Ent and unit.type == "tank":
+		if u.sim.t - _began.get_or_add("in a tank", u.sim.t) > 10.0:
+			u.used["tank"] = true
