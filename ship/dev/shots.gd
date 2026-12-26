@@ -44,6 +44,7 @@ const SHOTS := { ## name: [feet, place to look at (height over the floor), angle
 	"bridge": [Vector3(-41.7, 21.4, 2.6), Vector3(-31, 1.35, -0.6), 72],
 	"bridge_back": [Vector3(-32.4, 21.4, 0.2), Vector3(-44.5, 1.4, 1.4), 72],
 	"bridge_front": [Vector3(-31.8, 21.4, 2.0), Vector3(-10, -3.0, 0), 72],
+	"dock_sign": [Vector3(-11.0, 2.4, 2.6), Vector3(-8.5, 2.2, 5.6), 72], "roof_sign": [Vector3(-40.4, 21.4, -2.6), Vector3(-44.4, 1.7, -3.4), 72],
 	"helm": ["helm"], "weapons_eye": ["weapons"], "vehicles_eye": ["vehicles"],
 }
 var sim: Sim

@@ -41,6 +41,8 @@ Pictures without the rooms: `ship/dev/people.tscn` and `ship/dev/figures.tscn`.
 - Hull and house are thin and only look to the outside. The test `test_model_leaves_the_rooms_free` checks that nothing goes through a room.
 - `CargoShip.blocks("main" / "flight" / "bow")` = where people cannot walk.
 - Side doors: x -22 and 2, 8.4 m wide, y 2.5 to 7.4. `Ent.doors[i] > sim.t` = open. `Ent.ride` = a unit on the ramp, or an aircraft that goes straight up or down.
+- What stands in the places of shipbuilding (`ShipSlots`) is not in `CargoShip`: `RefitDecks` shows it with the shapes of `RefitModels`, made in worker threads. A shape never leaves the box of its place. Signs: `RefitSign`. Wrecks at sea: `SeaWrecks`. Pictures: `gshot . res://world/dev/refit.tscn -- <folder> [names]`, the names are in world/dev/refit.gd.
+- The numbers of the two deck guns are in `AimRules.DECK_GUNS`, those of the models in `RefitModels`. A test compares them.
 - The deck gun turns 117 degrees to each side. Behind that `AimRules.no_shot` stops it: "Blocked by the ship".
 
 ## Inside: how it works

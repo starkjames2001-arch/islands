@@ -160,6 +160,67 @@ func test_model_leaves_the_rooms_free() -> void:
 			t.check(bad == 0, "%s: %d triangles in the room %s, for example at %s" % [part, bad, id, where])
 
 
+## Each thing in each state stays in the box of its place, and out of the rooms.
+func test_refit_models_stay_in_their_boxes() -> void:
+	for slot: String in RefitModels.OUTSIDE:
+		var kind: String = RefitRules.SLOTS[slot].kind
+		var texts := ["empty||0", "junk||0", "junk||1", "locked||0", "locked||1"]
+		for item: String in RefitRules.ITEMS:
+			if kind in RefitRules.ITEMS[item].fits:
+				for look: String in ["ok", "bad", "wreck", "fix"]:
+					texts.append("%s|%s|0" % [look, item])
+				for n in 4:
+					texts.append("build|%s|%d" % [item, n])
+		var box := ShipSlots.aabb(slot).grow(0.01)
+		for text: String in texts:
+			var k := RefitModels.make(slot + "|" + text)
+			t.check(k.pos.size() > 0 or slot == "hull" and text.contains("|0"), "%s %s: there is a model" % [slot, text])
+			var lo := Vector3.INF
+			var hi := -Vector3.INF
+			for p in k.pos:
+				lo = lo.min(p)
+				hi = hi.max(p)
+			t.check(k.pos.is_empty() or box.has_point(lo) and box.has_point(hi), "%s %s: %s to %s" % [slot, text, lo, hi])
+			if slot == "hull":
+				var bad := 0
+				for p in k.pos: # nothing on the skin goes through it, and the side doors can open
+					bad += int(absf(p.z) < CargoShip.half(p.x, p.y) - 0.4 and p.y < 9.0)
+					for x: float in Rules.deck(0).doors:
+						bad += int(absf(p.x - x) < CargoShip.DOOR and p.y > CargoShip.DOOR_Y0 - 0.2 and p.y < CargoShip.DOOR_Y1)
+				t.check(bad == 0, "hull %s: %d points in the way" % [text, bad])
+
+
+## The boxes of the places are solid, and the player can walk to each place where he chooses.
+func test_refit_places_can_be_reached() -> void:
+	var from := {"main_deck": Vector3(-4, ShipPlan.MAIN, 0), "bow": Vector3(28, ShipPlan.BOW, 4), "flight_deck": Vector3(0, ShipPlan.FLIGHT, 9.8)}
+	for slot: String in RefitModels.OUTSIDE:
+		var at: Dictionary = ShipSlots.AT[slot]
+		if not from.has(at.room):
+			continue
+		var stand := Vector3(at.stand[0], from[at.room].y, at.stand[1])
+		t.check(ShipWalk.clear(stand), "%s: somebody can stand at %s" % [slot, stand])
+		var ahead := stand
+		for i in 40:
+			ahead = ShipWalk.move(ahead, Vector2.from_angle(at.stand[2]) * 0.1)
+		t.check(not ShipSlots.rect(slot).has_point(Vector2(ahead.x, ahead.z)), "%s is solid" % slot)
+	# to the mount at the bow: between the stairs and the gun
+	var p := Vector3(28, ShipPlan.BOW, -1.0)
+	for goal: Vector2 in [Vector2(32.0, -4.1), Vector2(33.6, -4.5), Vector2(35.0, -4.7)]:
+		for i in 60:
+			p = ShipWalk.move(p, (goal - Vector2(p.x, p.z)).limit_length(0.2))
+		t.check(goal.distance_to(Vector2(p.x, p.z)) < 0.1, "the way to the bow mount: %s, want %s" % [p, goal])
+
+
+## The numbers of the rules and the turrets of the models are the same.
+func test_deck_guns() -> void:
+	for item: String in AimRules.DECK_GUNS:
+		var hi := -INF
+		for p in RefitModels.gun_head(item).pos:
+			hi = maxf(hi, p.x)
+		t.near(hi, AimRules.DECK_GUNS[item].long, 0.05, "the barrel of the " + item)
+		t.check(RefitModels.foot_of(item) > 0.3, "it stands on something")
+
+
 ## People who walk from point to point do not run into the things on the decks.
 func test_ways_on_deck_are_free() -> void:
 	var floors := {ShipPlan.MAIN: "main", ShipPlan.BOW: "bow", ShipPlan.FLIGHT: "flight"}

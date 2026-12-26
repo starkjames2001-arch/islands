@@ -142,8 +142,8 @@ const LANDINGS := [
 ## Things on the open decks that nobody can walk through: room -> rects
 const DECK_SOLID := {
 	"main_deck": [
-		Rect2(-29.6, -9.85, 6, 2.5), Rect2(-22.4, -9.85, 6, 2.5), Rect2(-15.6, -9.85, 12, 2.5), Rect2(0.6, -9.85, 6, 2.5), Rect2(7.4, -9.85, 6, 2.5), Rect2(14, -9.85, 6, 2.5),
-		Rect2(-27.8, 7.35, 6, 2.5), Rect2(-21, 7.35, 12, 2.5), Rect2(-5.6, 7.35, 6, 2.5), Rect2(1, 7.35, 6, 2.5), Rect2(11.4, 7.35, 6, 2.5), # containers
+		Rect2(-29.6, -9.85, 6, 2.5), Rect2(-22.4, -9.85, 6, 2.5), Rect2(14, -9.85, 6, 2.5), Rect2(-27.8, 7.35, 6, 2.5), Rect2(-5.6, 7.35, 6, 2.5), Rect2(11.4, 7.35, 6, 2.5), # containers
+		Rect2(-15.6, -9.85, 12, 2.5), Rect2(-21, 7.35, 12, 2.5), Rect2(0.6, -9.85, 12.8, 2.5), Rect2(1, 7.35, 9.6, 2.5), # the bays of ShipSlots, in every state
 		Rect2(-22.3, -5.8, 2.6, 2.4), Rect2(-14.2, 4.2, 2.4, 1.6), Rect2(-8.5, -5.9, 4, 1.4), Rect2(-0.5, 4.3, 1.8, 1.8), Rect2(5.7, -5.9, 1.8, 1.8), Rect2(8, 4.1, 3.2, 1.8), Rect2(16.3, 4, 2.6, 2.4), Rect2(12.4, -5.8, 3.6, 1.6), Rect2(-29.9, -6.5, 1.8, 2.2), Rect2(-30, 3.7, 1.6, 1.8), # CargoShip.THINGS
 	],
 	"flight_deck": [

@@ -9,6 +9,7 @@ class MockIsland:
 
 class MockSide:
 	var carrier: Ent
+	var refit: ShipRefit
 
 var t := 0.0
 var over: Variant = null
@@ -18,6 +19,7 @@ var buildings: Array[Ent] = []
 var missiles: Array[Ent] = []
 var torps: Array[Ent] = []
 var noise := []
+var wrecks := []
 var islands := []
 var by_id := {}
 var sky := "clear"
