@@ -357,7 +357,7 @@ func _play() -> void:
 	await tap(KEY_ESCAPE)
 	await settle("pause")
 	await shot("pause")
-	want(FileAccess.file_exists(Game.SAVE_FILE), "saved")
+	want(FileAccess.file_exists(Game.save_file), "saved")
 	var t := g.sim.t
 	g.ui.main_menu.emit()
 	await settle("title")
