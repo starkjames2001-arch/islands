@@ -1,6 +1,6 @@
 extends Node
 ## Plays the start of a war with real key and mouse events, checks the state, and saves pictures.
-## gshot . res://main/dev/play.tscn -- <folder> [parts, for example title,helm,map]. Also runs headless, without pictures.
+## gshot . res://main/dev/play.tscn -- <folder> [parts, for example title,helm,map]. Also runs headless, without pictures. Faster with --fixed-fps 60.
 
 var g: Game
 var folder := "/tmp/w/play"
@@ -21,6 +21,7 @@ func _ready() -> void:
 	g = Game.new()
 	g.auto_pause = false
 	add_child(g)
+	RenderingServer.render_loop_enabled = false # only the pictures are drawn, see shot()
 	await _play()
 	print("bad: ", bad)
 	get_tree().quit(1 if bad else 0)
@@ -47,9 +48,11 @@ func war(seconds: float) -> void:
 func shot(name: String) -> void:
 	if headless or parts.size() and not parts.has(name.get_slice("_", 0)):
 		return
+	RenderingServer.render_loop_enabled = true
 	await frames(6)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, name])
+	RenderingServer.render_loop_enabled = false
 
 
 func tap(k: Key) -> void:
@@ -95,18 +98,109 @@ func settle(mode: String) -> void:
 	want(g.mode == mode, "mode " + mode)
 
 
+## Walks with the keys along the points of the plan. Returns false if it stops on the way.
+func walk(to: String, run := true) -> bool:
+	if not headless: # the way itself is checked without pictures, that is much faster
+		g.feet = ShipPlan.POINTS[to]
+		await frames(3)
+		return true
+	var from := ""
+	var least := INF
+	for id: String in ShipPlan.POINTS:
+		var d := g.feet.distance_to(ShipPlan.POINTS[id]) + (0.0 if ShipPlan.room_at(ShipPlan.POINTS[id]) == g.inside.here else 100.0)
+		if d < least:
+			least = d
+			from = id
+	if run:
+		await hold(KEY_SHIFT, true)
+	await hold(KEY_W, true)
+	var ok := true
+	for id: String in ShipPlan.way(from, to):
+		var p: Vector3 = ShipPlan.POINTS[id]
+		var n := 0
+		while Vector2(p.x - g.feet.x, p.z - g.feet.z).length() > 0.35 and n < 2400:
+			g.yaw = atan2(p.z - g.feet.z, p.x - g.feet.x)
+			await get_tree().process_frame
+			n += 1
+		if n >= 2400 or absf(p.y - g.feet.y) > 0.3:
+			print("     stops before %s at %s" % [id, g.feet])
+			ok = false
+			break
+	await hold(KEY_W, false)
+	await hold(KEY_SHIFT, false)
+	await frames(3)
+	return ok
+
+
+## Looks from the feet to a place: x, height over the floor, z
+func face(x: float, up: float, z: float) -> void:
+	var d := Vector3(x - g.feet.x, up - Bridge.EYE, z - g.feet.z)
+	g.yaw = atan2(d.z, d.x)
+	g.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	await frames(3)
+
+
+## Goes to a console in another room, uses it, and comes back to the same place.
+func use(i: int, mode: String) -> void:
+	var c: Array = ShipPlan.CONSOLES[i]
+	g.feet = Vector3(c[2], ShipPlan.ROOMS[c[0]].y, c[3])
+	await face(c[2] + cos(c[4]) * 0.9, 1.2, c[3] + sin(c[4]) * 0.9)
+	var p := g.feet
+	want(g.near == c[1], "%s: the player looks at the console %s" % [c[0], g.near])
+	await shot("walk_near%d" % i)
+	await tap(KEY_E)
+	await settle(mode)
+	await shot("walk_use%d" % i)
+	await tap(KEY_E)
+	await settle("bridge")
+	want(g.feet.distance_to(p) < 0.1, "stands in the %s again" % c[0])
+
+
+func _aboard() -> void:
+	want(await walk("st_bridge"), "through the door of the bridge")
+	want(g.inside.here == "stairs", "in the stairs: " + g.inside.here)
+	want(await walk("engine_room"), "to the engine room")
+	want(g.ui.view.get("room", "") == "Engine room", "the name of the room: " + g.ui.view.get("room", ""))
+	await face(-34, 0.8, -2.5)
+	await shot("walk_engine")
+	await use(0, "engine")
+	want(await walk("hangar"), "to the hangar")
+	await face(9, 1.2, -5)
+	await shot("walk_hangar")
+	await use(1, "hangar")
+	want(await walk("gun_room"), "to the gun room")
+	await face(35, 1.4, 0)
+	await shot("walk_guns")
+	await use(2, "weapons")
+	want(await walk("bow"), "to the bow")
+	await face(36, 1.4, -4)
+	await shot("walk_bow")
+	want(await walk("flight_mid"), "to the flight deck, over the open stairs")
+	await face(-30, 5, 0)
+	await shot("walk_flight")
+	want(await walk("mess"), "to the mess")
+	await use(5, "crew")
+	await tap(KEY_4) # a key takes the player to the station at once, and then he is back on the bridge
+	await settle("weapons")
+	await tap(KEY_E)
+	await settle("bridge")
+	want(g.inside.here == "bridge", "back on the bridge: " + g.inside.here)
+
+
 func _play() -> void:
 	await frames(5)
-	await war(30)
+	await war(5 if parts == ["walk"] else 30)
 	await shot("title")
 	g.start("easy")
 	await settle("bridge")
 	await shot("bridge")
+	if parts == ["walk"]: # only the rooms of the ship
+		await _aboard()
+		return
 	# walk to the helm with the keys, and use it
 	g.yaw = 0.0
 	await hold(KEY_W, true)
-	var end := Time.get_ticks_msec() + 8000
-	while Time.get_ticks_msec() < end:
+	for n in 600:
 		await frames(1)
 		if g.near == "helm":
 			break
@@ -164,6 +258,9 @@ func _play() -> void:
 	await tap(KEY_7)
 	await settle("crew")
 	await shot("crew")
+	await tap(KEY_E)
+	await settle("bridge")
+	await _aboard()
 	await tap(KEY_4)
 	await settle("weapons")
 	await shot("weapons")
@@ -233,6 +330,7 @@ func _play() -> void:
 	want(u.order.t != "move" or u.back, "B brings the plane home: %s" % u.order.t)
 	await tap(KEY_ESCAPE)
 	await settle("bridge")
+	g.feet = ShipPlan.POINTS.hangar
 	await tap(KEY_ESCAPE)
 	await settle("pause")
 	await shot("pause")
@@ -243,6 +341,7 @@ func _play() -> void:
 	g.ui.continue_saved.emit()
 	await settle("bridge")
 	want(absf(g.sim.t - t) < 1.0, "loaded the same war")
+	want(g.feet.distance_to(ShipPlan.POINTS.hangar) < 0.1, "stands in the hangar again")
 	# the end
 	g.sim.over = {"win": true, "t": g.sim.t}
 	await frames(4)

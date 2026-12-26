@@ -11,7 +11,7 @@ const MAKERS := {
 	"gun_room": preload("res://ship/rooms/guns.gd"), "bow": preload("res://ship/rooms/guns.gd"), "main_deck": preload("res://ship/rooms/guns.gd"),
 }
 const PEOPLE := 1 << 19 ## render layer for people: the lamps of all rooms and the sun shine on it
-const PARTS := ["shell", "house", "hull_sides"] ## parts of the model of the ship that cut through the rooms
+const PARTS := ["shell", "house", "hull_sides", "dock"] ## parts of the model of the ship that cut through the rooms. dock: what a look through an open side door shows
 const HOUSE := ["bridge", "radar", "captain", "cabins", "mess", "sick_bay", "workshop", "passage", "stairs"] ## rooms in the white house at the back
 const FAR := 26.0 ## from an open deck, a room further away is not shown through its door
 const SCALE := 0.85 ## of the units in the hangar
@@ -102,11 +102,14 @@ func dark_layers() -> int:
 
 
 ## The names of the parts of the ship model that are in the way when somebody stands here.
-static func hidden_parts(id: String) -> PackedStringArray:
-	if not ShipPlan.closed(id): return PackedStringArray()
-	if id == "bridge": return PackedStringArray(["shell"])
-	if id in HOUSE: return PackedStringArray(["shell", "house"])
-	return PackedStringArray(PARTS)
+## visible: the ids of the rooms that he sees.
+static func hidden_parts(id: String, visible: Array = []) -> PackedStringArray:
+	var out := PackedStringArray(["dock"])
+	if ShipPlan.closed(id):
+		if id == "bridge" or "bridge" in visible or id in HOUSE: out.append("shell")
+		if id in HOUSE and id != "bridge": out.append("house")
+		if id not in HOUSE: out.append("hull_sides")
+	return out
 
 
 ## In rooms without a view of the sky the light between the lamps is warm and always the same. Call it after World.sync().
@@ -122,14 +125,17 @@ func tint(env: Environment) -> void:
 func sync(dt: float, state: Dictionary) -> void:
 	time += dt
 	var on: bool = state.get("on", true)
-	visible = on or not rooms.has("bow")
 	for q: Room in rooms.values(): # the models that are ready, one in each picture
 		if q.task >= 0 and WorkerThreadPool.is_task_completed(q.task):
 			_finish(q)
 			break
 	_look_in -= dt
-	if on: rooms_near(state.get("at", Vector3.ZERO))
-	else: _show([] as Array[String])
+	if on:
+		rooms_near(state.get("at", Vector3.ZERO))
+	else:
+		var decks: Array[String] = []
+		if state.get("decks", false): decks.append("bow")
+		_show(decks)
 	if _look_in < 0.0 and sim:
 		_look_in = 0.4
 		if on: _park()

@@ -667,7 +667,7 @@ func console(name: String, screen: String, w: float, tall: float, a := 0.62) -> 
 	k.xf = side * t
 	k.block(Vector3(w + 0.22, tall + 0.22, 0.1), Vector3(0, 0, -0.06), DARK)
 	k.xf = o
-	k.box(0.3, 0.2, w * 0.5, 0.95, 0.86, 0, DARK)
+	k.box(0.2, 0.14, w * 0.5, 1.04, 0.86, 0, DARK)
 	_screen(screen, t, w, tall, 640)
 	_keys(panel(Vector3(0.7, 0.9, -w * 0.28), 1.35), 6, 2, 0.06, 0.06)
 	_keys(panel(Vector3(0.7, 0.9, w * 0.28), 1.35), 6, 2, 0.06, 0.06)

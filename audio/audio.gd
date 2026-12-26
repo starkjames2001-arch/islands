@@ -59,6 +59,8 @@ var _pick := 0.0
 var _ping := 0.0
 var _thunder := 12.0
 var _alarm := false
+var _near := 0.0 ## the engine room
+var _open := 0.0 ## on an open deck
 var _foot := 0.0
 var _foot_i := 0
 
@@ -139,7 +141,7 @@ func thunder(near := 0.5) -> void:
 	at("thunder", listener.origin + Vector3(cos(a), 0.3, sin(a)) * lerpf(1500.0, 300.0, near), lerpf(-6.0, 3.0, near))
 
 
-## state: {inside: bool, gas, alarm: bool, walk: speed of the player on foot in m/s, paused: bool, rain, wind: 0..1 or missing (then from the weather)}
+## state: {inside: bool, deck: on an open deck, engine: 0..1 how near the engine of the ship is, gas, alarm: bool, walk: speed of the player on foot in m/s, paused: bool, rain, wind: 0..1 or missing (then from the weather)}
 func sync(dt: float, ear: Transform3D, state: Dictionary) -> void:
 	listener = ear
 	if not is_inside_tree(): return
@@ -162,9 +164,11 @@ func sync(dt: float, ear: Transform3D, state: Dictionary) -> void:
 	var low := clampf(1.1 - ear.origin.y / 700.0, 0.12, 1.0) # high above the sea it is quiet
 	var sky := _weather(state)
 	var on := 0.0 if paused or sim == null else 1.0
-	_bed("ship", dt, on * away * (0.13 + 0.19 * fast) * lerpf(0.8, 1.0, _in), 0.78 + 0.5 * fast)
+	_near = move_toward(_near, state.get("engine", 0.0), dt * 1.5)
+	_open = move_toward(_open, 1.0 if state.get("deck", false) else 0.0, dt * 2.0)
+	_bed("ship", dt, on * away * (0.13 + 0.19 * fast) * lerpf(0.8, 1.0, _in) * (1.0 + 1.6 * _near), 0.78 + 0.5 * fast)
 	_bed("sea", dt, on * low * (0.17 + 0.24 * sky.y + 0.09 * fast * away), 1.0)
-	_bed("wind", dt, on * (0.03 + 0.42 * sky.y * sky.y + 0.08 * clampf(ear.origin.y / 200.0, 0.0, 1.0)), 0.85 + 0.35 * sky.y)
+	_bed("wind", dt, on * (0.03 + 0.07 * _open + 0.42 * sky.y * sky.y + 0.08 * clampf(ear.origin.y / 200.0, 0.0, 1.0)), 0.85 + 0.35 * sky.y)
 	_bed("rain", dt, on * low * 0.42 * sky.x, 1.0)
 	_bed("room", dt, (0.20 if sim else 0.0) * _in, 1.0)
 	if paused:
