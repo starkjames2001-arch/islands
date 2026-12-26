@@ -86,23 +86,6 @@ static func _search(s: Sim, gun: Ent, reach: float, at: Ent) -> Ent:
 	return best
 
 
-## The first enemy on the line of the gun, for a gun that the player points.
-static func on_line(s: Sim, u: Ent, angle: float, reach: float) -> Ent:
-	var best: Ent = null
-	var score := 1e9
-	for list: Array in [s.foe_units(u.side), s.foe_buildings(u.side)]:
-		for e: Ent in list:
-			if e.deck or e.hp <= 0.0 or not can_hit(u, e):
-				continue
-			var gap := u.dist_to(e)
-			if gap - e.r > reach or gap > score:
-				continue
-			if absf(Rules.turn_diff(angle, u.bearing(e))) < atan2(e.r + 2.5, gap):
-				score = gap
-				best = e
-	return best
-
-
 static func add_shot(s: Sim, from: Ent, e: Ent, time: float, dmg: float) -> void:
 	s.shots.append({"at": s.t + time, "target": e.id, "dmg": dmg, "from": from.id, "side": from.side})
 
@@ -116,39 +99,36 @@ static func fire(s: Sim, gun: Ent, e: Ent, k := 1.0) -> void:
 	s.emit("shot", {"from": gun.id, "to": e.id, "time": time, "kit": gun.kit, "big": d.big_shot, "close": false})
 
 
-## A shot by hand: at the enemy on the line of the gun, or into the water.
+## A shot by hand: a shell that flies to the place under the crosshair, and hits the first thing in its way.
 static func fire_by_hand(s: Sim, u: Ent) -> void:
 	var d := u.spec
 	if u.cd > 0.0 or d.dmg <= 0.0 or d.hits == 0 or d.ammo > 0.0 and u.ammo < 1.0:
 		return
 	if u.type == "carrier" and CarrierRules.rate(u, "guns") <= 0.0:
 		return
-	var e := on_line(s, u, u.ta, d.range * 1.15)
 	if d.ammo > 0.0:
 		u.ammo -= 1.0
-	if e != null:
-		fire(s, u, e, 1.35)
-		return
-	u.cd = d.reload
-	var far := d.range * 1.1
-	s.emit("shot", {
-		"from": u.id, "x": u.x + cos(u.ta) * far, "z": u.z + sin(u.ta) * far,
-		"time": 0.15 + far / 160.0, "kit": u.kit, "big": d.big_shot, "close": false,
-	})
+	u.cd = d.reload * (0.9 + s.rnd() * 0.2)
+	AimRules.fire(s, u)
 
 
 static func step_shots(s: Sim) -> void:
 	for i in range(s.shots.size() - 1, -1, -1):
-		if s.shots[i].at > s.t:
-			continue
 		var shot: Dictionary = s.shots[i]
+		if shot.has("k"): # a shell by hand
+			if AimRules.step(s, shot):
+				s.shots.remove_at(i)
+			continue
+		if shot.at > s.t:
+			continue
 		s.shots.remove_at(i)
 		var e := s.ent(shot.target)
 		if e != null:
 			hit(s, e, shot.dmg, shot.from)
 
 
-static func hit(s: Sim, e: Ent, dmg: float, from_id: int) -> void:
+## at: null, or the place where a shell by hand hits.
+static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 	if s.shielded(e):
 		s.emit("shield", {"id": e.id})
 		return
@@ -159,12 +139,12 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int) -> void:
 		dmg *= s.squads.shield(e, from)
 	if e.type == "tank" and s.has_prize(e.side, "armour"):
 		dmg *= 0.8
-	if from != null and from.hand != null:
+	if at != null or from != null and from.hand != null:
 		s.emit("hit", {"id": e.id, "dead": e.hp <= dmg})
 	e.hp -= dmg
 	e.hurt = s.t
 	e.from_id = from_id
-	if e.type == "carrier" and not TorpedoRules.hit_part(s, e, dmg, from) and s.rnd() < dmg / 110.0:
+	if e.type == "carrier" and not TorpedoRules.hit_part(s, e, dmg, from, at) and s.rnd() < dmg / 110.0:
 		_hurt_system(s, e)
 	if e.hp <= 0.0:
 		kill(s, e)

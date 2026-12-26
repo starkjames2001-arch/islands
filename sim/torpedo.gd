@@ -104,10 +104,17 @@ static func part_at(from: Ent, e: Ent, angle: float) -> String:
 
 
 ## The player aims by hand at a part of the enemy carrier.
-static func hit_part(s: Sim, e: Ent, dmg: float, from: Ent) -> bool:
-	if from == null or from.hand == null or dmg > 200.0:
+static func hit_part(s: Sim, e: Ent, dmg: float, from: Ent, at = null) -> bool:
+	if at == null and (from == null or from.hand == null) or dmg > 200.0:
 		return false
-	var key := part_at(from, e, from.ta)
+	var key := ""
+	if at == null:
+		key = part_at(from, e, from.ta)
+	else: # the part next to the place of the hit
+		var along := FlightRules.to_local(e, at.x, at.z)[0]
+		for name: String in PART_PLACES:
+			if key == "" or absf(PART_PLACES[name] - along) < absf(PART_PLACES[key] - along):
+				key = name
 	hurt_part(s, e, key, dmg * 0.3)
 	e.sys[key].hit_t = s.t
 	return true
