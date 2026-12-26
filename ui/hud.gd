@@ -190,6 +190,10 @@ func _isle(i: Object, o: Vector2, bold: bool) -> void:
 	var h := 28.0 * T.k
 	var w := D.width(i.name, 18, "title") + D.width(far, 16, "cond") + 30
 	var r := Rect2(roundf(p.x - w / 2), roundf(clampf(p.y - h - 8, T.u(T.TOP) + 60, size.y * 0.7)), w, h)
+	if ui.mode == "bridge": # below the island: above it are the screens of the bridge
+		var low = ui.project(i.x, 0, i.z)
+		if low != null:
+			r.position.y = roundf(clampf(low.y + 10, T.u(T.TOP) + 60, size.y * 0.7))
 	var c := size / 2
 	if r.grow(36).has_point(c): # never on the crosshair
 		r.position.y = roundf(c.y - 44 - h)
@@ -275,7 +279,7 @@ func _slot_words(id: String) -> String:
 ## The way to the place of the goal: a mark at the next door or stairs, with an arrow at the edge when it is out of the picture.
 func _way() -> void:
 	var w: Dictionary = ui.view.get("way", {})
-	if w.is_empty():
+	if w.is_empty() or w.far < 2.5:
 		_way_at = Vector3.ZERO
 		return
 	var to: Vector3 = w.at + Vector3(0, 1.4, 0)
