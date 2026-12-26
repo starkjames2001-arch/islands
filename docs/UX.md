@@ -1,0 +1,49 @@
+# Controls and UI: the design
+
+The browser version felt clunky: too many boxes, two systems for one job, about 25 keys, three ways to give an order,
+a mouse that had to be captured again and again, hard cuts between stations. This version is designed new. Do not copy the old UI.
+
+## Rules
+1. **One screen, one job.** Each station shows only its own things. Never more than one side panel at a time.
+   The only thing that is always there is a thin top line: Parts, Fuel, Units, time, speed, danger.
+2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
+   Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
+   1 to 6 = stations. Tab = next vehicle. Space = pause. All else is a button on the screen of the station.
+3. **One order model.** Select, then right click on the target. The game picks the right order from what is under the
+   pointer: water or own land = move, enemy = attack, free or enemy island = attack and take it, own carrier = come back.
+   Units that are still inside the carrier can be selected and ordered too. They launch alone. There is no separate launch step.
+4. **No precision work.** Buildings go to the best free place alone: click the island, click "Pump". No small green circles.
+5. **No second click to look.** The 3D views capture the mouse at once. Map, hangar and engineering show the pointer.
+6. **No hard cuts.** The camera glides (0.45 s) between the bridge and a station.
+7. **Direct control answers at once.** The carrier at the helm and a driven vehicle move each frame, not each rule step.
+8. **Mac trackpad is a first class input.** Two fingers = pan, pinch = zoom, Control and click = right click.
+   No function may need a mouse wheel or a middle button.
+9. **Help at the moment of need.** One line at the bottom centre, at most 3 key hints. One short goal line under the top line.
+10. Icons with text. The most important action of a screen is one orange button.
+
+## Stations
+| Key | Station | Mouse | What the player does |
+|---|---|---|---|
+| Esc / E | Bridge | captured | Walk, look at a console, E to use it |
+| 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). Any W, S, A, D ends the autopilot |
+| 2 | Map | pointer | The command view. See below |
+| 3 | Hangar | pointer | Build units, choose weapons, see the deck |
+| 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
+| 5 | Vehicles | captured | Drive a unit. Tab = next one. R = send it home |
+| 6 | Engineering | pointer | Power and repair |
+
+## Map: one zoom from chart to battle
+The real 3D world seen from above, with one continuous zoom. Far away it reads like a chart (icons, names, range circles).
+Near, it is the battle itself. Left click selects, left drag draws a box, right click orders. Click an island: a card on the right
+with what it makes, its guns, and big buttons (ours: Build pump / factory / tower. Not ours: Send tanks, Scout).
+Bottom: one row of cards for the units, in groups by type, also those on board. Click a card = select, double click = go there.
+
+## Driving
+- Tank and gunboat: W/S throttle, A/D turn the hull. The gun follows the mouse on its own. Camera behind, smooth.
+- Drones: the aircraft flies to where the mouse looks (also up and down). W/S = faster, slower. No rudder work.
+
+## Look
+Blocky low-poly like Carrier Command 2. Grey ships with orange (#e07b2a) for the player, dark red (#9c2420) for the enemy.
+UI: near-black blue-grey panels (#10171b, 88%), text #e6f2ef, muted #8fb8b2, teal lines #5cc9c0, orange #e07b2a for the main action,
+danger #ff7a66, good #7ccf5e. Barlow for text, Barlow Condensed for numbers and titles. Smallest text 15 px at 1440x810.
+All text in the game uses short, plain English sentences.

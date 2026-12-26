@@ -1,0 +1,76 @@
+# Architecture
+
+Godot 4.7.2, GDScript with static types, Forward+. Three layers: **sim** (rules, no nodes) -> **world, bridge, ui** (read the sim, draw)
+-> **main** (input, camera, joins all). Only `main` and `ui` call functions that change the sim. All shapes, textures and sounds are made by code or by scripts in `tools/`.
+
+Tabs for indent. `class_name` on each script. Run `godot --headless --import` once after new files, or class names are not found.
+
+| Folder | Class | Job |
+|---|---|---|
+| `sim/rules.gd` | `Rules` | All tables and geometry helpers |
+| `sim/ent.gd` | `Ent` | One unit, building or missile |
+| `sim/sim.gd` | `Sim` | The war. More files next to it: nav, weather, islands, flight, torpedo, spot, squads, brain, save |
+| `world/world.gd` | `World` (Node3D) | Islands, sea, sky, weather, all models, effects |
+| `bridge/bridge.gd` | `Bridge` (Node3D) | The room, its stations and screens |
+| `audio/audio.gd` | `Audio` (Node) | All sound |
+| `ui/ui.gd` | `Ui` (CanvasLayer) | Top line, station screens, menus |
+| `main/game.gd` | `Game` (Node3D) | States, input, cameras |
+
+## Space
+1 unit = 1 m. Ground plane x, z. y is up. Heading a: 0 = +x, x = cos a, z = sin a, so `node.rotation.y = -a`. Models point to +x. The sea is at y = -0.6.
+
+## Sim (`Sim extends RefCounted`)
+```
+Sim.new(level: String, seed: int, autoplay := false)   # level: easy normal hard
+t: float, over (null or {win, t}), sides: Array[Side], units: Array[Ent], buildings: Array[Ent], missiles: Array[Ent]
+islands: Array[Island], by_id: Dictionary (id -> Ent), events: Array[Dictionary], torps, noise
+Side:   parts, fuel, carrier: Ent, lost, built, kit: {tank, gunboat, striker, scout...}, prizes
+Island: id, name, x, z, r, res, look, dock, owner (-1 nobody seen, 0, 1), known (null, or the owner that the player saw last),
+        cap 0..1, cap_side, stock, pads [{x, z, b}], solid [{x, z, r, a}], dock_at: Vector2, level, contest
+step()              # one fixed step of 0.1 s
+frame(dt)           # each picture: moves only Ents with live = true (the driven unit, the carrier at the helm)
+island(id), weather() -> {id, from, k, name, sight, wind}, seen(side, ent) -> bool, visible(ent) -> bool  # does the player see it now (cached)
+shielded(ent), count(side, type := ""), cap(side), has_pump(island), siege(island, side)
+```
+Functions that change the war return "" if it works, or the reason in words for the player:
+```
+train(maker, type), cancel(maker, i), set_kit(side, type, kit), set_power(side, key, +1 or -1) -> bool
+build(side, island, type)                    # picks the best free pad
+order(units: Array, order: Dictionary, add := false)
+command(side, units: Array, x, z, target: Ent = null, add := false) -> String
+                                             # the one order of the player. It picks move, attack, take the island, board, drop or fetch.
+                                             # units may be in the bay or on the deck: they launch and then do it
+launch(side, type := "") -> int
+fire_missile(side, target_id), steer_missile(side, x, z), decoys(side) -> bool, fire_torp(side, a), drop_noise(side) -> bool, spot_fire(side, id)
+take_hand(ent), free_hand(ent)               # the player starts / stops to control it. The carrier too, for its gun
+```
+`Ent.hand` = {gas: -1..1, rudder: -1..1, aim: angle, climb: -1..1, fire: bool}. For aircraft under control: `steer_to: angle` (fly to this heading) in place of rudder.
+`Ent.helm` = {gas, rudder}; `sail_to(x, z)` = autopilot of the player carrier.
+Shots are not Ents. They come as events.
+
+### Events
+Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
+flares {side}, shell {from, x, z, time, side}, splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
+found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, say {text, at: null or {x, z}, kind: info good warn}.
+`Game` takes them out of `sim.events` each frame and gives each one to `world.event(e)`, `audio.event(e)` and `ui.event(e)`.
+
+## World
+```
+setup(sim), sync(alpha, dt)       # alpha: 0..1 between the last two steps. Ents with live = true are drawn at x, z, a
+event(e), ground_y(x, z) -> float (sea = -0.6), view_pos(id) -> Transform3D (what is drawn now), camera: Camera3D (set by Game, for the sea and the rain)
+set_hidden(id, bool)              # do not draw this Ent (the camera is in it)
+carrier_xf() -> Transform3D       # the player carrier, with the movement of the waves
+night: float 0..1, shake: float (Game reads it)
+```
+## Bridge
+A child of the player carrier. Game sets `bridge.global_transform = world.carrier_xf()`. The room is on the island of the ship, origin of the floor at `Bridge.FLOOR`.
+```
+STATIONS: Array[Dictionary] {id, name, text, key, eye: Transform3D (local camera place when you use it), ...}
+setup(sim), sync(dt, state)       # state: {rudder, gas, alarm, chart: Texture2D or null}
+walk(pos: Vector2, move: Vector2) -> Vector2, facing(cam_local: Transform3D) -> String (station id, or "")
+```
+## Audio
+`setup(sim)`, `event(e)`, `sync(dt, listener: Transform3D, state)`, `ui(name)` (click, order, no, ready, good, alarm), `volume(bus, 0..1)`.
+
+## Ui
+Emits `station(id)`, `resume`, `start(level)`, `quit`; holds no rules. Game sets `ui.mode`. See `docs/UX.md`.
