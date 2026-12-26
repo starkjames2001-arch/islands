@@ -159,7 +159,7 @@ static func cover(s: Sim, u: Ent, from: Ent, dmg: float) -> float:
 	var b := trench_at(at, u.x, u.z) if at != null else null
 	if b == null or b.side != u.side:
 		return dmg
-	b.hp -= dmg * TAKES
+	b.hp -= dmg * TAKES * IsleRoles.damage(s, b)
 	b.hurt = s.t
 	b.from_id = from.id
 	if b.hp <= 0.0:

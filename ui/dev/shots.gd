@@ -129,6 +129,54 @@ func shot(name: String, mouse := Vector2(-1, -1)) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [out, name, tag])
 
 
+## Jobs of islands: a stronghold, a port, a change, silent guns, a sunk boat.
+func _jobs() -> void:
+	var cinder: Object = sim.island("cinder")
+	var salt: Object = sim.island("saltmarsh")
+	var harrow: Object = sim.island("harrow")
+	var had := sim.buildings.duplicate()
+	ui.open_island("saltmarsh")
+	ui.side._tip = func(): return ui.side._job_words(salt, "port")
+	ui.refresh()
+	above(560, 1000, 760)
+	await shot("map_jobs_tip")
+	ui.side._tip = func(): return ui.side._job_words(salt, "hold")
+	await shot("map_jobs_tip2")
+	for n in 4:
+		sim.put("flak", 0, cinder, 5 + n)
+	cinder.silent.assign(IsleRoles.over_limit(cinder, 3))
+	salt.job = "port"
+	cinder.lost_t = sim.t - 30.0
+	harrow.known_job = "hold"
+	ui.open_island("cinder")
+	above(560, 760, 760)
+	await shot("map_jobs")
+	var c := ui.carrier()
+	var home := Vector2(c.x, c.z)
+	c.px = 1050.0; c.x = 1050.0; c.pz = 1200.0; c.z = 1200.0
+	cinder.lost_t = -999.0
+	above(1000, 800, 1400)
+	ui.supplies.toggle()
+	await shot("map_jobs_port")
+	ui.supplies.toggle()
+	c.px = home.x; c.x = home.x; c.pz = home.y; c.z = home.y
+	cinder.job = "hold"
+	cinder.job_t = 32.0
+	above(1200, 800, 1750)
+	await shot("map_jobs_change")
+	ui.open_island("harrow")
+	await shot("map_jobs_enemy")
+	for b in sim.buildings.filter(func(q: Ent) -> bool: return not had.has(q)):
+		sim.buildings.erase(b)
+		cinder.buildings.erase(b)
+	cinder.job = "supply"
+	cinder.job_t = 0.0
+	cinder.silent.clear()
+	salt.job = "supply"
+	cinder.lost_t = -999.0
+	harrow.known_job = ""
+
+
 ## The crew at a quiet moment, and in a battle with a fire, hurt people and a dead one.
 func _crew(c: Ent) -> void:
 	var crew: ShipCrew = sim.sides[0].crew
@@ -465,6 +513,7 @@ func _run() -> void:
 	await shot("map_ours")
 	ui.open_island("foundry")
 	await shot("map_enemy")
+	await _jobs()
 	ui.show_keys(true)
 	await shot("map_keys")
 	ui.show_keys(false)

@@ -11,6 +11,7 @@ var panel: PanelContainer
 var box: VBoxContainer
 var live: Array[Callable] = [] ## each one refreshes a part of the card
 var _key := ""
+var _tip := Callable() ## while the pointer is on a job or a building: gives [text, color] for the line under the jobs
 
 
 func _ready() -> void:
@@ -42,6 +43,10 @@ func refresh() -> void:
 		for b in _buildings(i):
 			key += "%d.%d;" % [b.id, int(b.prog >= 1)]
 			key += str(b.queue.size())
+		if i.known == 0:
+			key += "%s%s" % [i.job, i.job_t > 0.0]
+		else:
+			key += i.known_job
 	if key != _key:
 		_key = key
 		_fill()
@@ -51,6 +56,7 @@ func refresh() -> void:
 
 func _fill() -> void:
 	live.clear()
+	_tip = Callable()
 	K.clear(panel)
 	panel.visible = _key != ""
 	if _key == "":
@@ -255,14 +261,24 @@ func _island() -> void:
 	_head(i.res, i.name, sub, T.TEXT)
 	var makes: String = {"fuel": "Makes Fuel", "steel": "Makes Steel", "men": "People join you here"}[i.res]
 	if ours:
-		var l := K.label("", 16, T.MUTED)
+		var l := K.wrap("", 16, T.TEXT)
 		box.add_child(l)
-		live.append(func(): K.put(l, "Needs a supply depot. " + makes if not ui.sim.has_pump(i) else "%s. %s" % [makes, UiSupplies.boat_words(ui, i)]))
+		live.append(func(): K.put(l, "%s, but it needs a supply depot." % makes if not ui.sim.has_pump(i) else UiSupplies.gives(ui, i)))
+		if ui.sim.has_pump(i):
+			_jobs(i)
 	else:
 		box.add_child(K.label(makes, 16, T.MUTED))
 		_guns(i)
+		if i.known == 1 and i.known_job in ["hold", "port"]:
+			var words: String = "Stronghold: 6 guns work, buildings are harder to destroy, and you need twice the time to take it." if i.known_job == "hold" else "Port: their boats unload here. Take it and get up to 20 Steel and 20 Fuel."
+			box.add_child(K.row(10, [K.icon(UiSupplies.JOB_ICON[i.known_job], 20, T.ENEMY.lightened(0.2)), K.wrap(words, 16, T.TEXT)]))
 	var rule := Traits.of(i.id)
-	if rule.name != "":
+	if rule.name != "" and ours and T.k > 1.2: # large text: only the name, or the card gets too high
+		var small := K.row(8, [K.icon("nature", 16, T.TEAL), K.label(rule.name, 16, T.MUTED)])
+		small.mouse_filter = MOUSE_FILTER_STOP
+		small.tooltip_text = rule.text
+		box.add_child(small)
+	elif rule.name != "":
 		box.add_child(K.row(10, [K.icon("nature", 20, T.TEAL), K.grow(K.col(0, [K.label(rule.name, 16, T.TEXT, "bold"), K.wrap(rule.text, 16)]))]))
 	var cap := UiBar.make(7, T.ORANGE)
 	var cap_text := K.label("", 16, T.TEXT, "medium")
@@ -305,11 +321,97 @@ func _guns(i: Object) -> void:
 	for t in ["tower", "flak", "trench", "pump", "factory", "house"]:
 		if n.has(t):
 			words.append("%d %s%s" % [n[t], Rules.BUILDINGS[t].name.to_lower(), ("es" if t == "trench" else "s") if n[t] > 1 else ""])
+	if i.silent.size() > 0 and words.size():
+		words.append("%d guns silent" % i.silent.size() if i.silent.size() > 1 else "1 gun silent")
 	h.add_child(K.gap(0, 5))
 	h.add_child(K.wrap(", ".join(words) if words.size() else "Send a scout to see its guns" if i.known == null else "No guns", 16, T.TEXT))
 	box.add_child(h)
 
 
+## The job of the island: three buttons, and one line that says what the job, or the thing under the pointer, does.
+func _jobs(i: Object) -> void:
+	var h := K.row(6, [K.label("Job", 16, T.MUTED)])
+	for job in IsleRoles.LIST:
+		var name := K.label(IsleRoles.NAMES[job], 16, T.TEXT, "bold" if i.job == job else "medium")
+		var c: UiCard = UiCard.make(K.row(5, [K.icon(UiSupplies.JOB_ICON[job], 15), name]), func(): _take_job(i, job), Vector2(7, 4))
+		c.size_flags_horizontal = SIZE_EXPAND_FILL
+		c.custom_minimum_size.y = T.u(T.BTN)
+		c.selected = i.job == job
+		c.tooltip_text = IsleRoles.TEXT[job]
+		_explain(c, func(): return _job_words(i, job))
+		h.add_child(c)
+	var tip := K.wrap("", 16)
+	tip.custom_minimum_size.y = T.fs(16) * 2.45 # two lines, so that nothing jumps under the pointer
+	var bar := UiBar.make(6, T.TEAL)
+	bar.visible = i.job_t > 0.0
+	box.add_child(K.col(5, [h, bar, tip]))
+	live.append(func():
+		bar.put(1.0 - i.job_t / IsleRoles.TIME)
+		var now: Array = _tip.call() if _tip.is_valid() else _now(i)
+		K.put(tip, now[0])
+		K.tint(tip, now[1]))
+	var guard := K.button("Protect its boat", "shield", "", func(): ui.result(IsleRoles.protect(ui.sim, 0, i)))
+	guard.custom_minimum_size.y = T.u(T.BTN)
+	box.add_child(guard)
+	live.append(func():
+		var show: bool = IsleRoles.active(ui.sim, i) != "port" and i.cap < 0.01 # the bar of the capture needs the room
+		if guard.visible != show:
+			guard.visible = show
+			place.call_deferred()
+		var there := IsleRoles.guard_of(ui.sim, i) != null
+		guard.disabled = there
+		K.put(guard, "A gunboat protects its boat" if there else "Protect its boat" if IsleRoles.free_gunboats(ui.sim, 0).size() else "Protect its boat: no gunboat is free"))
+
+
+func _take_job(i: Object, job: String) -> void:
+	if i.job != job:
+		ui.result(ui.sim.set_job(0, i, job))
+
+
+## While the pointer is on this card, the line under the jobs says what it does.
+func _explain(c: UiCard, words: Callable) -> void:
+	c.mouse_entered.connect(func():
+		_tip = words
+		for f in live:
+			f.call())
+	c.mouse_exited.connect(func():
+		if _tip == words:
+			_tip = Callable())
+
+
+## The guns now, or the change that runs.
+func _now(i: Object) -> Array:
+	if i.job_t > 0.0:
+		return ["%s is ready in %d s. The island makes nothing until then." % [IsleRoles.NAMES[i.job], ceili(i.job_t)], T.TEXT]
+	var most := IsleRoles.limit(ui.sim, i)
+	var n: int = IsleRoles.guns(i)
+	if n > most:
+		return ["Guns: %d of %d work, the others are silent.%s" % [most, n, " A Stronghold uses 6." if most < 6 else ""], T.ORANGE_HI]
+	var more := " Room for %d more." % (most - n) if n < most else " That is all for this job." if most < 6 else ""
+	return [("No guns." if n == 0 else "1 gun works." if n == 1 else "%d guns work." % n) + more, T.MUTED]
+
+
+## What changes with another job, before the player pays: "17 → 8 Steel a minute. Guns 3 → 6. Ready in 45 s."
+func _job_words(i: Object, job: String) -> Array:
+	if i.job == job:
+		return _now(i) if i.job_t > 0.0 else [IsleRoles.TEXT[job], T.TEXT]
+	var why := IsleRoles.why_not(ui.sim, 0, i, job)
+	if why != "" and not why.contains("short"):
+		return [why, T.ORANGE_HI]
+	var was: float = SupplyRules.brings(ui.sim, i)
+	var then := IsleRoles.after(ui.sim, i, job)
+	var words := "%d → %d %s a minute." % [roundi(was), roundi(then.goods), SupplyRules.NAMES[i.res]]
+	if job == "port":
+		words += " %s %s." % [{0: "No boat unloads", 1: "1 boat unloads"}.get(then.boats, "%d boats unload" % then.boats), "here" if then.others < 0.5 else "here: +%d" % roundi(then.others)]
+	var most := IsleRoles.limit(ui.sim, i)
+	if most != IsleRoles.GUNS[job]:
+		words += " Guns %d → %d." % [most, IsleRoles.GUNS[job]]
+	if IsleRoles.PRICE[job] > 0.0:
+		words += " %d Steel." % int(IsleRoles.PRICE[job]) if why == "" else " " + why
+	return [words + " Ready in %d s." % int(IsleRoles.TIME), T.TEXT if why == "" else T.ORANGE_HI]
+
+
+## Two columns. The line under the jobs says what the building under the pointer does.
 func _builds(i: Object) -> void:
 	var have := {}
 	for b in _buildings(i):
@@ -318,9 +420,8 @@ func _builds(i: Object) -> void:
 		have[b.type].append(b)
 	var list := K.col(6)
 	box.add_child(list)
+	var pair: HBoxContainer
 	for t in ["pump", "factory", "tower", "flak", "trench", "house"]:
-		if not Rules.BUILDINGS.has(t):
-			continue
 		var d: Dictionary = Rules.BUILDINGS[t]
 		var l: Array = have.get(t, [])
 		var once: bool = t in ["pump", "factory"] and l.size() > 0
@@ -329,25 +430,33 @@ func _builds(i: Object) -> void:
 			if b.prog < 1:
 				work = b
 		var first: bool = t == "pump" and not once
-		var name := K.label(d.name, 17, T.ON_ORANGE if first else T.TEXT, "bold")
-		var right: Control
+		var name := K.label(d.name, 16, T.ON_ORANGE if first else T.TEXT, "bold")
+		var low := K.row(4)
 		var cost: Label = null
 		if once and not work:
-			right = K.row(6, [K.label("Built", 16, T.MUTED), K.icon("check", 16, T.GOOD)])
+			low.add_child(K.icon("check", 14, T.GOOD))
+			low.add_child(K.label("Built", 16, T.MUTED, "cond"))
 		else:
-			cost = K.label("%d" % int(d.steel), 18, T.TEXT, "num")
-			right = K.row(5, [cost, K.icon("steel", 16, T.ON_ORANGE if first else T.ORANGE_HI)])
+			cost = K.label("%d" % int(d.steel), 17, T.TEXT, "num")
+			low.add_child(cost)
+			low.add_child(K.icon("steel", 14, T.ON_ORANGE if first else T.ORANGE_HI))
 			var men := int(d.get("men", 0.0))
 			if men > 0:
-				var people := K.label("%d" % men, 18, T.TEXT, "num")
-				right.add_child(people)
-				right.add_child(K.icon("men", 16, T.GOOD))
+				var people := K.label("%d" % men, 17, T.TEXT, "num")
+				low.add_child(people)
+				low.add_child(K.icon("men", 14, T.GOOD))
 				live.append(func(): K.tint(people, T.DANGER if ui.me().men < men else T.TEXT))
-			if l.size() and not once:
-				right.add_child(K.label("%d here" % l.size(), 16, T.MUTED, "cond"))
-				right.move_child(right.get_child(-1), 0)
-		var c := UiCard.make(K.row(10, [K.icon(t, 24, T.ON_ORANGE if first else T.TEXT), K.grow(K.col(-2, [name, K.label(_does(i, t), 15, T.ON_ORANGE if first else T.MUTED)])), right]), Callable(), Vector2(12, 6))
-		c.tooltip_text = d.text
+			if work:
+				var b := UiBar.make(5, T.TEAL)
+				low.add_child(b)
+				live.append(func(): b.put(work.prog))
+			elif l.size():
+				low.add_child(K.label("%d here" % l.size(), 16, T.MUTED, "cond"))
+		var c := UiCard.make(K.row(8, [K.icon(t, 22, T.ON_ORANGE if first else T.TEXT), K.grow(K.col(-3, [name, low]))]), Callable(), Vector2(9, 4))
+		c.size_flags_horizontal = SIZE_EXPAND_FILL
+		c.size_flags_stretch_ratio = 1.0
+		c.tooltip_text = "%s. %s" % [_does(i, t), d.text]
+		_explain(c, func(): return ["%s: %s." % [d.name, _does(i, t)], T.TEXT])
 		if first:
 			c.tab = true
 			c.selected = true
@@ -358,11 +467,10 @@ func _builds(i: Object) -> void:
 			live.append(func():
 				c.selected = first or ui.placer.type == t)
 			live.append(func(): K.tint(cost, (Color("7a1f10") if first else T.DANGER) if ui.me().steel < d.steel else T.ON_ORANGE if first else T.TEXT))
-		list.add_child(c)
-		if work:
-			var b := UiBar.make(5, T.TEAL)
-			list.add_child(b)
-			live.append(func(): b.put(work.prog))
+		if pair == null or pair.get_child_count() == 2:
+			pair = K.row(6)
+			list.add_child(pair)
+		pair.add_child(c)
 		if t == "factory" and once and not work and l[0].side == 0:
 			list.add_child(_factory(l[0]))
 
@@ -371,7 +479,7 @@ func _builds(i: Object) -> void:
 func _does(i: Object, t: String) -> String:
 	match t:
 		"pump":
-			return "%d %s each minute, by boat" % [roundi(SupplyRules.PUMP[i.res]), SupplyRules.NAMES[i.res]]
+			return "Up to %d %s each minute, by boat" % [roundi(SupplyRules.PUMP[i.res]), SupplyRules.NAMES[i.res]]
 		"factory":
 			return "Builds tanks and gunboats"
 		"tower":

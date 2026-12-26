@@ -24,6 +24,11 @@ var stock := 0.0 ## goods at the dock
 var folk := 0.0 ## people from the houses, who wait at the dock for the boat
 var boat := 0 ## id of the supply boat of this island, or 0
 var boat_t := 0.0 ## while there is no boat: seconds until the next one is ready
+var job := "supply" ## supply, hold or port. See IsleRoles
+var job_t := 0.0 ## seconds until a change of the job is done
+var known_job := "" ## the job that the player saw last. "" = none
+var silent: Array[int] = [] ## ids of the guns above the limit of the job
+var lost_t := -999.0 ## when the enemy sank its boat
 var pads: Array[Dictionary] = [] ## places for buildings: x, z, b (id of the building that covers it, or 0)
 var solid: Array[Dictionary] = [] ## things that tanks drive around: x, z, r, a. The first one is the command building. hill: a steep mountain, not a house
 var buildings: Array[Ent] = []

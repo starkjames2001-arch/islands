@@ -435,6 +435,7 @@ func _draw() -> void:
 	labels.clear()
 	for i in ui.sim.islands:
 		_island(i)
+	_lines()
 	for q in blocks:
 		_tie(q)
 	for m in marks:
@@ -545,7 +546,7 @@ func _island(i: Object) -> void:
 		draw_polyline(pts, Color(T.TEXT if open else c, a), 2.0 if open or hot else 1.5, true)
 	if open or hot and ui.sel.size():
 		for b: Ent in ui.sim.buildings: # how far its guns reach
-			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak", "trench"]:
+			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak", "trench"] and not i.silent.has(b.id):
 				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.DANGER, 0.55))
 
 
@@ -596,7 +597,9 @@ func _label(i: Object) -> void:
 	var w := D.width(i.name, 18, "title")
 	var ih := 16.0 * T.k
 	var h := roundf(27 * T.k)
-	var full := roundf(w + ih + 25 + n * 13 + (4 if n else 0))
+	var job := _badge(i)
+	var bw := ih + 12 if job != "" else 0.0
+	var full := roundf(w + ih + 25 + n * 13 + (4 if n else 0) + bw)
 	var y := maxf(float(i.get_meta("top")) - h - 6, T.u(T.TOP) + 6)
 	if near > 0.5 and not Rect2(Vector2.ZERO, size).has_point(p) and float(i.get_meta("top")) < 0:
 		if p.x < -i.r * ppm or p.x > size.x + i.r * ppm or p.y < -i.r * ppm:
@@ -623,11 +626,36 @@ func _label(i: Object) -> void:
 	var my := r.position.y + h / 2
 	D.icon(self, Vector2(r.position.x + 11 + ih / 2, my), i.res, ih, T.MUTED)
 	D.text(self, Vector2(r.position.x + 18 + ih, my), i.name, 18, T.TEXT, "title")
+	if job != "": # what the island does: a stronghold or a port
+		var at := Vector2(r.position.x + 21 + ih + w + ih / 2 + 7, my)
+		draw_rect(Rect2(at - Vector2(ih, ih) / 2 - Vector2(3, 3), Vector2(ih + 6, ih + 6)), Color(c, 0.35 if i.known == 0 and i.job_t > 0.0 else 0.9))
+		D.icon(self, at, UiSupplies.JOB_ICON[job], ih, T.ON_ORANGE if i.known == 0 else Color.WHITE)
 	for k in n:
 		D.icon(self, Vector2(r.end.x - 12 - k * 13, my), "shield", 11, Color("e8c25a") if i.known != null else T.FAINT)
 	if i.cap > 0.01 and i.cap < 1:
 		var cc := T.ORANGE if i.cap_side == 0 else T.ENEMY
 		D.bar(self, Rect2(r.position.x, r.end.y + 2, full, 5), i.cap, cc)
+
+
+## "hold" or "port" for the sign next to the name, or "". The job of an enemy island as the player saw it last.
+func _badge(i: Object) -> String:
+	var job: String = i.known_job if i.known != 0 else i.job if ui.sim.has_pump(i) else ""
+	return job if job == "hold" or job == "port" else ""
+
+
+## One thin line from each own island to the place where its boat unloads. Red for a while after the enemy sank its boat.
+func _lines() -> void:
+	var c := ui.at(ui.carrier())
+	for i in ui.sim.islands:
+		if i.known != 0 or i.owner != 0 or IsleRoles.active(ui.sim, i) in ["", "port"]:
+			continue
+		var port: Object = SupplyRules.unloads_at(ui.sim, i)
+		var from = ui.project(i.dock_at.x, 0, i.dock_at.y)
+		var to = ui.project(c.x, 0, c.y) if port == null else ui.project(port.dock_at.x, 0, port.dock_at.y)
+		if from == null or to == null:
+			continue
+		var bad: bool = ui.sim.t - i.lost_t < IsleRoles.RED
+		draw_line(from, to, Color(T.DANGER, 0.95) if bad else Color(T.ORANGE_HI, 0.5), 2.5 if bad else 1.5, true)
 
 
 func _busy(r: Rect2) -> bool:
@@ -657,9 +685,12 @@ func _building(b: Ent, p: Vector2) -> void:
 	if a > 0.05:
 		var s := 20.0
 		var r := Rect2((p - Vector2(s, s) / 2).round(), Vector2(s, s))
+		var silent := IsleRoles.is_silent(ui.sim, b)
 		draw_rect(r, Color(T.BG, 0.85 * a))
-		draw_rect(r, Color(c, a), false, 1.5)
-		D.icon(self, p, b.type, 14, Color(T.TEXT, a))
+		draw_rect(r, Color(c if not silent else T.FAINT, a), false, 1.5)
+		D.icon(self, p, b.type, 14, Color(T.TEXT if not silent else T.FAINT, a))
+		if silent: # crossed out
+			draw_line(r.position + Vector2(2, s - 2), r.position + Vector2(s - 2, 2), Color(T.DANGER, a), 2.0, true)
 	if work:
 		D.bar(self, Rect2(p.x - 13, p.y + 13, 26, 4), b.prog, T.TEAL)
 	elif hurt:
@@ -741,7 +772,7 @@ func _mark(m: Dictionary) -> void:
 		D.bar(self, Rect2(roundf(p.x - 15), roundf(y), 30, 4), hp, UiKit.hp_color(hp))
 
 
-## The supply boats of the player: a line to the place where they sail, and the load under them.
+## The load of each supply boat of the player, under it.
 func _boats() -> void:
 	for u: Ent in ui.sim.units:
 		if u.type != "barge" or u.side != 0:
@@ -750,13 +781,6 @@ func _boats() -> void:
 		var p = ui.project(g.x, 1.0, g.y)
 		if p == null:
 			continue
-		var last: Vector2 = p
-		for q in u.path:
-			var to = ui.project(q.x, 0, q.y)
-			if to == null:
-				break
-			draw_dashed_line(last, to, Color(T.ORANGE_HI, 0.55 if u.task == "home" else 0.28), 1.5, 7.0)
-			last = to
 		if u.load >= 1.0:
 			D.text(self, p + Vector2(0, 24 * T.k), "%d %s" % [int(u.load), SupplyRules.NAMES[u.cargo]], 16, T.TEXT, "cond", 0.5, 0.5, true)
 
@@ -845,6 +869,8 @@ func _pointer() -> void:
 		return
 	if hover: # nothing is selected: say what it is
 		var text := "%s, %d%%" % [Ui.title(hover), ceili(100 * hover.hp / hover.hp_max)]
+		if IsleRoles.is_silent(ui.sim, hover):
+			text += ", silent: too many guns for this island"
 		for m in marks:
 			if m.e == hover and m.list.size() > 1:
 				text = "%d units" % m.list.size()

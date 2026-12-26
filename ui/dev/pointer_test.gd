@@ -73,6 +73,21 @@ func _run() -> void:
 	await press("House")
 	await press("House")
 	check("a second click on the card takes the best place", sim.buildings.size() == n + 1 and last()[2] == null)
+	await press("Stronghold")
+	check("a click on a job starts the change", cinder.job == "hold" and cinder.job_t > 0.0)
+	await press("Supply")
+	cinder.job_t = 0.0
+	await tick()
+	await press("Protect its boat")
+	check("one gunboat goes to the boat", last()[0] == "command" and last()[1] == 1 and last()[3].type == "barge")
+	ui.supplies.toggle()
+	await tick()
+	got.look = 0
+	await press("Saltmarsh")
+	check("a click on an island in the list opens its card", ui.isle == "saltmarsh" and got.look == 1)
+	ui.supplies.toggle()
+	ui.open_island("cinder")
+	await tick()
 	check("Esc closes the card first", ui.back() and ui.isle == "" and not ui.back())
 
 	var g := InputEventPanGesture.new()

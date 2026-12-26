@@ -34,6 +34,11 @@ class MockIsland:
 	var cap := 0.0
 	var cap_side := 0
 	var stock := 0.0
+	var job := "supply"
+	var job_t := 0.0
+	var known_job := ""
+	var silent: Array[int] = []
+	var lost_t := -999.0
 	var boat := 0
 	var boat_t := 0.0
 	var pads: Array = []
@@ -193,6 +198,7 @@ func put(type: String, side: int, is_: Object, n: int) -> Ent:
 	b.r = 8
 	b.known = true
 	buildings.append(b)
+	is_.buildings.append(b)
 	by_id[b.id] = b
 	return b
 
@@ -249,6 +255,14 @@ func has_pump(i: Object) -> bool:
 		if b.island == i.id and b.type == "pump" and b.prog >= 1:
 			return true
 	return false
+func set_job(_side: int, i: Object, job: String) -> String:
+	var why := IsleRoles.why_not(self, 0, i, job)
+	calls.append(["job", i.id, job])
+	if why == "":
+		sides[0].steel -= IsleRoles.PRICE[job]
+		i.job = job
+		i.job_t = IsleRoles.TIME
+	return why
 func siege(_i: Object, _side: int) -> bool: return false
 func train(maker: Ent, type: String) -> String:
 	calls.append(["train", type])

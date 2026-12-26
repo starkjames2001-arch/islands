@@ -6,6 +6,7 @@ extends Control
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const WIDE := 400.0
+const JOB_ICON := {"supply": "barge", "hold": "armour", "port": "load"}
 const GOODS := [
 	["steel", "Steel", "Builds everything: units, buildings and your ship", T.ORANGE_HI],
 	["men", "Manpower", "Recruits who wait, for tanks and planes. The crew are the people who run your ship", T.GOOD],
@@ -70,7 +71,8 @@ func _fit() -> void:
 	panel.reset_size()
 
 
-## [kind, words, number, color]. kind: an icon for the head of a good, "" for a line, "small" for more about that line, "note" for a full sentence.
+## [kind, words, number, color]. kind: an icon for the head of a good, "" for a line, "isle" for an island (more: its id and its job),
+## "small" for more about that line, "note" for a full sentence.
 func lines() -> Array:
 	var out := []
 	for g: Array in GOODS:
@@ -81,31 +83,49 @@ func lines() -> Array:
 			if one.isle == "":
 				out.append(["", one.name, "+%s" % _num(one.n), T.GOOD])
 				continue
-			if not one.pump:
-				out.append(["", one.name, "no supply depot", T.ORANGE_HI])
-				continue
-			out.append(["", one.name, "+%s" % _num(one.n) if one.boat != null else "no boat", T.GOOD if one.boat != null else T.DANGER])
-			out.append(["small", boat_words(ui, ui.sim.island(one.isle)), "", T.MUTED])
+			var i: Object = ui.sim.island(one.isle)
+			var home: bool = one.name != i.name # people from its houses
+			var bad: String = trouble(ui, i) if not home else ""
+			var job: String = "  %s" % IsleRoles.NAMES[i.job] if one.pump and not home else ""
+			out.append(["isle", one.name, "+%s" % _num(one.n), T.GOOD if bad == "" else T.ORANGE_HI, one.isle, job])
+			if bad != "":
+				out.append(["small", bad, "", T.ORANGE_HI])
 		for one: Dictionary in f.out:
 			out.append(["", one.name, "-%s" % _num(one.n), T.DANGER])
 		if g[0] == "steel" and ui.refit() != null:
 			out.append(["note", "More at once: clear scrap on board, take new islands, stop at wrecks at sea.", "", T.MUTED])
 	out.append(["note", "You have %d units. Each unit needs people. They are lost when it is destroyed." % ui.sim.count(0), "", T.MUTED])
-	out.append(["note", "For each minute. A far island brings less.   %s closes this list" % Keys.label("supplies"), "", T.FAINT])
+	out.append(["note", "For each minute. A far island brings less. Click an island to see it.   %s closes this list" % Keys.label("supplies"), "", T.FAINT])
 	return out
 
 
-## What the supply boat of an island does now.
-static func boat_words(own: Ui, i: Object) -> String:
+## What is wrong with the supply of an island, or "".
+static func trouble(own: Ui, i: Object) -> String:
+	if not own.sim.has_pump(i):
+		return "No supply depot. Click to build one"
+	if i.job_t > 0.0:
+		return "Nothing until the change is ready: %d s" % ceili(i.job_t)
+	if i.job != "port" and SupplyRules.boat_of(own.sim, i) == null:
+		return "%s. New boat in %d s" % ["The enemy sank its boat" if own.sim.t - i.lost_t < IsleRoles.RED else "No boat yet", ceili(maxf(0.0, i.boat_t))]
+	return ""
+
+
+## One line for the island card: "17 Steel a minute to your ship. Boat here in 5 s".
+static func gives(own: Ui, i: Object) -> String:
+	if i.job_t > 0.0:
+		return "No %s while the job changes" % SupplyRules.NAMES[i.res]
+	var n := _num(SupplyRules.brings(own.sim, i))
+	var good: String = SupplyRules.NAMES[i.res]
+	if i.job == "port":
+		return "%s %s a minute, at once. A Port needs no boat" % [n, good]
+	var port: Object = SupplyRules.unloads_at(own.sim, i)
+	var line := "%s %s a minute to %s. " % [n, good, "your ship" if port == null else "the Port on " + port.name]
 	var u := SupplyRules.boat_of(own.sim, i)
 	if u == null:
-		return "A new supply boat is ready in %d s" % ceili(maxf(0.0, i.boat_t))
-	var also := " and %d people" % int(u.folk) if u.folk >= 1.0 else ""
+		return "No %s now. The next boat is ready in %d s" % [good, ceili(maxf(0.0, i.boat_t))]
 	if u.task == "home":
-		return "Boat brings %d%s, here in %d s" % [int(u.load), also, ceili(SupplyRules.arrives(own.sim, u))]
-	if u.dist_xz(i.dock_at.x, i.dock_at.y) > SupplyRules.AT_DOCK:
-		return "Boat goes back for more. %d wait at the dock" % int(i.stock)
-	return "Boat loads at the dock: %d%s" % [int(u.load), also]
+		return line + "Boat %s in %d s" % ["here" if port == null else "there", ceili(SupplyRules.arrives(own.sim, u))]
+	return line + ("Boat goes back for more" if u.dist_xz(i.dock_at.x, i.dock_at.y) > SupplyRules.AT_DOCK else "Boat loads at the dock")
 
 
 ## The net sum of a good. A small sum shows its first decimal, so that a loss never reads as 0.
@@ -124,6 +144,22 @@ func _row(r: Array) -> Control:
 		return note if r[3] != T.FAINT else K.col(0, [K.gap(6), note])
 	if r[0] == "small":
 		return K.row(8, [K.gap(0, 10), K.label(r[1], 15, r[3])])
+	if r[0] == "isle":
+		var b := K.button("", "", "FlatButton", func(): _open(r[4]))
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS # the list is made again all the time
+		b.custom_minimum_size.y = T.u(32)
+		b.tooltip_text = "Open %s on the map" % ui.sim.island(r[4]).name
+		var line := K.row(8, [K.gap(0, 10), K.label(r[1], 16, T.TEXT), K.grow(K.label(r[5], 16, T.MUTED)), K.label(r[2], 17, r[3], "num")])
+		line.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		b.add_child(line)
+		return b
 	if r[0] == "":
 		return K.row(8, [K.gap(0, 10), K.grow(K.label(r[1], 16, T.TEXT)), K.label(r[2], 17, r[3], "num")])
 	return K.col(0, [K.gap(6), K.row(8, [K.icon(r[0], 20, r[3]), K.grow(K.label(r[1], 19, T.TEXT, "title")), K.label(r[2], 21, T.TEXT, "num")])])
+
+
+## The island card on the map. The camera goes there.
+func _open(id: String) -> void:
+	var i: Object = ui.sim.island(id)
+	ui.open_island(id)
+	ui.look_at.emit(i.x, i.z)

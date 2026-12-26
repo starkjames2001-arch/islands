@@ -6,17 +6,29 @@ extends RefCounted
 const CARRIER_PLACES: Array[Vector2] = [Vector2(2270, 800), Vector2(2230, 560), Vector2(2290, 940)]
 
 const REST_POINTS: Array[Vector2] = [Vector2(150, 830), Vector2(180, 250), Vector2(220, 1420), Vector2(1080, 150), Vector2(1200, 1400), Vector2(1950, 150), Vector2(1900, 1450)]
+const JOB_PAUSE := 120.0 ## seconds between two changes of island jobs
+const HOLD_FROM := 4 ## with this many islands, the front island becomes a stronghold
+const PORT_FROM := 5 ## with this many, one island can become the port
+const PORT_GAIN := 4.0 ## goods each minute that a port must bring to be worth its price
+const RAID_PAUSE := 1.2 ## time between two raids, in waves of the level
+const RAIDS := 2 ## raids on one supply line before it chooses again
 const LATE := 960.0 ## seconds: the test player gets ready for the last battle
 
 var side := 1
 var plan := {} ## a row of Rules.LEVELS
 var leader: Leader
+var jobs := "mix" ## "mix", or "supply" / "hold" for all islands. Only to compare in tests
 var ship_too := true ## the side of the player: it also builds the ship. False only to compare
 
 var _next_wave := 0.0
 var _next_order := 0.0
 var _next_air := -1.0
 var _next_raid := 0.0
+var _line := "" ## id of the island whose supply boat it hunts
+var _line_n := 0 ## raids on this line
+var _raider := 0 ## id of the gunboat that hunts them. The leader does not get it
+var _next_job := 0.0
+var _front := "" ## id of the own island nearest to the other side
 var _dig_t := 0.0 ## no new trench or house before this time
 var _next_hunt := -1.0
 var _hunts := 0
@@ -57,12 +69,13 @@ func think() -> void:
 	var mine: Array[Island] = s.islands.filter(func(one: Island) -> bool: return one.owner == side)
 	if _build_pumps(s, mine):
 		return
+	_give_jobs(s, mine)
 	if not saves:
 		_build_bases(s, mine)
 		_build_units(s, c, mine)
 	_plan_ground(s)
 	_plan_air(s, c)
-	_raid_barges(s, c)
+	_raid_barges(s)
 	if side == 1:
 		_hunt_player(s, mine)
 		_fire_rockets(s, c)
@@ -160,7 +173,7 @@ func _build_bases(s: Sim, mine: Array[Island]) -> void:
 	var me := s.sides[side]
 	if s.count(side, "tank") >= 3 and me.steel > 9.0:
 		for one in mine:
-			if _count(one, "tower") == 0:
+			if _count(one, "tower") == 0 and _gun_free(s, one):
 				_build(s, one, "tower")
 				break
 	var spare := 10.0 if side == 0 else 0.0 # the player also builds the ship
@@ -171,7 +184,8 @@ func _build_bases(s: Sim, mine: Array[Island]) -> void:
 				break
 	if me.steel > 26.0:
 		for one in mine:
-			if _count(one, "tower") < 3 and one.pads.any(func(p: Dictionary) -> bool: return p.b == 0):
+			var most := 5 if one.job == "hold" and me.steel > 40.0 and (one.id == "kettle" or one.id == _front) else 3
+			if _count(one, "tower") < most and _gun_free(s, one) and one.pads.any(func(p: Dictionary) -> bool: return p.b == 0):
 				_build(s, one, "tower")
 				break
 	if me.steel > 45.0:
@@ -184,6 +198,54 @@ func _build_bases(s: Sim, mine: Array[Island]) -> void:
 			if _count(one, "factory") == 0:
 				_build(s, one, "factory")
 				break
+
+
+## No gun above the limit of the job: it would be silent.
+static func _gun_free(s: Sim, at: Island) -> bool:
+	return IsleRoles.guns(at) < IsleRoles.limit(s, at)
+
+
+## The island nearest to the other side becomes a stronghold, and the one that shortens most ways becomes the port.
+func _give_jobs(s: Sim, mine: Array[Island]) -> void:
+	if s.t < _next_job:
+		return
+	_next_job = s.t + 10.0
+	if jobs != "mix":
+		for one in mine:
+			if one.job != jobs and one.job_t <= 0.0 and IsleRoles.guns(one) <= IsleRoles.GUNS[jobs] and s.set_job(side, one, jobs) == "":
+				_next_job = s.t + JOB_PAUSE
+				return
+		return
+	var front: Island = null
+	var near := INF
+	for one in mine:
+		var gap := IsleRoles.gap_to_foe(s, one, side)
+		if gap < near:
+			near = gap
+			front = one
+	_front = front.id if front != null else ""
+	if mine.size() >= HOLD_FROM and front.job != "hold" and s.set_job(side, front, "hold") == "":
+		_next_job = s.t + JOB_PAUSE
+		return
+	for one in mine: # an old front island. With many guns it stays strong
+		if one.id == "kettle" and side == 1: # the base always stays strong
+			continue
+		if one.job == "hold" and one.job_t <= 0.0 and (one != front or mine.size() < HOLD_FROM) and IsleRoles.guns(one) <= IsleRoles.GUNS.supply and s.set_job(side, one, "supply") == "":
+			_next_job = s.t + JOB_PAUSE
+			return
+	if mine.size() < PORT_FROM or IsleRoles.port_of(s, side) != null or s.sides[side].steel < 20.0:
+		return
+	var best: Island = null
+	var most := PORT_GAIN
+	for one in mine:
+		if one == front or one.job != "supply" or IsleRoles.why_not(s, side, one, "port") != "":
+			continue
+		var gain: float = IsleRoles.after(s, one, "port").others
+		if gain > most:
+			most = gain
+			best = one
+	if best != null and s.set_job(side, best, "port") == "":
+		_next_job = s.t + JOB_PAUSE
 
 
 func _build_units(s: Sim, c: Ent, mine: Array[Island]) -> void:
@@ -226,7 +288,7 @@ static func _has_in_queue(maker: Ent, type: String) -> bool:
 ## Gives units to the leader in waves.
 func _plan_ground(s: Sim) -> void:
 	var free: Array = s.own_units[side].filter(func(u: Ent) -> bool:
-		return not u.led and not u.guard and (u.type == "tank" or u.type == "gunboat"))
+		return not u.led and not u.guard and u.id != _raider and (u.type == "tank" or u.type == "gunboat"))
 	var neutral := s.islands.any(func(one: Island) -> bool: return one.owner == -1)
 	if s.t > (plan.grab if neutral else _next_wave):
 		var keep := 0 if neutral else 1
@@ -266,18 +328,70 @@ func _plan_air(s: Sim, c: Ent) -> void:
 		s.order(strikers, {"t": "attack", "target": target.id})
 
 
-## One gunboat hunts the supply boats.
-func _raid_barges(s: Sim, c: Ent) -> void:
+## One gunboat hunts the supply boats. It goes for the richest line that no gunboat protects, and stays with it for two raids.
+func _raid_barges(s: Sim) -> void:
 	if s.t <= _next_raid or s.t <= plan.first:
+		_raider_home(s)
 		return
-	_next_raid = s.t + plan.wave * 0.7
-	var barge := _nearest(s.own_units[1 - side].filter(func(u: Ent) -> bool: return u.type == "barge"), c)
-	if barge == null:
+	_next_raid = s.t + plan.wave * RAID_PAUSE
+	var hunter := _find_raider(s)
+	if hunter == null:
 		return
-	for u: Ent in s.own_units[side]:
-		if u.type == "gunboat" and not u.led and not u.guard:
-			s.order([u], {"t": "attack", "target": barge.id})
-			return
+	var line := s.island(_line) if _line != "" else null
+	if _line_n >= RAIDS or line == null or line.owner != 1 - side or not _open_line(s, line):
+		line = _richest_line(s)
+		_line_n = 0
+	_line = line.id if line != null else ""
+	if line == null:
+		return
+	_line_n += 1
+	var boat := SupplyRules.boat_of(s, line)
+	s.order([hunter], {"t": "attack", "target": boat.id})
+	s.say(1 - side, "Radio", "An enemy gunboat sails for the supply boat of %s." % line.name, boat, "warn")
+
+
+## After a raid it goes back to its ship. It does not wait at the dock for the next boat.
+func _raider_home(s: Sim) -> void:
+	var u := s.ent(_raider) if _raider != 0 else null
+	var c := s.carrier(side)
+	if u != null and not u.led and u.order.t == "idle" and u.dist_to(c) > 160.0:
+		s.order([u], {"t": "go", "x": c.x, "z": c.z})
+
+
+## The same gunboat as long as it lives. A new one comes from the group when the side has two or more.
+func _find_raider(s: Sim) -> Ent:
+	var old := s.ent(_raider) if _raider != 0 else null
+	if old != null and not old.led and not old.guard:
+		return old
+	_raider = 0
+	var boats: Array = s.own_units[side].filter(func(u: Ent) -> bool: return u.type == "gunboat" and not u.guard)
+	var free: Array = boats.filter(func(u: Ent) -> bool: return not u.led)
+	if free.is_empty() and boats.size() > 1 and leader.phase != "attack":
+		free = boats
+	if free.is_empty():
+		return null
+	var best := _nearest(free, s.carrier(side))
+	leader.take([best])
+	_raider = best.id
+	return best
+
+
+static func _open_line(s: Sim, at: Island) -> bool:
+	var boat := SupplyRules.boat_of(s, at)
+	return boat != null and boat.side == at.owner and not IsleRoles.guarded(s, at, boat)
+
+
+func _richest_line(s: Sim) -> Island:
+	var best: Island = null
+	var most := 0.0
+	for one in s.islands:
+		if one.owner != 1 - side or not _open_line(s, one):
+			continue
+		var value := SupplyRules.brings(s, one)
+		if value > most:
+			most = value
+			best = one
+	return best
 
 
 ## A group goes for the carrier of the player. Each group is larger than the last one.
@@ -289,7 +403,7 @@ func _hunt_player(s: Sim, mine: Array[Island]) -> void:
 	var foe := s.carrier(0)
 	var army: Array = s.own_units[1].filter(func(u: Ent) -> bool:
 		var fights := u.type == "tank" and u.kit != "robots" or u.type == "gunboat"
-		return fights and not u.guard and (not u.led or leader.phase != "attack") and u.hp > u.hp_max * 0.6)
+		return fights and not u.guard and u.id != _raider and (not u.led or leader.phase != "attack") and u.hp > u.hp_max * 0.6)
 	var size := mini(22, plan.pack + _hunts * (3 if mine.size() > 7 else 1))
 	if army.size() < size + 1:
 		_next_hunt = s.t + 15.0

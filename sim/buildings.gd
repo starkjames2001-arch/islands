@@ -16,6 +16,9 @@ static func step(s: Sim, b: Ent) -> void:
 		return
 	if s.t - b.hurt > 10.0:
 		b.hp = minf(b.hp_max, b.hp + 2.5 * Sim.DT)
+	if IsleRoles.is_silent(s, b):
+		b.aim = 0
+		return
 	match b.type:
 		"factory":
 			s.produce(b)

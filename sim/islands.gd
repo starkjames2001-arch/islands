@@ -189,10 +189,13 @@ static func step(s: Sim) -> void:
 	for one in s.islands:
 		if one.owner >= 0:
 			var pump := s.has_pump(one)
-			if pump:
-				one.stock = minf(SupplyRules.STORE, one.stock + SupplyRules.PUMP[one.res] / 60.0 * Sim.DT)
+			IsleRoles.step(s, one, pump)
+			if pump and one.job_t <= 0.0:
+				one.stock = minf(SupplyRules.STORE, one.stock + SupplyRules.PUMP[one.res] * IsleRoles.GOODS[one.job] / 60.0 * Sim.DT)
 			SiteRules.step(one)
-			if pump or one.folk >= 1.0:
+			if pump and one.job == "port" and one.job_t <= 0.0:
+				SupplyRules.step_port(s, one)
+			elif pump or one.folk >= 1.0:
 				SupplyRules.step_dock(s, one)
 		_capture(s, one, tanks.get(one, [0, 0]), robots.get(one, [0, 0]))
 
@@ -210,10 +213,10 @@ static func _only_side(n: Array) -> int:
 	return 1 if n[1] > 0 and n[0] == 0 else -1
 
 
-## Is a finished gun tower here that is not of this side?
+## Is a finished gun tower here that is not of this side? Silent ones stop nobody.
 static func _has_tower(one: Island, side: int, prog := 1.0) -> bool:
 	for b in one.buildings:
-		if b.side != side and b.type == "tower" and b.prog >= prog:
+		if b.side != side and b.type == "tower" and b.prog >= prog and not one.silent.has(b.id):
 			return true
 	return false
 
@@ -240,7 +243,7 @@ static func _capture(s: Sim, one: Island, tanks: Array, robots: Array) -> void:
 	if one.cap_side != taker:
 		one.cap_side = taker
 		one.cap = 0.0
-	one.cap += speed * Sim.DT
+	one.cap += speed * IsleRoles.capture_speed(s, one) * Sim.DT
 	if one.cap >= 1.0:
 		_change_owner(s, one, taker)
 
@@ -264,6 +267,7 @@ static func _change_owner(s: Sim, one: Island, side: int) -> void:
 			Combat.kill(s, b)
 	if one.known != null and (side == 0 or old == 0):
 		one.known = side
+	IsleRoles.taken(s, one, old, side)
 	s.version += 1
 	if side == 0:
 		SalvageRules.island_taken(s, one)
