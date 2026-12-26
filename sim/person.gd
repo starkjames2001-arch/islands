@@ -16,11 +16,12 @@ var goal := "cabins" ## the place where the task is. A person who already walks 
 var run := false
 
 # what
-var task := "rest" ## watch repair fire shoot fuel arm ready drill guard rest safe heal carried unit dead
+var task := "rest" ## watch repair fire shoot fuel arm ready drill guard rest safe heal carried unit saved dead
 var thing := "" ## for watch, repair and fire: the system, a key of Rules.SYSTEMS
 var target := 0 ## for fuel and arm: the id of the aircraft
 var since := 0.0 ## time of the war when this task began
 var unit := 0 ## id of the unit that this pilot or soldier belongs to. See CrewRules.assign()
+var back := 0.0 ## saved from a lost unit: time when this person is on the ship again. 0 = not lost
 
 var relief := 0.0 ## a dead person: time when the hired person takes this place. 0 = nobody comes
 

@@ -54,6 +54,7 @@ var crew: UiCrew
 var toasts: UiToasts
 var menu: UiMenu
 var keycard: UiKeyCard
+var talk: UiTalk
 
 var _tick := 0.0
 var _t := -1.0
@@ -118,7 +119,8 @@ func _build() -> void:
 	top = UiTop.new()
 	menu = UiMenu.new()
 	keycard = UiKeyCard.new()
-	for c in [map, hud, engine, crew, strip, hangar, tray, side, toasts, keycard, top, menu]:
+	talk = UiTalk.new()
+	for c in [map, hud, talk, engine, crew, strip, hangar, tray, side, toasts, keycard, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -197,12 +199,15 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, crew, toasts, top, keycard]:
+	for c in [strip, tray, side, hangar, engine, crew, toasts, top, keycard, talk]:
 		c.place()
 
 
 ## Esc. True: the UI closed something of its own (a page, a card, a selection), so Game stays in this mode.
 func back() -> bool:
+	if talk.open():
+		talk.close()
+		return true
 	if menu.visible and menu.page != "":
 		menu.open("settings" if menu.page == "keys" else "")
 		return true
@@ -236,6 +241,7 @@ func sync(dt: float, new_view: Dictionary) -> void:
 	if _tick <= 0:
 		_tick = 0.2
 		refresh()
+	talk.sync(dt)
 	if mode == "map":
 		map.sync(dt)
 	elif hud.visible:
@@ -537,7 +543,7 @@ func event(e: Dictionary) -> void:
 		"fixed":
 			if e.side == 0:
 				toast("%s: working again.%s" % [Rules.SYSTEMS[e.key].name, " %s did it." % e.name if e.get("name", "") != "" else ""], "good")
-		"crew_hurt", "crew_dead", "fire", "fire_out", "hired":
+		"crew_hurt", "crew_dead", "crew_saved", "fire", "fire_out", "hired":
 			crew.hear(e)
 		"aground":
 			if e.side == 0:

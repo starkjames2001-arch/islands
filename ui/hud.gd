@@ -212,6 +212,8 @@ func _compass(yaw: float) -> void:
 
 # ---------- the bridge and the helm ----------
 func _bridge(c: Vector2) -> void:
+	if ui.talk.open():
+		return
 	_dot(c)
 	var room: String = ui.view.get("room", "")
 	if room != "": # the name of the room that the player comes into
@@ -221,7 +223,7 @@ func _bridge(c: Vector2) -> void:
 		draw_rect(Rect2(c.x - w / 2, y - 26 * T.k, w, 52 * T.k), Color(T.PANEL_SOFT, T.PANEL_SOFT.a * a))
 		D.text(self, Vector2(c.x, y), room, 30, Color(T.TEXT, a), "num", 0.5)
 	var id: String = ui.view.get("station_near", "")
-	if id != "":
+	if id != "" and ui.talk.near == null:
 		var name := id.capitalize()
 		for s in Ui.STATIONS:
 			if s[0] == id:

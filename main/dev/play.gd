@@ -18,6 +18,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	seed(5)
 	UiSettings.file = "user://test_play.cfg" # not the settings of the player
+	Game.save_file = "user://test_play.json"
 	g = Game.new()
 	g.auto_pause = false
 	add_child(g)
@@ -197,6 +198,25 @@ func _play() -> void:
 	if parts == ["walk"]: # only the rooms of the ship
 		await _aboard()
 		return
+	# talk to a person of the crew, who is put in front of the camera here
+	var w := g.people.walkers[0]
+	var eye := g.people.global_transform.affine_inverse() * g.cam.global_transform
+	var at := eye * Vector3(0, 0, -1.5)
+	at.y = eye.origin.y - 1.7
+	w.line = PackedVector3Array([at, at])
+	w.long = PackedFloat32Array([0.0, 0.0])
+	w.i = 1
+	w.s = 0.0
+	await frames(8)
+	want(g.ui.talk.near == w.p, "the name of the person in view")
+	await tap(KEY_E)
+	want(g.ui.talk.with == w.p and g.mode == "bridge", "talks: " + g.ui.talk.words.text)
+	await tap(KEY_2)
+	want(g.sim.sides[0].crew.fix_first == "radar" and g.mode == "bridge", "key 2 is an order: " + g.ui.talk.words.text)
+	await tap(KEY_2)
+	await tap(KEY_E)
+	want(g.ui.talk.with == null and g.people.partner == null and g.sim.sides[0].crew.fix_first == "", "leaves")
+	g.people.setup(g.sim)
 	# walk to the helm with the keys, and use it
 	g.yaw = 0.0
 	await hold(KEY_W, true)

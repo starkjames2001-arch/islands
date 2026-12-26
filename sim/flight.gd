@@ -98,6 +98,7 @@ static func to_deck(s: Sim, u: Ent) -> void:
 		u.slung = null
 		if c.bay.size() < Rules.BAY:
 			CarrierRules.stow(c, tank)
+			CrewRules.unit_back(s, tank)
 			s.emit("aboard", {"side": u.side, "unit": tank.type})
 		else:
 			tank.aboard = true
@@ -300,7 +301,7 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 	if d.ammo > 0.0:
 		u.ammo = minf(d.ammo, u.ammo + 0.11 * d.ammo * dt)
 	if u.hand != null:
-		if u.hand.get("gas", 0.0) > 0.0 and u.air > d.air * 0.5 and (d.ammo <= 0.0 or u.ammo >= 1.0):
+		if u.hand.get("gas", 0.0) > 0.0 and u.air > d.air * 0.5 and (d.ammo <= 0.0 or u.ammo >= 1.0) and CrewRules.pilot_in(s, u):
 			_take_off(s, u)
 		return
 	if _stays_home(u):
@@ -317,7 +318,7 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 		s.say(u.side, "", why, c, "warn")
 		u.order = {"t": "idle"}
 		return
-	if not _may_fly(s, u, c):
+	if not _may_fly(s, u, c) or not CrewRules.pilot_in(s, u):
 		return
 	if o.t == "drop" and u.slung == null and not _hang_tank(s, c, u):
 		return

@@ -60,6 +60,8 @@ func think() -> void:
 		_fire_rockets(s, c)
 		_move_enemy_carrier(s, c)
 	else:
+		for job: String in CrewRules.JOBS: # a new person for a dead one, like a player
+			CrewRules.hire(s, job)
 		_play_weapons(s, c)
 		_move_player_carrier(s, c, mine)
 

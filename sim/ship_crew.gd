@@ -15,6 +15,7 @@ var ready_first := "" ## "" = all the same, or a type of aircraft
 var target := 0 ## the last enemy that the player attacked with the ship: "my target"
 var fixing := "" ## the system that the engineers repair now
 var late := 0.0 ## seconds of work that they still have to catch up after the way
+var calls := {} ## id of a unit that waits for its people -> since when
 var meals: Array = [] ## times until which hired people take a place in the unit limit
 var names := 0 ## how many names are used
 var hull := 0.0 ## health of the ship at the end of the last step

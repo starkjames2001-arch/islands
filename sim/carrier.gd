@@ -207,6 +207,7 @@ static func to_bay(s: Sim, u: Ent) -> bool:
 		return false
 	s.leave(u)
 	stow(c, u)
+	CrewRules.unit_back(s, u)
 	return true
 
 
@@ -270,11 +271,23 @@ static func _pick_door(s: Sim, c: Ent) -> int:
 	return -1
 
 
+## The first unit that does not wait for its soldiers. -1: all of them wait.
+static func _ready_out(s: Sim, c: Ent) -> int:
+	for i in c.out.size():
+		if CrewRules.riders_in(s, c.out[i]):
+			return i
+	return -1
+
+
 ## Lets the next unit out over the ramp of a side door.
 static func _step_doors(s: Sim, c: Ent) -> void:
 	if c.out.is_empty():
 		return
 	if c.gate < 0:
+		var first := _ready_out(s, c)
+		if first < 0:
+			return
+		c.out.push_front(c.out.pop_at(first))
 		c.gate = _pick_door(s, c)
 		if c.gate < 0:
 			c.out_t = EXIT_GAP
@@ -393,8 +406,11 @@ static func step_bay(s: Sim, c: Ent) -> void:
 		return
 	if c.out.is_empty() or c.out_t > 0.0:
 		return
+	var first := _ready_out(s, c)
+	if first < 0:
+		return
 	c.out_t = EXIT_GAP
-	var u: Ent = c.out.pop_front()
+	var u: Ent = c.out.pop_at(first)
 	var side := -1 if c.out_side == 0 else -c.out_side # left and right by turns
 	c.out_side = side
 	var ca := cos(c.a)

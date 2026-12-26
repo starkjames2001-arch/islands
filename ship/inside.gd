@@ -93,6 +93,13 @@ func layers_of(id: String) -> int:
 	return rooms[id].layer | PEOPLE if rooms.has(id) else 1
 
 
+## The render layers of a person in this room.
+func light_of(id: String) -> int:
+	if rooms.has(id) and ShipPlan.closed(id):
+		return rooms[id].layer
+	return PEOPLE | 3 # 2: the lamps of the main deck
+
+
 ## All layers of closed rooms: the sun does not shine on them.
 func dark_layers() -> int:
 	var out := 0
@@ -161,8 +168,11 @@ func _room(q: Room, dt: float, alarm: bool, night: float, fires: Dictionary) -> 
 			"bob": m.n.transform = x * Transform3D(Basis(), m.axis * sin(a) * m.size)
 			"roll": m.n.transform = x * Transform3D(Basis.from_scale(Vector3(1, 1.0 - 0.95 * open_doors[int(m.phase)], 1)), Vector3.ZERO)
 	var heat := 0.0
+	var burns: Vector3 = q.o.fire_at
 	for place: String in fires:
-		if PLACE_ROOM.get(place, place) == q.id: heat = fires[place].heat
+		if PLACE_ROOM.get(place, place) == q.id:
+			heat = fires[place].heat
+			burns = ShipPeople.fire_at(place) # there the crew fights it
 	var beat := 0.5 + 0.5 * sin(t * 5.2)
 	var k := 1.0 - exp(-dt * 8.0)
 	var dim := 0.5 if alarm else 1.0
@@ -175,6 +185,7 @@ func _room(q: Room, dt: float, alarm: bool, night: float, fires: Dictionary) -> 
 	if q.o.scopes: _scopes(q)
 	# fire: smoke, flames, and a light that is never still
 	if heat > 0.0 and q.fire == null: _make_fire(q)
+	if heat > 0.0: q.fire.position = burns
 	if q.fire:
 		var flame: CPUParticles3D = q.fire.get_child(0)
 		var smoke: CPUParticles3D = q.fire.get_child(1)

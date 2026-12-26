@@ -5,7 +5,7 @@ extends Node3D
 const INDOOR := ["bridge", "helm", "engine", "crew"] ## the camera is in a room of the ship. "bridge" is: the player is on foot, anywhere on the ship
 const LOOK := ["bridge", "helm", "weapons", "vehicles"] ## the mouse turns the view
 const GAS: Array[float] = [-0.3, 0.0, 0.33, 0.66, 1.0] ## steps of the engine lever
-const SAVE_FILE := "user://war.json"
+static var save_file := "user://war.json" ## tests use another one
 const GLIDE := 0.32 ## seconds of the way between the player and a console
 const GLIDE_FAR := 14.0 ## a console further away: the picture is dark for a moment instead
 const TURN := 0.0022 ## radians for one point of mouse movement
@@ -21,6 +21,7 @@ var mode := "title"
 var world := World.new()
 var bridge := Bridge.new()
 var inside := ShipInside.new() ## the other rooms of the ship
+var people := ShipPeople.new() ## the crew, in the coordinates of the ship
 var audio := Audio.new()
 var ui := Ui.new()
 var cam := Camera3D.new()
@@ -78,6 +79,8 @@ func _ready() -> void:
 	inside.bridge = bridge
 	add_child(inside)
 	world.sky.sun.light_cull_mask = 0xFFFFF & ~inside.dark_layers()
+	people.inside = inside
+	add_child(people)
 	add_child(audio)
 	add_child(cam)
 	cam.far = 9000.0
@@ -148,6 +151,7 @@ func _use(s: Sim) -> void:
 	world.setup(s)
 	bridge.setup(s)
 	inside.setup(s)
+	people.setup(s)
 	audio.setup(s)
 	ui.setup(s)
 	pilot.reset()
@@ -163,7 +167,7 @@ func to_title() -> void:
 		save_war()
 	demo = true
 	_use(Sim.new("easy", 4, true))
-	ui.can_continue = FileAccess.file_exists(SAVE_FILE)
+	ui.can_continue = FileAccess.file_exists(save_file)
 	speed = 1
 	_set_mode("title")
 
@@ -175,7 +179,7 @@ func start(level: String) -> void:
 
 
 func load_war() -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_FILE)) if FileAccess.file_exists(SAVE_FILE) else null
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_file)) if FileAccess.file_exists(save_file) else null
 	var s: Sim = Save.unpack(data) if data is Dictionary else null
 	if s == null:
 		ui.toast("This saved war cannot be read.", "warn")
@@ -214,14 +218,14 @@ func _begin() -> void:
 func save_war() -> void:
 	if demo or sim == null or sim.over != null:
 		return
-	var f := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
+	var f := FileAccess.open(save_file + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return
 	var data := Save.pack(sim)
 	data.walk = [feet.x, feet.y, feet.z, yaw if mode == "bridge" else 0.0]
 	f.store_string(JSON.stringify(data))
 	f.close()
-	DirAccess.rename_absolute(SAVE_FILE + ".tmp", SAVE_FILE)
+	DirAccess.rename_absolute(save_file + ".tmp", save_file)
 
 
 func _notification(what: int) -> void:
@@ -370,7 +374,9 @@ func _input(ev: InputEvent) -> void:
 			if not (ev.pressed and pilot.second_button()):
 				zoomed = ev.pressed
 		elif ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
-			if mode == "bridge" and near != "":
+			if mode == "bridge" and ui.talk.use():
+				_hold_fire = 0.3
+			elif mode == "bridge" and near != "":
 				enter(near, true)
 				_hold_fire = 0.3
 			else:
@@ -398,6 +404,8 @@ func _key(k: Key) -> bool:
 		return true
 	if mode in ["title", "pause", "end", "over"]:
 		return false
+	if ui.talk.key(k):
+		return true
 	var act := Keys.action(k)
 	if act.begins_with("to_"):
 		enter(act.trim_prefix("to_"))
@@ -414,6 +422,8 @@ func _key(k: Key) -> bool:
 		"use":
 			if mode != "bridge":
 				enter("bridge")
+			elif ui.talk.use():
+				pass
 			elif near != "":
 				enter(near, true)
 			else:
@@ -528,6 +538,9 @@ func _process(real: float) -> void:
 		if _glide >= 1.0:
 			_arrive()
 	_camera(dt)
+	people.global_transform = world.carrier_xf()
+	people.rooms = inside.seen if mode in INDOOR or _next != "" else null
+	people.sync(game_dt, people.global_transform.affine_inverse() * cam.global_transform)
 	_feed(dt, stop)
 	if not demo and mode != "over" and mode != "end":
 		_save_in -= dt
@@ -579,8 +592,8 @@ func _events() -> void:
 func _finish() -> void:
 	var loser := sim.carrier(1 if sim.over.win else 0)
 	_last_sight = Vector3(loser.x, 0.0, loser.z)
-	if FileAccess.file_exists(SAVE_FILE):
-		DirAccess.remove_absolute(SAVE_FILE)
+	if FileAccess.file_exists(save_file):
+		DirAccess.remove_absolute(save_file)
 	pilot.leave(mode)
 	_next = ""
 	veil.modulate.a = 1.0
@@ -823,7 +836,7 @@ func _feed(dt: float, stop: bool) -> void:
 		bridge.sync(dt, {"rudder": c.rud, "gas": gas, "alarm": alarm, "chart": null, "night": world.night, "inside": bridge.visible, "also": inside.screens() if shown else PackedStringArray()})
 	audio.sync(dt, cam.global_transform, {"inside": indoor, "deck": aboard and not indoor, "engine": ENGINE_NOISE.get(inside.here, 0.0) if aboard else 0.0, "alarm": alarm and mode != "title", "walk": walk_speed.length() if mode == "bridge" and _next == "" else 0.0, "paused": stop or demo or speed == 0})
 	ui.sync(dt, {
-		"camera": cam, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
+		"camera": cam, "people": people, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
 		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "room": _room if _room_for > 0.0 else "", "room_for": _room_for, "outside": not indoor or inside.here == "bridge", "autopilot": autopilot_name() if not demo else "",
 		"ground": ground, "project": project, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
 	})

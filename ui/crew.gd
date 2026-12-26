@@ -8,7 +8,7 @@ const AMBER := Color("e8c25a")
 const GROUP := {"engineer": "Engineers", "gunner": "Gunners", "deck": "Deck crew", "pilot": "Pilots", "soldier": "Soldiers"}
 const NOUN := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair": "repair system"}
 const DOES := {"watch": "On watch", "shoot": "Fires the guns", "fuel": "Fuels a plane", "arm": "Arms a plane", "ready": "Ready",
-	"drill": "Trains", "guard": "On guard", "rest": "Rests", "safe": "Away from the fire", "fire": "Fights the fire", "unit": "Goes with a unit"}
+	"drill": "Trains", "guard": "On guard", "rest": "Rests", "safe": "Away from the fire", "fire": "Fights the fire"}
 ## [name, [[value, text on the button, what it does]]]
 const ORDERS := {
 	"repair": ["Repair first", [["", "Auto", "The engineers choose the worst damage"], ["engine", "Engines", "The engines first"],
@@ -175,6 +175,10 @@ static func does(p: Person) -> String:
 	if p.to != "":
 		return "%s to the %s" % ["Runs" if p.run else "Goes", CrewRules.PLACES[p.goal].name]
 	match p.task:
+		"unit":
+			return "In a plane" if p.job == "pilot" else "In a tank"
+		"saved":
+			return "Saved, on the way back"
 		"heal":
 			return "In the sick bay"
 		"repair":
@@ -192,6 +196,8 @@ func hear(e: Dictionary) -> void:
 		"crew_dead":
 			_dead.append(e)
 			_tell = maxf(_tell, ui.time + 0.8)
+		"crew_saved":
+			ui.toast("%s took %s out of the water." % [{"lifter": "The lifter", "gunboat": "The gunboat"}.get(e.by, "A boat"), e.name], "good")
 		"fire":
 			ui.toast("Fire in the %s." % CrewRules.PLACES[e.place].name, "danger")
 		"fire_out":
