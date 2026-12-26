@@ -1,14 +1,17 @@
 class_name UiCrew
 extends Control
-## The crew: all people in five groups, what each of them does now, and three orders for all. Fires and damage are at the top.
+## The crew: all people in five groups, who has which post, what each of them does now, and three orders for all. Fires and damage are at the top.
+## A click on a person opens the choice of another job.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const AMBER := Color("e8c25a")
 const GROUP := {"engineer": "Engineers", "gunner": "Gunners", "deck": "Deck crew", "pilot": "Pilots", "soldier": "Soldiers"}
 const SKILL := [["New", AMBER], ["Trained", T.MUTED], ["Skilled", T.TEAL], ["Expert", T.ORANGE_HI]]
-## what each job is for
-const ROLE := {"engineer": "Repair, build and fight fires", "gunner": "Fire the guns of the ship", "deck": "Fuel and load the planes", "pilot": "Fly the planes", "soldier": "Go with robot tanks. Guard the ship"}
+## what the people do who run no equipment: "3 free to repair and build"
+const FREE := {"engineer": "free to repair and build", "gunner": "more help to load the guns", "deck": "free to load the planes", "pilot": "free to fly planes", "soldier": "free for robot tanks and to help"}
+const NONE := {"engineer": "Nobody is free to repair and build", "gunner": "Nobody is free to help", "deck": "Nobody is free to load the planes", "pilot": "Nobody is free to fly", "soldier": "Nobody is free"}
+const ICON := {"engineer": "repair", "gunner": "weapons", "deck": "load", "pilot": "striker", "soldier": "robots"}
 const WIDE := 262.0 ## one group
 const NOUN := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair": "repair system"}
 const DOES := {"watch": "On watch", "shoot": "Fires the guns", "fuel": "Fuels a plane", "arm": "Arms a plane", "ready": "Ready",
@@ -31,6 +34,8 @@ var alerts: HFlowContainer
 var people: HBoxContainer
 var scroll: ScrollContainer
 var groups := {} ## job -> {"count": Label, "rows": Array[Row]}
+var learn: Learn ## the choice of another job for one person
+var focus := 0 ## id of the person that the keys are on, 0 = nobody
 var picks := {} ## order -> {"cards": {value: UiCard}, "text": Label}
 var _alerts := "-"
 var _hurt: PackedStringArray = [] ## news that waits, so that one hit makes one message
@@ -46,7 +51,7 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 	panel.grow_horizontal = GROW_DIRECTION_BOTH
 	fit = K.label("", 17, T.MUTED)
-	about = K.wrap("The crew are the people who run your ship. Manpower are recruits who wait, for tanks and planes.", 16, T.MUTED)
+	about = K.wrap("One person has one post. Click a person to teach another job. Manpower are recruits who wait.", 16, T.MUTED)
 	about.custom_minimum_size.x = 640 # else its first height is wrong, and the list of the people is short for a moment
 	alerts = HFlowContainer.new()
 	alerts.add_theme_constant_override("h_separation", 8)
@@ -59,6 +64,13 @@ func _ready() -> void:
 	for what in ORDERS:
 		orders.add_child(_order(what))
 	panel.add_child(K.col(10, [K.row(12, [K.label("Crew", 24, T.TEXT, "title"), about, fit]), alerts, scroll, K.line(), orders]))
+	learn = Learn.new()
+	learn.own = self
+	add_child(learn)
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			learn.close()
+			focus = 0)
 	place()
 
 
@@ -128,7 +140,7 @@ func refresh() -> void:
 	for job in GROUP:
 		by[job] = []
 	var well := 0
-	for p in crew.people:
+	for p in _sorted(crew):
 		by[p.job].append(p)
 		if p.hp >= CrewRules.LIMIT and p.task not in ["heal", "carried"]:
 			well += 1
@@ -143,13 +155,14 @@ func refresh() -> void:
 			var p: Person = by[job][i]
 			n += 1 if p.alive() else 0
 			gone = gone or not p.alive() and p.relief == 0.0
-			groups[job].rows[i].put(p, ui.sim.t)
+			groups[job].rows[i].put(p, ui.sim.t, post_words(p))
 		K.put(groups[job].count, "%d" % n if n == by[job].size() else "%d of %d" % [n, by[job].size()])
 		K.tint(groups[job].count, T.MUTED if n == by[job].size() else T.DANGER)
 	K.put(fit, "A new person costs 1 Manpower" if gone else "All %d are fit" % crew.people.size() if well == crew.people.size() else "%d of %d are fit" % [well, crew.people.size()])
 	_show_needs()
 	_show_alerts(crew)
 	_fit_height()
+	learn.refresh()
 	for what in picks:
 		var now: String = {"repair": crew.fix_first, "fire": crew.fire_rule, "ready": crew.ready_first}[what]
 		for o: Array in ORDERS[what][1]:
@@ -158,26 +171,30 @@ func refresh() -> void:
 				K.put(picks[what].text, o[2])
 
 
-## Who is needed at the equipment that runs now: {job: {n, have, items: [names]}}. have: only people who are fit and on board, like in the rules.
-func needs() -> Dictionary:
-	var out := {}
-	var r := ui.refit()
-	var crew: ShipCrew = ui.me().crew
-	if r == null or crew == null:
-		return out
-	for id: String in RefitRules.FIRST:
-		var one: Dictionary = r.slots[id]
-		if one.state != "ok" or not one.on:
-			continue
-		var d: Dictionary = RefitRules.ITEMS[one.item]
-		for job: String in d.crew:
-			var q: Dictionary = out.get_or_add(job, {"n": 0, "have": 0, "items": []})
-			q.n += d.crew[job]
-			q.items.append(d.name.to_lower())
-	for p in crew.people:
-		if out.has(p.job) and CrewRules._worth(p) > 0.0 and p.back == 0.0:
-			out[p.job].have += 1
+## The dead first, then the people with a post, then the others.
+func _sorted(crew: ShipCrew) -> Array[Person]:
+	var out: Array[Person] = []
+	for part in 3:
+		for p in crew.people:
+			if part == (0 if not p.alive() else 1 if crew.posts.has(p.id) else 2):
+				out.append(p)
 	return out
+
+
+## The equipment that this person runs: "workshop", or two things for an expert, or "".
+func post_words(p: Person) -> String:
+	var r := ui.refit()
+	var names := PackedStringArray()
+	if r != null:
+		for id: String in ui.me().crew.posts.get(p.id, []):
+			if r.slots[id].item != "" and UiPlace.name_of(r.slots[id]).to_lower() not in names:
+				names.append(UiPlace.name_of(r.slots[id]).to_lower())
+	return " and ".join(names)
+
+
+## The posts of the equipment that runs now: see CrewRules.posts(). {} without shipbuilding.
+func posts() -> Dictionary:
+	return CrewRules.posts(ui.sim) if ui.refit() != null and ui.me().crew != null else {}
 
 
 ## Short sentences for the station strip: what is wrong with the people.
@@ -191,37 +208,81 @@ func problems() -> PackedStringArray:
 	var gone := crew.people.filter(func(p: Person) -> bool: return not p.alive() and p.relief == 0.0).size()
 	if gone:
 		out.append("%d dead. Hire new people" % gone)
-	var need := needs()
-	for job: String in need:
-		if need[job].have < need[job].n:
-			out.append("Too few %s: %d of %d" % [GROUP[job].to_lower(), need[job].have, need[job].n])
+	var all := posts()
+	for job: String in all:
+		if all[job].filled < all[job].need:
+			out.append("%d of %d posts for %s are empty" % [all[job].need - all[job].filled, all[job].need, GROUP[job].to_lower()])
 	return out
 
 
-## Under the name of each group: its work, and the equipment that needs it.
+## Under the name of each group: its posts, and what the others do.
 func _show_needs() -> void:
-	var need := needs()
+	var all := posts()
 	var high := 0.0
 	for job: String in GROUP:
 		var l: Label = groups[job].need
-		var words: String = ROLE[job]
-		var few := false
-		if need.has(job):
-			var q: Dictionary = need[job]
-			few = q.have < q.n
-			var names := PackedStringArray()
-			for name: String in q.items:
-				var n: int = q.items.count(name)
-				var one := name if n == 1 else "%d %ss" % [n, name]
-				if one not in names:
-					names.append(one)
-			words = "Needed: %d (%s). %s %d%s" % [q.n, ", ".join(names), "Only" if few else "You have", q.have, " are fit" if few else ""]
+		var q: Dictionary = all.get(job, {"need": 0, "filled": 0, "free": groups[job].rows.size()})
+		var few: bool = q.filled < q.need
+		var words: String = "%d %s" % [q.free, FREE[job]] if q.free > 0 else NONE[job]
+		if few:
+			words = "Posts %d of %d: too few people" % [q.filled, q.need]
+		elif q.need > 0:
+			words = "Posts %d of %d. " % [q.filled, q.need] + words
 		K.put(l, words)
-		K.tint(l, T.DANGER if few else T.MUTED)
+		K.tint(l, T.DANGER if few else AMBER if q.free == 0 and job != "gunner" else T.MUTED)
 		var f := l.get_theme_font("font")
 		high = maxf(high, f.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, WIDE, l.get_theme_font_size("font_size")).y)
 	for job: String in GROUP: # the people of all groups begin at the same height
 		groups[job].need.custom_minimum_size.y = high
+
+
+# ---------- keys ----------
+
+## Arrows and WASD go from person to person, Enter opens the choice of another job. In the choice they go up and down.
+func key(k: Key) -> bool:
+	var act := Keys.action(k)
+	var enter := k in [KEY_ENTER, KEY_KP_ENTER]
+	if learn.who != 0:
+		if enter:
+			learn.pick(learn.focus)
+		elif act in ["forward", "back"]:
+			learn.step(1 if act == "back" else -1)
+		elif act not in ["left", "right"]:
+			return false
+		return true
+	if ui.me().crew == null or not enter and act not in ["forward", "back", "left", "right"]:
+		return false
+	var jobs := GROUP.keys()
+	var x := 0
+	var y := -1
+	for i in jobs.size():
+		for q in groups[jobs[i]].rows.size():
+			if focus != 0 and groups[jobs[i]].rows[q].visible and groups[jobs[i]].rows[q].who == focus:
+				x = i
+				y = q
+	if enter and y >= 0:
+		groups[jobs[x]].rows[y].use()
+		return true
+	if y < 0:
+		y = 0
+	else:
+		x = clampi(x + (1 if act == "right" else -1 if act == "left" else 0), 0, jobs.size() - 1)
+		y += 1 if act == "back" else -1 if act == "forward" else 0
+	var most: int = groups[jobs[x]].rows.filter(func(one: Row) -> bool: return one.visible).size() - 1
+	var row: Row = groups[jobs[x]].rows[clampi(y, 0, most)]
+	focus = row.who
+	ui.sound.emit("click")
+	refresh()
+	scroll.ensure_control_visible(row)
+	return true
+
+
+## Esc: first out of the choice.
+func back() -> bool:
+	if learn.who == 0:
+		return false
+	learn.close()
+	return true
 
 
 ## With large text the people scroll, and the orders stay on the screen.
@@ -270,6 +331,8 @@ static func does(p: Person) -> String:
 			return "Hurt, in the %s" % _place(p.place) if p.place != "sick_bay" else "In the sick bay"
 		"repair":
 			return "Repairs the %s" % NOUN[p.thing]
+		"learn":
+			return "Learns the new job"
 		"build":
 			return "Gets steel" if p.target == 1 else "Builds: %s" % RefitRules.SLOTS[p.thing].name.to_lower() if RefitRules.SLOTS.has(p.thing) else "Builds"
 	return "%s, %s" % [DOES.get(p.task, "Works"), _place(p.place)]
@@ -333,13 +396,17 @@ static func _several(names: PackedStringArray) -> String:
 	return "%s and %d others are" % [names[0], names.size() - 1]
 
 
-## One person: face, name, work and health. A dead one has the button for a new one.
+## One person: face, name, post or work, and health. A click opens the choice of another job. A dead one has the button for a new one.
 class Row:
 	extends PanelContainer
 	var own: UiCrew
 	var job := ""
+	var who := 0
+	var hot := false
+	var dead := false
 	var face: Face
 	var name_l: Label
+	var star: TextureRect
 	var skill: Label
 	var what: Label
 	var bar: UiBar
@@ -354,42 +421,207 @@ class Row:
 		face.size_flags_vertical = SIZE_SHRINK_CENTER
 		name_l = K.label("", 17, T.TEXT, "medium")
 		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		star = K.icon("star", 14, T.ORANGE_HI)
 		skill = K.label("", 16, T.MUTED, "cond")
 		what = K.label("", 16, T.MUTED)
-		what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # two lines for an expert with two posts
+		what.add_theme_constant_override("line_spacing", -3)
 		bar = UiBar.make(5)
 		bar.custom_minimum_size.x = 30
 		bar.size_flags_horizontal = SIZE_SHRINK_END
 		btn = K.button("Hire  1", "men", "MainButton", func(): own.hire(job))
 		btn.icon = UiIcons.tex("men", 16 * maxf(1.0, T.k))
 		btn.tooltip_text = "A new person comes in 1 minute. It costs 1 Manpower"
-		add_child(K.row(10, [face, K.grow(K.col(-1, [K.row(8, [K.grow(name_l), skill, bar]), what])), btn]))
+		add_child(K.row(10, [face, K.grow(K.col(-1, [K.row(6, [K.grow(name_l), star, skill, bar]), what])), btn]))
+		mouse_entered.connect(func() -> void: hot = true; own.refresh())
+		mouse_exited.connect(func() -> void: hot = false; own.refresh())
 
-	func put(p: Person, t: float) -> void:
-		var dead := not p.alive()
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+			accept_event()
+			own.focus = 0
+			use()
+
+	## A click or Enter
+	func use() -> void:
+		if btn.visible:
+			own.hire(job)
+		elif dead:
+			own.ui.sound.emit("no")
+		else:
+			own.ui.sound.emit("click")
+			own.learn.open(who, self)
+
+	func put(p: Person, t: float, post: String) -> void:
+		who = p.id
+		dead = not p.alive()
 		var bad := not dead and (p.hp < CrewRules.LIMIT or p.task in ["heal", "carried"])
 		var busy := p.task in ["repair", "build", "fire", "shoot", "fuel", "arm"]
 		K.put(name_l, p.name)
-		K.put(what, ("New one in %d s" % maxi(1, ceili(p.relief - t)) if p.relief > 0.0 else "Dead") if dead else UiCrew.does(p))
+		K.put(what, ("New one in %d s" % maxi(1, ceili(p.relief - t)) if p.relief > 0.0 else "Dead") if dead else "Learns the job, %d s" % maxi(1, ceili(p.learns - t)) if p.task == "learn" else words(p, post))
 		btn.visible = dead and p.relief == 0.0
 		bar.visible = not dead and p.hp < 99.0 # no bar: healthy
-		skill.visible = not dead
-		var level: Array = SKILL[clampi(floori(p.skill), 0, 3)]
+		skill.visible = not dead and not (T.k > 1.2 and CrewRules.expert(p)) # with large text the star is enough
+		var expert := CrewRules.expert(p)
+		var level: Array = SKILL[3 if expert else clampi(floori(p.skill), 0, 2)]
+		star.visible = expert and not dead
 		K.put(skill, level[0])
 		K.tint(skill, level[1])
-		tooltip_text = "" if dead else "Skill: %s. People learn when they work. Skilled people work faster" % level[0].to_lower()
+		mouse_default_cursor_shape = CURSOR_ARROW if dead else CURSOR_POINTING_HAND
+		tooltip_text = "" if dead else "%s%s. %s\nClick: learn another job" % [p.name, ": runs the " + post if post != "" else "", "Expert: fills two posts at the same time" if expert else "Skill: %s. People learn when they work" % level[0].to_lower()]
 		bar.put(p.hp / 100.0, K.hp_color(p.hp / 100.0))
-		var look := "%d %s%s%s%s" % [p.id, dead, bad, busy, p.task == "rest"]
+		var on: bool = own.focus == who or own.learn.who == who
+		var look := "%d %s%s%s%s%s%s%s" % [p.id, dead, bad, busy, p.task == "rest", post != "", on, hot]
 		if look == _look:
 			return
 		_look = look
-		var st := T.box(Color(T.RAISED_LO, 0.8) if dead else T.DANGER_BG if bad else T.RAISED, T.DANGER if dead or bad else T.TEAL if busy else T.LINE, 0, Vector2(8, 3))
+		var st := T.box(Color(T.RAISED_LO, 0.8) if dead else T.DANGER_BG if bad else T.RAISED, T.DANGER if dead or bad else T.TEAL if busy or post != "" else T.LINE, 0, Vector2(8, 3))
+		if hot and not dead:
+			st.bg_color = st.bg_color.lightened(0.06)
 		st.border_width_left = 4
 		st.content_margin_left = 10
+		if on: # the keys are here
+			st.border_color = T.ORANGE_HI
+			st.set_border_width_all(2)
+			st.border_width_left = 4
 		add_theme_stylebox_override("panel", st)
 		K.tint(name_l, T.FAINT if dead else T.TEXT)
-		K.tint(what, T.DANGER if dead else Color("ffd9d2") if bad else T.TEAL if busy else T.MUTED)
+		K.tint(what, T.DANGER if dead else Color("ffd9d2") if bad else T.TEAL if busy or post != "" else T.MUTED)
 		face.put(p, dead)
+
+	## With a post: which one. Else what the person does now.
+	static func words(p: Person, post: String) -> String:
+		if post == "" or p.task not in ["watch", "shoot", "rest"]:
+			return UiCrew.does(p)
+		return "Rests. Post: " + post if p.task == "rest" else "Runs the " + post
+
+
+## The choice of another job for one person, next to the row.
+class Learn:
+	extends Control
+	var own: UiCrew
+	var who := 0 ## id of the person, 0 = closed
+	var focus := -1
+	var box: PanelContainer
+	var cards: Array = [] ## [job, UiCard, Label with the reason]
+	var _key := ""
+	var _at := Rect2()
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = MOUSE_FILTER_STOP # a click next to it closes it
+		visible = false
+		box = PanelContainer.new()
+		box.add_theme_stylebox_override("panel", T.box(T.BG, T.FAINT, 1, Vector2(16, 12)))
+		add_child(box)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.55))
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			close()
+
+	func open(id: int, row: Control) -> void:
+		who = id
+		focus = -1
+		_key = ""
+		_at = row.get_global_rect()
+		visible = true
+		own.refresh()
+
+	func close() -> void:
+		if who == 0:
+			return
+		who = 0
+		visible = false
+		own.refresh()
+
+	func _person() -> Person:
+		for p: Person in own.ui.me().crew.people:
+			if p.id == who:
+				return p
+		return null
+
+	func refresh() -> void:
+		if who == 0:
+			return
+		var p := _person()
+		if p == null or not p.alive():
+			close()
+			return
+		var all := own.posts()
+		var why := {}
+		for job: String in GROUP:
+			if job != p.job:
+				why[job] = CrewRules.can_change(own.ui.sim, who, job) if not all.is_empty() else "This is not possible."
+		var key := str([p.id, p.job, CrewRules.expert(p), own.post_words(p), all, why])
+		if key != _key:
+			_key = key
+			_fill(p, all, why)
+		for i in cards.size():
+			cards[i][1].selected = i == focus
+
+	func _fill(p: Person, all: Dictionary, why: Dictionary) -> void:
+		K.clear(box)
+		cards.clear()
+		var face := Face.new()
+		face.custom_minimum_size = Vector2(34, 38)
+		face.put(p, false)
+		var x := K.button("", "", "FlatButton", close)
+		x.icon = UiIcons.tex("close", 14)
+		x.tooltip_text = "Close (Esc)"
+		var post := own.post_words(p)
+		var job: String = CrewRules.JOBS[p.job].name if p.job != "deck" else "Deck hand"
+		var col := K.col(7, [K.row(10, [face, K.grow(K.col(-2, [K.label(p.name, 20, T.TEXT, "title"), K.label("%s. %s" % [job, "Runs the " + post if post != "" else "Runs no equipment"], 16, T.MUTED)])), x]), K.line()])
+		col.add_child(K.row(5, [K.grow(K.label("Learn another job", 18, T.TEXT, "bold")), K.icon("men", 15, T.GOOD), K.label("%d" % CrewRules.TRAIN_MEN, 18, T.TEXT, "num"), K.gap(0, 4), K.icon("clock", 15, T.MUTED), K.label("%d s" % CrewRules.TRAIN_TIME, 18, T.MUTED, "num")]))
+		var note := "The star is lost: the skill begins at New" if CrewRules.expert(p) else "The skill begins at New"
+		col.add_child(K.wrap(note, 16, AMBER if CrewRules.expert(p) else T.MUTED))
+		if post != "" and all[p.job].free == 0:
+			col.add_child(K.wrap("Nobody is free to take the post after that", 16, AMBER))
+		var same: Array = why.values()
+		var one: bool = same[0] != "" and same.all(func(w: String) -> bool: return w == same[0])
+		if one:
+			col.add_child(K.wrap(same[0], 16, AMBER, "medium"))
+		for q: String in why:
+			var there: Dictionary = all.get(q, {"need": 0, "filled": 0, "free": 0, "people": 0})
+			var few: bool = there.filled < there.need
+			var words := "Posts %d of %d" % [there.filled, there.need] if few else "%d free" % there.free
+			var name: String = CrewRules.JOBS[q].name if q != "deck" else "Deck hand"
+			var reason := K.wrap(why[q], 16, AMBER)
+			reason.visible = why[q] != "" and not one
+			var i := cards.size()
+			var col2 := K.col(0, [K.row(8, [K.grow(K.label(name, 17, T.TEXT if why[q] == "" else T.MUTED, "medium")), K.label(words, 16, T.DANGER if few else T.MUTED)]), reason])
+			col2.alignment = BoxContainer.ALIGNMENT_CENTER
+			var c := UiCard.make(K.row(10, [K.icon(ICON[q], 20, T.TEXT if why[q] == "" else T.FAINT), K.grow(col2)]), pick.bind(i), Vector2(12, 5))
+			c.off = why[q] != ""
+			cards.append([q, c])
+			col.add_child(c)
+		box.add_child(col)
+		box.custom_minimum_size.x = 340.0 * maxf(1.0, T.k)
+		_put.call_deferred()
+
+	## Next to the row, at the side with room
+	func _put() -> void:
+		box.size = Vector2.ZERO
+		var x := _at.end.x + 8.0
+		if x + box.size.x > size.x - T.EDGE:
+			x = _at.position.x - 8.0 - box.size.x
+		var low := size.y - T.EDGE - own.ui.strip.height() - 10.0
+		box.position = Vector2(x, clampf(_at.position.y, T.u(T.TOP) + 8.0, maxf(T.u(T.TOP) + 8.0, low - box.size.y))).round()
+
+	func step(by: int) -> void:
+		focus = clampi(focus + by, 0, cards.size() - 1)
+		refresh()
+
+	func pick(i: int) -> void:
+		if i < 0:
+			step(1)
+			return
+		if own.ui.result(CrewRules.change_job(own.ui.sim, who, cards[i][0]), "ready"):
+			own.ui.used["learn"] = true
+			close()
 
 
 ## A small blocky face. The hat shows the job.

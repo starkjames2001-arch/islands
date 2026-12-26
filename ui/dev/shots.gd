@@ -227,6 +227,8 @@ func _ship() -> void:
 	ui.ship.place_ui.pick(0)
 	ui.ship.place_ui.step(1)
 	await shot("ship_full")
+	await _marks(s)
+	full(s)
 	ui.ship.open("deck_mount")
 	await shot("ship_wreck")
 	r.slots.aft_port = one("empty", "")
@@ -254,6 +256,7 @@ func _ship() -> void:
 	r.slots.deck_mount = one("empty", "")
 	var more := CrewRules.make(9).people # four more people live in the bunks
 	for i: int in [0, 6, 14, 18]:
+		more[i].id = 100 + i
 		s.sides[0].crew.people.append(more[i])
 	for m in ["engine", "hangar", "crew", "weapons"]:
 		ui.mode = m
@@ -272,8 +275,106 @@ func _ship() -> void:
 	ui.setup(sim)
 
 
+## Upgrades and roles on the Ship station, the posts of the crew, and another job for a person.
+func _marks(s: Sim) -> void:
+	var r: ShipRefit = s.sides[0].refit
+	var side := s.sides[0]
+	for id: String in r.slots:
+		r.slots[id].hp = 100.0
+		r.slots[id].on = true
+	r.slots.deck_mount = one("ok", "launcher")
+	r.slots.fore_star = one("empty", "")
+	for q: Array in [["engine", 2], ["repair", 1], ["radar", 1], ["guns", 2]]:
+		s.carrier(0).sys[q[0]].power = q[1]
+	side.steel = 64.0
+	RefitRules.refresh(s)
+	s.events.clear()
+	# no upgrade yet: two cards. Then the keys are on the first one
+	ui.ship.open("star_room")
+	await shot("ship_mark_choice")
+	ui.ship.key(KEY_ENTER)
+	await shot("ship_mark_keys")
+	ui.ship.place_ui.leave_list()
+	# a free place shows what can be upgraded
+	ui.ship.open("fore_star")
+	await shot("ship_mark_plan")
+	# two of three, the next one makes the role
+	r.slots.star_room.mark = "shell_shop"
+	r.slots.engine.mark = "race_engine"
+	RefitRules.refresh(s)
+	ui.ship.open("bow_gun")
+	await shot("ship_mark_two")
+	# in work: a hidden lamp
+	RefitRules.order(s, "bow_gun", "mark", "twin_gun")
+	r.queue[0].done = 0.4
+	await shot("ship_mark_work")
+	r.queue.clear()
+	r.slots.bow_gun.mark = "twin_gun"
+	s.events.clear()
+	RefitRules.refresh(s)
+	for e in s.events:
+		ui.event(e)
+	s.events.clear()
+	ui.ship.open("star_room")
+	await shot("ship_mark_role")
+	ui.toasts.reset()
+	# four of four: another thing cannot have one
+	r.slots.fore_port.mark = "assembly"
+	RefitRules.refresh(s)
+	ui.ship.open("bow_mount")
+	await shot("ship_mark_limit")
+	ui.mode = "bridge"
+	view.slot_near = "star_room"
+	ui.build.open("star_room")
+	await shot("ship_mark_place")
+	ui.build.close()
+	view.slot_near = ""
+	# a yard ship builds two units
+	for q: Array in [["star_room", "dock_shop"], ["engine", "tug_engine"], ["bow_gun", ""]]:
+		r.slots[q[0]].mark = q[1]
+	RefitRules.refresh(s)
+	s.carrier(0).queue.assign([{"type": "tank", "left": 4.0, "kit": "robots"}, {"type": "striker", "left": 11.0, "kit": "bomb"}, {"type": "scout", "left": 8.0, "kit": "camera"}])
+	ui.mode = "hangar"
+	await shot("ship_mark_yard")
+	s.carrier(0).queue.clear()
+	# the crew with its posts
+	CrewRules.step(s)
+	ui.mode = "crew"
+	await shot("ship_posts")
+	var p: Person = ui.crew.groups.engineer.rows[3].own._sorted(side.crew).filter(func(q: Person) -> bool: return q.job == "soldier")[1]
+	ui.crew.learn.open(p.id, ui.crew.groups.soldier.rows[1])
+	ui.crew.learn.step(1)
+	await shot("ship_learn")
+	side.men = 0.0
+	ui.crew.learn.open(ui.crew.groups.gunner.rows[0].who, ui.crew.groups.gunner.rows[0])
+	await shot("ship_learn_no")
+	side.men = 14.0
+	ui.crew.learn.close()
+	CrewRules.change_job(s, p.id, "gunner")
+	ui.event({"type": "refit", "slot": "aft_star", "do": "build", "item": "mast", "text": "Radar mast ready: the ship sees 300 → 405 m. Repair is slower: 100% → 50%. Guns load slower: 100% → 65%."})
+	await shot("ship_learns")
+	ui.toasts.reset()
+	for id: String in r.slots:
+		r.slots[id].mark = ""
+	# the goal that teaches it
+	for i in s.islands:
+		if i.id in ["cinder", "foundry"]:
+			i.owner = 0
+	ui.goals.reset()
+	s.place("pump", 0, s.island("cinder"), 1, true)
+	for m in ["bridge", "ship"]:
+		ui.mode = m
+		ui.ship.open("aft_star")
+		await shot("ship_mark_goal_" + m)
+	ui.mode = "pause"
+	ui.menu.open("help")
+	await shot("ship_help")
+	ui.menu.open("")
+	ui.mode = "ship"
+
+
 func one(state: String, item: String, hp := 100.0) -> Dictionary:
-	return {"state": state, "item": item, "hp": hp if state == "ok" else 0.0, "on": true, "find": "", "stop": "", "manned": true, "since": 0.0}
+	return {"mark": "", "state": state, "item": item, "hp": hp if state == "ok" else 0.0, "on": true, "find": "", "stop": "", "manned": true, "since": 0.0}
 
 
 ## A real war at its start, on the screen instead of the mock

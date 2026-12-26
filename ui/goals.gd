@@ -54,6 +54,10 @@ func _init() -> void:
 			"wait": func(u: Ui) -> bool: return u.wrecks().is_empty()},
 		{"id": "next", "text": "Build one more thing on your ship: press {to_ship}", "ship": "Click a free place and choose what to build", "why": "An empty place does nothing. More guns, plates or a better radar: you choose",
 			"done": func(u: Ui) -> bool: return _own(u, "foundry") or u.refit() == null or _built(u) >= 2},
+		{"id": "mark", "text": "Choose what your ship is for: upgrade one thing (press {to_ship})", "bridge": "Choose what your ship is for: go to the %s, or press {to_ship}", "near": "Press {use} and choose one upgrade", "panel": "Choose one of the two upgrades", "ship": "Click %s and choose one upgrade",
+			"why": "%d upgrades of one colour give your ship a strong ability" % RefitRules.ROLE_AT,
+			"done": func(u: Ui) -> bool: return u.refit() == null or RefitRules.marks(u.sim) > 0,
+			"wait": func(u: Ui) -> bool: return _built(u) < 3 or best_mark(u) == ""},
 		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "hangar": "Click Tank to build 2 more tanks", "why": "Foundry has a gun tower. A larger group wins the fight",
 			"done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
 		{"id": "scout", "text": "Open the map (key {to_map}) and scout Foundry", "map": "Click Foundry, then click Scout it", "why": "The scout plane shows you the guns before your tanks go", "isle": "foundry",
@@ -105,10 +109,11 @@ func update(u: Ui) -> void:
 		elif s == steps[now] and not one.wait.call(u):
 			s = one
 			_began.get_or_add(one.id, u.sim.t)
-	text = Keys.fill(words(s, u))
 	why = s.why
 	isle = s.get("isle", "")
-	slot = s.get("slot", "")
+	slot = s.get("slot", best_mark(u) if s.id == "mark" else "")
+	var say := words(s, u, slot)
+	text = Keys.fill(say % (RefitRules.SLOTS[slot].name if u.mode == "ship" else RefitRules.SLOTS[slot].name.to_lower()) if "%s" in say else say)
 	if s.id == "six":
 		text += ". You have %d" % _held(u)
 	if s.id != id and id != "" and u.sim.t > 1:
@@ -117,10 +122,10 @@ func update(u: Ui) -> void:
 
 
 ## The words that fit to the place where the player is now.
-static func words(s: Dictionary, u: Ui) -> String:
-	if s.has("panel") and u.build != null and u.build.slot == s.slot:
+static func words(s: Dictionary, u: Ui, at := "") -> String:
+	if s.has("panel") and u.build != null and u.build.slot == at:
 		return s.panel
-	if s.has("near") and u.mode == "bridge" and u.view.get("slot_near", "") == s.slot:
+	if s.has("near") and u.mode == "bridge" and u.view.get("slot_near", "") == at:
 		return s.near
 	return s.get(u.mode, s.text)
 
@@ -136,6 +141,20 @@ func _state(u: Ui, one: String) -> String:
 
 func _job(u: Ui, one: String) -> bool:
 	return not UiPlace.job(u.refit(), one).is_empty()
+
+
+## A place whose thing can get an upgrade now, or "". The same one as before, as long as it is right.
+func best_mark(u: Ui) -> String:
+	if u.refit() == null or u.me().steel < RefitRules.MARK.steel and not _began.has("mark"):
+		return ""
+	var fits := func(at: String) -> bool:
+		return u.refit().slots[at].state == "ok" and not _job(u, at) and not UiPlace.branches(u.refit().slots[at].item).is_empty()
+	if slot != "" and fits.call(slot):
+		return slot
+	for at: String in u.refit().slots:
+		if fits.call(at):
+			return at
+	return ""
 
 
 ## What the player built himself, also what is under construction

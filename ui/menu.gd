@@ -13,6 +13,8 @@ const HELP := [
 	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
 	["take", "Take islands", "Tanks take an island. Build a supply depot there. Then its boat brings Steel, Manpower or Fuel to your ship."],
 	["ship", "Your ship", "Every place on the ship can hold one thing. Go there and press {use}, or press {to_ship}. Weight, power and people are the limits."],
+	["up", "Upgrades and roles", "Some equipment can have one of two upgrades. The ship carries %d at most. With %d of one colour it is a Gun ship, a Plane ship or a Yard ship, and has one strong ability." % [RefitRules.MARKS_MAX, RefitRules.ROLE_AT]],
+	["crew", "Your crew", "One person has one post. Who runs equipment does not repair, build or load planes. Experts have a star and fill two posts. Press {to_crew}."],
 	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
 	["bridge", "Stations", "Keys {stations} open the stations. {use} or Esc goes back to the bridge. {help} shows the keys."],
 	["vehicles", "Drive", "{forward} {left} {back} {right} moves, the mouse aims, click fires. {next} takes the next vehicle."],
@@ -103,6 +105,8 @@ func open(p: String) -> void:
 func _take_focus() -> void:
 	if is_instance_valid(_first) and _first.is_inside_tree():
 		_first.grab_focus()
+		if page == "help": # it is long with large text: begin at the top
+			(col.get_parent() as ScrollContainer).set_deferred("scroll_vertical", 0)
 
 
 func _btn(text: String, icon: String, act: Callable, main := false) -> Button:
@@ -185,10 +189,9 @@ func _help() -> void:
 	col.add_child(K.gap(8))
 	for h in HELP:
 		var t := K.wrap(Keys.fill(h[2]), 18, T.TEXT)
-		t.custom_minimum_size.x = 600 * maxf(1, T.k * 0.9)
+		t.custom_minimum_size.x = 860 * maxf(1, T.k * 0.9)
 		var r := K.row(18, [K.icon(h[0], 30, T.ORANGE_HI), K.col(0, [K.label(h[1], 21, T.TEXT, "title"), t])])
 		col.add_child(r)
-		col.add_child(K.gap(4 if T.k < 1.2 else 0))
 	_back()
 
 

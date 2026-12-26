@@ -255,7 +255,7 @@ func back() -> bool:
 	if supplies.open:
 		supplies.toggle()
 		return true
-	if mode == "ship" and ship.back():
+	if mode == "ship" and ship.back() or mode == "crew" and crew.back():
 		return true
 	if menu.visible and menu.page != "":
 		menu.open("settings" if menu.page == "keys" else "")
@@ -698,6 +698,10 @@ func event(e: Dictionary) -> void:
 				toast("Prize: %s. %s" % [p.name, p.text] if e.side == 0 else p.foe, "good" if e.side == 0 else "warn", i)
 		"refit":
 			toast(_refit_words(e), "good", null)
+		"role":
+			toast(e.text, "good" if e.get("role", "") != "" else "warn")
+		"learned":
+			toast(e.text, "good")
 		"refit_lost":
 			toast(e.get("text", "%s: the %s is destroyed." % [_place_name(e), _item_name(e)]), "danger")
 		"power_out":
