@@ -401,6 +401,15 @@ static func _dock(o: ShipRoom) -> void:
 	o.crate(0.6, 1.0, 0.7, -0.1, 0, 0x5f6a4a)
 	o.crate(0.6, 0.25, 0.55, 0.5, 0.72, 0x5f6a4a)
 	o.solid(0.1, -0.45, 1.1, 1.4)
+	o.at(-15.2, 0.0) # the store of steel. The engineers get their material here, see ShipSites.PILE
+	o.solid(-1.35, -0.6, 1.35, 0.6)
+	for s in [-0.35, 0.35]: k.box(1.4, 0.1, 0.1, -0.6, 0, s, ShipRoom.WOOD)
+	k.mat = 0.95
+	for i in 11: k.block(Vector3(1.35, 0.03, 1.0), Vector3(-0.6 + o.dice.randf_range(-0.03, 0.03), 0.12 + i * 0.04, 0), [0x7f8b90, 0x8b979b, 0x76828a][i % 3], Vector3(0, o.dice.randf_range(-0.04, 0.04), 0))
+	k.mat = 0.5
+	o.crate(0.75, -0.2, 0.62, 0.1, 0.0, 0x8a6a40)
+	o.crate(0.8, -0.2, 0.5, -0.2, 0.5, 0x5f6a4a)
+	o.sign_at(Vector3(0.75, 0.25, 0.14), PI / 2 + PI, "STEEL", 0.14, 0x1a1c18, ShipRoom.OCHRE)
 	o.at(0, 0)
 	for i in 10: k.box(0.9, 0.004, 0.09, -26.2 + i * 1.8, 0.001, 3.3, ShipRoom.OCHRE)
 	o.light(-21.5, 4.6, 5.0, ShipRoom.PLAIN, 11.0, 1.7)

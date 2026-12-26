@@ -32,8 +32,12 @@ const DOES := {
 	"free": [["drink", 9.0], ["fold", 8.0], ["stand", 6.0], ["hips", 5.0]],
 	"hurt": [["lie", 30.0]],
 	"fire": [["spray", 20.0]],
+	"build": [["weld", 9.0], ["hammer", 5.0], ["weld_low", 8.0], ["measure", 5.0], ["weld", 7.0], ["plan", 5.0], ["hammer", 6.0], ["wrench", 5.0]],
+	"open": [["weld", 11.0], ["hammer", 3.0]],
+	"fetch": [["lift", 30.0]],
 }
-const URGENT := ["fire", "repair", "carried", "unit"]
+const TORCHES := 3 ## so many welders at one time have sparks and a light
+const URGENT := ["fire", "repair", "carried", "unit", "build"]
 const CHATTY := ["stand", "fold", "hips", "behind", "drink", "sit", "eat", "helmet", "pad"]
 
 
@@ -64,6 +68,7 @@ class Walker:
 	var carries := -1 ## carries this person
 	var late := 0.0 ## seconds since the rules say that this person is there
 	var shown := false
+	var got := "" ## material from the dock: "" box sheet
 	var skipped := 0.0 ## time without a new pose
 	var greet := 0.0
 
@@ -91,6 +96,8 @@ var _clouds := MultiMesh.new() ## white powder of the extinguishers
 var _puffs: Array[Vector4] = [] ## place and age
 var _flies := PackedVector3Array()
 var _puff_in := 0.0
+var _torches: Array[Node3D] = [] ## sparks and light, for the welders that the player sees
+var _fit := -1 ## the version of ShipFit that the people know
 
 
 func _init() -> void:
@@ -103,6 +110,9 @@ func _init() -> void:
 	m.material_override = Models.material()
 	m.custom_aabb = AABB(Vector3(-60, -10, -20), Vector3(120, 50, 40))
 	add_child(m)
+	for i in TORCHES:
+		_torches.append(_torch())
+		add_child(_torches[-1])
 	_puffs.resize(48)
 	_flies.resize(48)
 	for i in 48:
@@ -112,6 +122,9 @@ func _init() -> void:
 func setup(new_sim: Sim) -> void:
 	sim = new_sim
 	partner = null
+	ShipFit.update(sim)
+	_fit = ShipFit.version
+	_extra.clear()
 	_spots.clear()
 	var crew := sim.sides[0].crew
 	var n := crew.people.size() if crew != null else 0
@@ -137,13 +150,15 @@ func _arrive(i: int, p: Person) -> void:
 	w.bearer = -1
 	w.carries = -1
 	w.mate = -1
+	w.got = ""
+	w.body.load = ""
 	w.next = p.id * 3
 	w.left = 0.0
 	w.push = Vector2.ZERO
 	w.off = Vector2.ZERO
 	w.v = 0.0
 	w.late = 0.0
-	var from: String = place_of(p.place)["in"]
+	var from := door_of(_where(p, p.place))
 	w.line = PackedVector3Array([ShipPlan.POINTS[from], ShipPlan.POINTS[from]])
 	w.names = PackedStringArray([from, from])
 	w.long = PackedFloat32Array([0.0, 0.0])
@@ -169,15 +184,40 @@ static func place_of(place: String) -> Dictionary:
 	return ShipPlan.PLACES[place]
 
 
+## Where people come in. They stay in the passage before a room that is locked.
+static func door_of(place: String) -> String:
+	return "passage" if ShipFit.shut(place) else place_of(place)["in"]
+
+
+## The place of the body. The rules say "sick_bay" and mean the beds of the sick bay, where it stands now. Without it, the hurt lie in the cabins.
+func _where(p: Person, place: String) -> String:
+	if place == "sick_bay" and p.task in ["heal", "carried"]:
+		var room := ShipFit.room_with("sick_bay")
+		return room if room != "" else "cabins"
+	if place == "cabins" and p.task == "rest" and p.id % 4 == 1 and ShipFit.room_with("bunks") != "":
+		return ShipFit.room_with("bunks")
+	return place
+
+
 # ---------- each picture ----------
 
 ## dt: seconds of the war, also when the time runs faster. eye: the camera in the coordinates of the ship.
 func sync(dt: float, eye: Transform3D) -> void:
 	var crew := sim.sides[0].crew
-	if crew == null or walkers.size() != crew.people.size():
+	if crew == null or walkers.size() > crew.people.size():
 		if crew != null:
 			setup(sim)
 		return
+	while walkers.size() < crew.people.size(): # new people come on board
+		var w := Walker.new()
+		w.body = ShipFigure.new()
+		add_child(w.body)
+		walkers.append(w)
+		_arrive(walkers.size() - 1, crew.people[walkers.size() - 1])
+	ShipFit.update(sim)
+	if _fit != ShipFit.version:
+		_fit = ShipFit.version
+		_extra.clear()
 	clock += dt
 	_frame += 1
 	_eye = eye
@@ -204,6 +244,7 @@ func sync(dt: float, eye: Transform3D) -> void:
 			_on_shoulders(w, walkers[w.bearer])
 		_show(i, dt)
 	_powder(dt)
+	_weld(dt)
 
 
 func _runway_in_use() -> bool:
@@ -235,19 +276,23 @@ func _choose(i: int) -> void:
 		if w.goal != "waits":
 			_stop_here(i, "waits")
 		_call_bearer(i)
-		if w.bearer >= 0 or p.place != "sick_bay":
+		if w.bearer >= 0 or p.place != p.goal:
 			return
 	if w.bearer >= 0: # the other one brings this person
 		_check_bearer(i)
 		return
 	if w.carries >= 0:
 		return
-	var place := p.to if p.to != "" else p.place
+	var place := _where(p, p.to if p.to != "" else p.place)
 	var last := p.to == "" or p.to == p.goal
 	if p.task == "rest" and p.to == "" and place == "cabins" and _hungry(p):
 		place = "mess"
 	var kind := _kind(p) if last else "pass"
-	var key := "%s %s" % [place, kind]
+	if p.task != "build":
+		w.got = ""
+	elif w.final and w.done() and w.goal.contains("fetch"): # what the hands took from the heap comes along
+		w.got = "sheet" if (p.id + int(clock / 40.0)) % 2 else "box"
+	var key := _key(place, kind)
 	if w.goal == key and (kind != "plane" or not w.done() or _still_there(w)):
 		return
 	_free(i)
@@ -257,10 +302,17 @@ func _choose(i: int) -> void:
 	w.late = 0.0
 	w.final = last
 	if not last:
-		_go(w, place_of(place)["in"], PackedVector3Array())
+		_go(w, door_of(place), PackedVector3Array())
 		w.what = "stand"
 		return
 	_go_to_post(i, place, kind)
+
+
+## The name of a goal. In the rooms for shipbuilding a new look is a new goal: other furniture has other work places.
+static func _key(place: String, kind: String) -> String:
+	if place in ["sick_bay", "workshop"]:
+		return "%s %s, %s" % [place, kind, ShipFit.solid(place)]
+	return "%s %s" % [place, kind]
 
 
 ## In turns, one third of the people who rest are in the mess.
@@ -279,6 +331,8 @@ func _kind(p: Person) -> String:
 			return "fire"
 		"carried":
 			return "heal"
+		"build":
+			return "fetch" if p.target == 1 and p.thing != "hull" else "build " + p.thing
 		"repair", "shoot", "heal", "drill", "ready", "guard", "rest", "safe":
 			return p.task
 	return "watch"
@@ -294,7 +348,26 @@ const LIKES := {
 func _go_to_post(i: int, place: String, kind: String) -> void:
 	var w := walkers[i]
 	var home := place_of(place)
-	var posts: Array = home.posts
+	var posts: Array = ShipFit.posts(place)
+	if kind.begins_with("build") and ShipFit.looks.has(w.p.thing):
+		var spots := ShipSites.spots(w.p.thing)
+		for k in spots.size():
+			if not _spots.has("site %s %d" % [w.p.thing, k]):
+				_take(i, "site %s %d" % [w.p.thing, k], spots[k].at, spots[k].turn, "build", place, spots[k].way)
+				return
+	if kind == "fetch":
+		for k in ShipSites.PILE.size():
+			var q: Array = ShipSites.PILE[k]
+			if not _spots.has("pile %d" % k):
+				_take(i, "pile %d" % k, Vector3(q[0], ShipPlan.HOLD, q[1]), q[2], "fetch", "dock")
+				return
+	if ShipFit.shut(place):
+		for k in 6: # they wait in the passage
+			if not _spots.has("passage %d" % k):
+				_take(i, "passage %d" % k, Vector3(-42.4 + k * 1.9, ShipPlan.MAIN, 0.62 if k % 2 else -0.62), k * 1.3, "stand", place)
+				return
+		_go(w, "passage", PackedVector3Array())
+		return
 	var u: Ent = null
 	if kind.begins_with("plane") or kind.begins_with("unit"):
 		u = CrewRules._unit(sim, int(kind.get_slice(" ", 1)))
@@ -357,7 +430,7 @@ func _go_to_post(i: int, place: String, kind: String) -> void:
 		if not _spots.has("%s more %d" % [place, k]):
 			_take(i, "%s more %d" % [place, k], more[k], w.p.id * 2.4, "stand", place)
 			return
-	_go(w, home["in"], PackedVector3Array())
+	_go(w, door_of(place), PackedVector3Array())
 
 
 func _still_there(w: Walker) -> bool:
@@ -380,14 +453,16 @@ func _more(place: String) -> PackedVector3Array:
 		while z <= r.end.y:
 			var p := Vector2(x, z)
 			var fine := not (place == "deck" and absf(z - LANE) < LANE_HALF + 1.5)
-			for q: Array in home.posts:
+			fine = fine and ShipWalk.clear(Vector3(x, from.y, z)) # nothing stands there, and there is a way to it
+			for q: Array in ShipFit.posts(place):
 				fine = fine and p.distance_to(Vector2(q[0], q[1])) > (1.7 if q[3] in ["lie", "sit", "eat"] else 1.25)
 			for l: Array in ShipPlan.LINKS:
 				var a: Vector3 = ShipPlan.POINTS[l[0]]
 				var b: Vector3 = ShipPlan.POINTS[l[1]]
 				if absf(a.y - from.y) < 0.5 and absf(b.y - from.y) < 0.5:
 					fine = fine and p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z))) > 0.9
-			if fine:
+			var bend := Vector3(x, from.y, from.z) if (room.r as Rect2).size.x >= room.r.size.y or place == "deck" else Vector3(from.x, from.y, z)
+			if fine and ShipWalk.line_free(bend, Vector3(x, from.y, z)) and ShipWalk.line_free(from, bend):
 				list.append(Vector3(x, from.y, z))
 			z += 1.3
 		x += 1.3
@@ -397,7 +472,7 @@ func _more(place: String) -> PackedVector3Array:
 
 
 func _inside(place: String, p: Vector3) -> Vector3:
-	var from: Vector3 = ShipPlan.POINTS[place_of(place)["in"]]
+	var from: Vector3 = ShipPlan.POINTS[door_of(place)]
 	var r: Rect2 = (ShipPlan.ROOMS[ShipPlan.room_at(from)].r as Rect2).grow(-0.6)
 	return Vector3(clampf(p.x, r.position.x, r.end.x), p.y, clampf(p.z, r.position.y, r.end.y))
 
@@ -420,12 +495,16 @@ func _free(i: int) -> void:
 
 
 ## This work place belongs to the walker now. The way in the room: along the middle, then to the side.
-func _take(i: int, key: String, at: Vector3, turn: float, what: String, place: String) -> void:
+## way: if it is known. It ends at `at`.
+func _take(i: int, key: String, at: Vector3, turn: float, what: String, place: String, way := PackedVector3Array()) -> void:
 	_spots[key] = i
 	var w := walkers[i]
 	w.turn = turn
 	w.what = what
-	var from: Vector3 = ShipPlan.POINTS[place_of(place)["in"]]
+	if not way.is_empty():
+		_go(w, door_of(place), way)
+		return
+	var from: Vector3 = ShipPlan.POINTS[door_of(place)]
 	var r: Rect2 = ShipPlan.ROOMS[ShipPlan.room_at(from)].r
 	var side := at
 	if what == "lie":
@@ -436,7 +515,7 @@ func _take(i: int, key: String, at: Vector3, turn: float, what: String, place: S
 	var tail := PackedVector3Array([corner, side])
 	if side != at:
 		tail.append(at)
-	_go(w, place_of(place)["in"], tail)
+	_go(w, door_of(place), tail)
 
 
 ## A new way: from here back or forward to the nearest point of the plan, along the plan to `to`, and then the tail.
@@ -613,13 +692,15 @@ func _check_bearer(i: int) -> void:
 		w.goal = "carries"
 		w.body.load = "man"
 		hurt.goal = "carried"
-		var posts: Array = ShipPlan.PLACES.sick_bay.posts
+		var home := _where(hurt.p, "sick_bay")
+		var y: float = ShipPlan.POINTS[door_of(home)].y
+		var posts: Array = ShipFit.posts(home)
 		for k in posts.size():
-			if not _spots.has("sick_bay %d" % k):
-				_take(hurt.bearer, "sick_bay %d" % k, Vector3(posts[k][0], ShipPlan.MAIN, posts[k][1]), posts[k][2], "lie", "sick_bay")
+			if posts[k][3] == "lie" and not _spots.has("%s %d" % [home, k]):
+				_take(hurt.bearer, "%s %d" % [home, k], Vector3(posts[k][0], y, posts[k][1]), posts[k][2], "lie", home)
 				break
 		if w.goal == "carries" and w.what != "lie":
-			_go(w, "sick_bay", PackedVector3Array())
+			_go(w, door_of(home), PackedVector3Array())
 		elif w.line.size() > 3: # the last piece is the bed: only the hurt person goes there
 			w.line.remove_at(w.line.size() - 1)
 			w.names.remove_at(w.names.size() - 1)
@@ -627,15 +708,16 @@ func _check_bearer(i: int) -> void:
 			w.turn += PI
 	elif w.goal == "carries" and w.done():
 		var bed := -1
+		var home := _where(hurt.p, "sick_bay")
 		for key: String in _spots:
-			if _spots[key] == hurt.bearer:
+			if _spots[key] == hurt.bearer and key.begins_with(home):
 				bed = int(key.get_slice(" ", 1))
 		w.carries = -1
 		w.body.load = ""
 		w.goal = ""
 		_free(hurt.bearer)
 		hurt.bearer = -1
-		_put_at(hurt, "sick_bay")
+		_put_at(hurt, door_of(home))
 		hurt.names[1] = ""
 		hurt.line[1] = w.at
 		hurt.at = w.at
@@ -643,12 +725,12 @@ func _check_bearer(i: int) -> void:
 		hurt.s = hurt.long[1]
 		hurt.goal = ""
 		if bed >= 0: # the last step to this bed
-			var q: Array = ShipPlan.PLACES.sick_bay.posts[bed]
-			hurt.goal = "sick_bay heal"
+			var q: Array = ShipFit.posts(home)[bed]
+			hurt.goal = _key(home, "heal")
 			hurt.final = true
-			_take(i, "sick_bay %d" % bed, Vector3(q[0], ShipPlan.MAIN, q[1]), q[2], q[3], "sick_bay")
-			hurt.line = PackedVector3Array([ShipPlan.POINTS["sick_bay"], hurt.line[-2], w.at, hurt.line[-1]])
-			hurt.names = PackedStringArray(["sick_bay", "", "", ""])
+			_take(i, "%s %d" % [home, bed], Vector3(q[0], w.at.y, q[1]), q[2], q[3], home)
+			hurt.line = PackedVector3Array([ShipPlan.POINTS[door_of(home)], hurt.line[-2], w.at, hurt.line[-1]])
+			hurt.names = PackedStringArray([door_of(home), "", "", ""])
 			hurt.long = PackedFloat32Array([0.0])
 			for k in 3:
 				hurt.long.append(hurt.long[k] + hurt.line[k].distance_to(hurt.line[k + 1]))
@@ -864,12 +946,14 @@ func _behave(i: int, dt: float) -> void:
 	if not w.done():
 		w.left = 0.0
 		if w.carries < 0:
-			b.load = "extinguisher" if p.task == "fire" else "shell" if p.task == "arm" else ""
+			b.load = "extinguisher" if p.task == "fire" else "shell" if p.task == "arm" else w.got if p.task == "build" else ""
 		b.act = "helmet" if p.job == "pilot" and p.task == "ready" else "guard" if p.task == "guard" else "stand"
 		_mind_player(w, dt)
 		return
 	if w.carries < 0:
 		b.load = ""
+	if w.what == "build":
+		w.got = "" # it goes into the work
 	if p == partner:
 		_answer(w)
 		return
@@ -917,6 +1001,8 @@ func _scene(w: Walker) -> String:
 	if w.what == "lie":
 		return "lie"
 	match p.task:
+		"build":
+			return "fetch" if w.what == "fetch" else "open" if ShipFit.state_of(ShipFit.looks.get(p.thing, "")) == "locked" else "build"
 		"fire":
 			return "fire"
 		"repair":
@@ -1051,6 +1137,63 @@ func _blow(w: Walker) -> void:
 			_puffs[k] = Vector4(at.x, at.y, at.z, 0.0)
 			_flies[k] = Vector3(cos(w.a), -0.32, sin(w.a)) * 3.6 + Vector3(_rng.randf() - 0.5, _rng.randf() - 0.5, _rng.randf() - 0.5) * 0.9
 			return
+
+
+## Sparks, smoke and the blue light of a torch
+static func _torch() -> Node3D:
+	var n := Node3D.new()
+	var c := ShipInside._puffs(26, 0.55, 0.035, 2.4, [Color(1.0, 0.97, 0.8), Color(1.0, 0.65, 0.25), Color(1.0, 0.25, 0.05, 0.0)], true)
+	c.emission_box_extents = Vector3.ONE * 0.02
+	c.gravity = Vector3(0, -6.0, 0)
+	c.spread = 75.0
+	c.local_coords = false
+	n.add_child(c)
+	var l := OmniLight3D.new()
+	l.omni_range = 5.0
+	l.light_color = Color(0.62, 0.82, 1.0)
+	n.add_child(l)
+	var star := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 0.34
+	var m: StandardMaterial3D = c.mesh.material.duplicate()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = false
+	m.albedo_color = Color(0.75, 0.9, 1.0)
+	quad.material = m
+	star.mesh = quad
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(star)
+	n.visible = false
+	return n
+
+
+## The nearest welders in the picture get the sparks. A weld takes a second or two, then the torch goes on to the next place.
+func _weld(_dt: float) -> void:
+	if not is_inside_tree():
+		return
+	var list: Array[Walker] = []
+	for w in walkers:
+		if w.shown and w.body.act in ["weld", "weld_low"] and w.done() and w.body.speed == 0.0 and w.p != partner:
+			list.append(w)
+	if list.size() > TORCHES:
+		list.sort_custom(func(a: Walker, b: Walker) -> bool: return a.at.distance_squared_to(_eye.origin) < b.at.distance_squared_to(_eye.origin))
+	for i in TORCHES:
+		var n := _torches[i]
+		var on := i < list.size() and fposmod(clock + list[i].p.id * 0.7, 2.3) < 1.7
+		n.visible = i < list.size()
+		if not n.visible:
+			continue
+		var w := list[i]
+		n.position = w.body.transform * w.body.torch()
+		var sparks: CPUParticles3D = n.get_child(0)
+		var l: OmniLight3D = n.get_child(1)
+		var beat := 0.65 + 0.35 * sin(clock * 47.0 + i) * sin(clock * 29.0)
+		sparks.emitting = on
+		sparks.direction = Vector3(-cos(w.a), 0.5, -sin(w.a))
+		l.light_energy = 2.6 * beat if on else 0.0
+		l.light_cull_mask = (inside.light_of(ShipPlan.room_at(w.at + Vector3(0, 0.2, 0))) | ShipInside.PEOPLE) if inside else 0xFFFFF
+		n.get_child(2).visible = on
+		n.get_child(2).scale = Vector3.ONE * (0.7 + 0.5 * beat)
 
 
 # ---------- talking ----------

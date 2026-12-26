@@ -72,6 +72,14 @@ static func to_free(p: Vector3) -> Vector3:
 	return ShipPlan.POINTS[ShipPlan.PLACES[room]["in"]] if ShipPlan.PLACES.has(room) else p
 
 
+## For the player when the things in the ship changed: out of them, and out of a corner that they closed.
+static func freed(p: Vector3) -> Vector3:
+	var room := ShipPlan.room_at(p)
+	if not _fits(p):
+		return to_free(p)
+	return to_free(p) if ShipFit.ROOMS.has(room) and ShipSites.path(ShipPlan.POINTS[room], p).is_empty() else p
+
+
 ## Not a small hole between furniture: from here there is a way to the middle of the room, straight or round one corner.
 static func _open(p: Vector3, to: Vector3) -> bool:
 	return line_free(p, to) or line_free(p, Vector3(p.x, p.y, to.z)) and line_free(Vector3(p.x, p.y, to.z), to) or line_free(p, Vector3(to.x, p.y, p.z)) and line_free(Vector3(to.x, p.y, p.z), to)

@@ -36,6 +36,7 @@ var room_yaw := 0.0
 var walk_speed := Vector2.ZERO
 var bob := 0.0
 var near := "" ## the station of the console that the player looks at
+var _fit := -1 ## the version of ShipFit that the feet know
 var near_desk: Array = [] ## that console, if it is not on the bridge: a row of ShipPlan.CONSOLES
 var desk: Array = [] ## the console that is in use now, if it is not on the bridge
 var _back := {} ## where the player stood when he used a console with the hand: {feet, yaw, pitch}. Empty: he goes back to the bridge
@@ -606,6 +607,9 @@ func _walk(dt: float) -> void:
 	var want := Vector2(cos(yaw), sin(yaw)) * k.y + Vector2(-sin(yaw), cos(yaw)) * k.x
 	walk_speed = walk_speed.lerp(want.limit_length(1.0) * top, 1.0 - exp(-dt * 12.0))
 	var before := feet
+	if _fit != ShipFit.version: # something was built where he stands
+		_fit = ShipFit.version
+		feet = ShipWalk.freed(feet)
 	feet = ShipWalk.move(feet, walk_speed * dt, _on_deck())
 	bob += before.distance_to(feet)
 	var eye := _ship_cam()
@@ -616,7 +620,7 @@ func _walk(dt: float) -> void:
 		if near_desk:
 			near = near_desk[1]
 	# the name of a room that the player comes into
-	var name: String = ShipPlan.ROOMS[inside.here].name
+	var name := ShipFit.name_of(inside.here)
 	if name != "" and name != _room:
 		_room = name
 		_room_for = 2.4
@@ -639,7 +643,7 @@ func _on_deck() -> Array:
 func _facing_desk(eye: Transform3D) -> Array:
 	var f := Vector2(-eye.basis.z.x, -eye.basis.z.z).normalized()
 	for c: Array in ShipPlan.CONSOLES:
-		if absf(ShipPlan.ROOMS[c[0]].y - feet.y) > 0.6:
+		if absf(ShipPlan.ROOMS[c[0]].y - feet.y) > 0.6 or not ShipFit.has_console(c):
 			continue
 		var d := Vector2(c[2] + cos(c[4]) * 0.9 - feet.x, c[3] + sin(c[4]) * 0.9 - feet.z)
 		if d.length() < 2.4 and absf(d.angle_to(f)) < 0.7 and absf(d.angle_to(Vector2.from_angle(c[4]))) < 1.2:
