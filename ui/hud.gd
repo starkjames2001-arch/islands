@@ -557,7 +557,7 @@ func _weapons(c: Vector2) -> void:
 		_target(t, s, not broken, 66 if not broken else 110)
 	var tubes := ui.missing("tubes")
 	var list := [
-		["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0, ui.missing("launcher")],
+		["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0, ui.missing("launcher").replace("Not built", "No launcher")],
 		["torpedo", "Torpedoes", _num(s, "eels", 2), Keys.label("torpedo"), _num(s, "eel_wait", 0) > 0 or _num(s, "eels", 2) < 1 and _num(s, "eel_load", 0) > 0, tubes],
 		["flares", "Decoys", s.flares, Keys.label("decoys"), false, ""]]
 	var cw := 158.0 * T.k
