@@ -85,14 +85,14 @@ const PLACES := {
 	"engine_room": {"in": "engine_room", "posts": [[-38.5, -3.5, -PI / 2, "work"], [-33, -3.5, -PI / 2, "work"], [-40, 4.7, PI / 2, "work"], [-34, 4.7, PI / 2, "stand"], [-30.5, 0.6, 0.0, "work"], [-37, 0.5, 0.0, "stand"]]},
 	"gun_room": {"in": "gun_room", "posts": [[30, -3.6, 0.0, "work"], [30, 3.6, 0.0, "work"], [33.3, -2.2, 0.0, "stand"], [33.3, 2.2, 0.0, "stand"]]},
 	"radar": {"in": "radar", "posts": [[-36, -8, -PI / 2, "sit"], [-39, -8, -PI / 2, "sit"], [-33, -6, 0.0, "sit"], [-36.3, -2.6, PI / 2, "stand"]]},
-	"hangar": {"in": "hangar", "posts": [[-4, -6, -PI / 2, "work"], [2, -8.8, -PI / 2, "work"], [8, -6, 0.0, "work"], [-4, 4.6, PI / 2, "work"], [4.5, 4.6, PI / 2, "work"], [10.4, 5.4, PI, "stand"]]},
+	"hangar": {"in": "hangar", "posts": [[-5, -8.6, -PI / 2, "work"], [9, -8.6, -PI / 2, "work"], [-6.4, -3.0, -PI / 2, "work"], [-4, 4.6, PI / 2, "work"], [4.5, 4.6, PI / 2, "work"], [10.4, 5.4, PI, "stand"]]},
 	"deck": {"in": "flight_mid", "posts": [[-14, 10.6, PI / 2, "stand"], [-3, -4, -PI / 2, "work"], [6, -4, -PI / 2, "work"], [16, 10.4, 0.0, "stand"], [-22, -3, -PI / 2, "stand"], [26, -8, 0.0, "look"]]},
 	"sick_bay": {"in": "sick_bay", "posts": [[-42, -8.6, 0.0, "lie"], [-39.4, -8.6, 0.0, "lie"], [-36.8, -8.6, 0.0, "lie"], [-34.2, -8.6, 0.0, "lie"], [-42, -4.4, 0.0, "lie"], [-34.2, -4.4, 0.0, "lie"]]},
 	"cabins": {"in": "cabins", "posts": [[-42, -8.8, 0.0, "lie"], [-38.5, -8.8, 0.0, "lie"], [-35, -8.8, 0.0, "lie"], [-42.6, -5, 0.0, "lie"], [-34.6, -4.6, 0.0, "sit"], [-32.6, -4.6, PI, "sit"], [-42, 8.8, 0.0, "lie"], [-38.5, 8.8, 0.0, "lie"], [-35, 8.8, 0.0, "sit"], [-33, 0, PI, "stand"]]},
 	"dock": {"in": "dock", "posts": [[-21, 4.6, PI / 2, "stand"], [-13.5, 4.6, PI / 2, "work"], [-22, -3.4, -PI / 2, "stand"], [-13, -3.4, -PI / 2, "stand"], [-17.5, -3.4, -PI / 2, "work"], [-9.5, -1.5, PI, "stand"]]},
 	"barracks": {"in": "barracks", "posts": [[14.5, -7.6, 0.0, "lie"], [18.5, -7.6, 0.0, "sit"], [14.5, 7.6, 0.0, "lie"], [18.5, 7.6, 0.0, "sit"], [14.4, -3.4, PI, "work"], [15.4, 3.6, PI, "stand"]]},
-	"mess": {"in": "mess", "posts": [[-39, -8.6, -PI / 2, "work"], [-35.5, -7.9, PI / 2, "work"], [-40, 4.3, PI / 2, "sit"], [-37, 4.3, PI / 2, "sit"], [-40, 6.4, -PI / 2, "sit"], [-37, 6.4, -PI / 2, "sit"], [-33.4, -0.8, 0.0, "stand"]]},
-	"captain": {"in": "captain", "posts": [[-34.2, 5.4, PI, "sit"], [-37, 8.9, PI / 2, "look"]]},
+	"mess": {"in": "mess", "posts": [[-39, -8.6, -PI / 2, "work"], [-36.9, -8.6, -PI / 2, "work"], [-40, 4.3, PI / 2, "sit"], [-37, 4.3, PI / 2, "sit"], [-42.2, -1.5, -PI / 2, "sit"], [-40.6, -1.5, -PI / 2, "sit"], [-33.4, -0.8, 0.0, "stand"]]},
+	"captain": {"in": "captain", "posts": [[-34.9, 4.6, PI / 2, "sit"], [-37, 8.9, PI / 2, "look"]]},
 	"workshop": {"in": "workshop", "posts": [[-41, 8.6, PI / 2, "work"], [-36, 8.6, PI / 2, "work"], [-32.6, 5, 0.0, "work"]]},
 }
 
@@ -139,15 +139,22 @@ const LANDINGS := [
 ]
 ## Things on the open decks that nobody can walk through: room -> rects
 const DECK_SOLID := {
-	"main_deck": [Rect2(-27, -9.85, 6, 2.5), Rect2(-18.5, -9.85, 6, 2.5), Rect2(-10, -9.85, 6, 2.5), Rect2(-1.5, -9.85, 6, 2.5), Rect2(7, -9.85, 6, 2.5), Rect2(15.5, -9.85, 6, 2.5), Rect2(-27, 7.35, 6, 2.5), Rect2(-18.5, 7.35, 6, 2.5), Rect2(-10, 7.35, 6, 2.5), Rect2(-1.5, 7.35, 6, 2.5), Rect2(7, 7.35, 6, 2.5), Rect2(15.5, 7.35, 6, 2.5)],
-	"flight_deck": [Rect2(-7.6, -15, 3.2, 1.0), Rect2(20.4, 14, 3.2, 1.0)], ## the feet of the cranes
-	"bow": [Rect2(33.1, -3.7, 0.9, 7.4), Rect2(31.2, -10, 0.1, 5.4), Rect2(32.7, -10, 0.1, 5.4), Rect2(32.9, 6.4, 0.8, 1.0)], ## deck gun, sides of the open stairs, gun console
-	"bow_front": [Rect2(34, -3.7, 6.7, 7.4)],
+	"main_deck": [
+		Rect2(-29.6, -9.85, 6, 2.5), Rect2(-22.4, -9.85, 6, 2.5), Rect2(-15.6, -9.85, 12, 2.5), Rect2(0.6, -9.85, 6, 2.5), Rect2(7.4, -9.85, 6, 2.5), Rect2(14, -9.85, 6, 2.5),
+		Rect2(-27.8, 7.35, 6, 2.5), Rect2(-21, 7.35, 12, 2.5), Rect2(-5.6, 7.35, 6, 2.5), Rect2(1, 7.35, 6, 2.5), Rect2(11.4, 7.35, 6, 2.5), # containers
+		Rect2(-22.3, -5.8, 2.6, 2.4), Rect2(-14.2, 4.2, 2.4, 1.6), Rect2(-8.5, -5.9, 4, 1.4), Rect2(-0.5, 4.3, 1.8, 1.8), Rect2(5.7, -5.9, 1.8, 1.8), Rect2(8, 4.1, 3.2, 1.8), Rect2(16.3, 4, 2.6, 2.4), Rect2(12.4, -5.8, 3.6, 1.6), Rect2(-29.9, -6.5, 1.8, 2.2), Rect2(-30, 3.7, 1.6, 1.8), # CargoShip.THINGS
+	],
+	"flight_deck": [
+		Rect2(-19.7, -15, 3.4, 0.6), Rect2(20.3, 14.4, 3.4, 0.6), # the feet of the cranes
+		Rect2(4.1, 11.8, 7, 2.8), Rect2(-21.1, 12.2, 3, 1.6), Rect2(-14.3, 12.3, 2.6, 2.2), Rect2(-8.4, 12.6, 3.6, 1.6), Rect2(-2.2, 12.9, 2.4, 1.6), Rect2(12.7, 13.55, 2.6, 0.9), Rect2(-30.6, -14.7, 1.6, 3), Rect2(-30.6, 11.7, 1.6, 3), # CargoShip.THINGS
+	],
+	"bow": [Rect2(33.1, -3.7, 0.9, 7.4), Rect2(31.2, -10, 0.1, 5.4), Rect2(32.7, -10, 0.1, 5.4), Rect2(32.9, 6.4, 0.8, 1.0), Rect2(28.7, -6.8, 1.8, 2.4), Rect2(25.8, -9.4, 2.4, 2.4), Rect2(29.3, 9.3, 1.4, 0.6), Rect2(31.7, 7.8, 1.4, 1.6)], ## deck gun, sides of the open stairs, gun console, CargoShip.THINGS
+	"bow_front": [Rect2(34, -3.7, 6.7, 7.4), Rect2(43.3, -1.1, 0.7, 2.2), Rect2(40.8, -5.5, 1.4, 0.6), Rect2(41.9, 5.3, 1.4, 0.3)],
 }
 ## Consoles outside of the bridge: [room, station, x, z, heading]. The player stands there and looks at the screen, 0.9 m in front of the eyes.
 const CONSOLES := [
 	["engine_room", "engine", -30.4, -2.0, 0.0], ["hangar", "hangar", 10.7, -3.0, 0.0], ["gun_room", "weapons", 27.2, 4.2, PI / 2], ["bow", "weapons", 32.3, 6.9, 0.0],
-	["captain", "crew", -35.6, 4.2, 0.0], ["mess", "crew", -32.0, 1.4, 0.0], ["radar", "map", -38.2, -2.5, PI / 2],
+	["captain", "crew", -32.15, 1.5, 0.0], ["mess", "crew", -32.0, 1.4, 0.0], ["radar", "map", -38.2, -2.5, PI / 2],
 ]
 ## Where the units inside the ship stand: [type, x, floor, z, heading]
 const PARKING := [["gunboat", -17.8, -0.75, -6.8, 0.0], ["tank", -21.5, HOLD, 7.6, 0.0], ["tank", -13.5, HOLD, 7.6, 0.0], ["tank", -4.0, HOLD, 7.6, 0.0], ["tank", 4.5, HOLD, 7.6, 0.0]]

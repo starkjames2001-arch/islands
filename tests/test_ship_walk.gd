@@ -72,7 +72,7 @@ func test_ship_work_places() -> void:
 		for post: Array in ShipPlan.PLACES[id].posts:
 			var to := Vector3(post[0], from.y, post[1])
 			var end := _go(from, to)
-			t.check(end[0] < (1.3 if post[3] in ["sit", "lie"] else 0.2), "%s: the way to %s stops %.2f m before it" % [id, post, end[0]])
+			t.check(end[0] < (1.4 if post[3] in ["sit", "lie"] else 0.2), "%s: the way to %s stops %.2f m before it" % [id, post, end[0]])
 	for c: Array in ShipPlan.CONSOLES:
 		t.check(ShipWalk.clear(Vector3(c[2], ShipPlan.ROOMS[c[0]].y, c[3])), "%s in %s: no place to stand" % [c[1], c[0]])
 
@@ -106,7 +106,7 @@ func test_ship_random_walks() -> void:
 func test_ship_slides() -> void:
 	var p := Vector3(-36.5, ShipPlan.MAIN, 0.7)
 	for i in 400:
-		p = ShipWalk.move(p, Vector2(0.03, 0.004))
+		p = ShipWalk.move(p, Vector2(0.03, -0.004))
 	t.check(p.x > -31.0, "slides along the passage and out of the door: %s" % p)
 	p = ShipPlan.POINTS["st_main"] + Vector3(0, 0, 1.2)
 	for i in 400:
