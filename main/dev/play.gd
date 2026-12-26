@@ -353,21 +353,22 @@ func _play() -> void:
 	want(why == "", "pump " + why)
 	g.sim.sides[0].steel += 40.0
 	g.sim.sides[0].men += 10.0
-	for q: Array in [["tower", Vector2(520, 520)], ["trench", Vector2(700, 560)], ["house", Vector2(640, 300)]]: # the player chooses the place
+	for q: String in ["tower", "trench", "house"]: # the player chooses the place
 		var n := i.buildings.size()
 		g.ui.open_island("cinder")
 		await frames(3)
-		g.ui.placer.start(i, q[0])
-		g.ui.map.mouse = q[1]
+		g.ui.placer.start(i, q)
+		await frames(45) # the camera glides
+		var spot := SiteRules.best(i, q, i.dock + 0.6)
+		var point: Vector2 = g.project(spot[0], g.world.ground_y(spot[0], spot[1]), spot[1])
+		g.ui.map.mouse = point
 		g.ui.map.inside = true
-		await frames(45)
-		g.ui.map.mouse = q[1]
 		await frames(2)
-		await shot("place_" + q[0])
-		want(g.world.ghost.get("type", "") == q[0], "the %s shows on the ground" % q[0])
+		await shot("place_" + q)
+		want(g.world.ghost.get("type", "") == q, "the %s shows on the ground" % q)
 		g.ui.placer.press()
 		g.ui.placer.release(false)
-		want(i.buildings.size() == n + 1 and i.buildings[-1].type == q[0], "the %s stands there: %s" % [q[0], g.ui.placer.why])
+		want(i.buildings.size() == n + 1 and i.buildings[-1].type == q, "the %s stands there: %s" % [q, g.ui.placer.why])
 	await war(12)
 	await shot("place_done")
 	await war(12)
