@@ -198,6 +198,9 @@ func _open(p: Vector2, room: float) -> bool:
 	for q in solid:
 		if q.distance_squared_to(p) < (6.5 + room) ** 2:
 			return false
+	for q: Array in spec.get("things", []):
+		if Land.spot(coast, q).distance_squared_to(p) < (q[2] + room) ** 2:
+			return false
 	return true
 
 

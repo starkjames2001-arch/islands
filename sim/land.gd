@@ -8,6 +8,7 @@ extends RefCounted
 ## (width in radians, depth as a part of the radius)
 ## rough: small bays. back: half of the angle behind the command building that has no building places, for the mountain. front: the same at the dock.
 ## hill: height of the soft hills. cliff: more than 0 = more cliffs, less = more beach. house: how far out the old houses stand.
+## things: landmarks that tanks drive around: [angle, part of the way to the coast, radius in metres].
 ## peaks: kind, at [angle, part of the way to the coast], r, h, and solid = this radius is too steep to drive.
 const SPEC := {
 	"cinder": {"biome": "ash", "long": [1.5, 0.05], "bites": [[1.35, 0.28, 0.25], [5.2, 0.2, 0.16]], "horns": [[3.6, 0.35, 0.12], [2.5, 0.25, 0.08]], "rough": 0.02, "back": 1.0, "hill": 7.0, "cliff": -0.1,
@@ -16,21 +17,26 @@ const SPEC := {
 	"foundry": {"biome": "works", "long": [2.0, 0.17], "bites": [[4.3, 0.26, 0.26], [1.1, 0.2, 0.14]], "horns": [], "rough": 0.02, "back": 0.95, "hill": 9.0, "cliff": 0.1,
 		"things": [[2.42, 0.78, 9.0], [3.92, 0.8, 11.0], [2.06, 0.84, 8.0], [3.72, 0.6, 6.0]], "peaks": [{"kind": "pit", "at": [PI, 0.62], "r": 37.0, "h": 13.0, "solid": 25.0}]},
 	"harrow": {"biome": "heath", "long": [1.57, 0.3], "size": 0.92, "bites": [[1.0, 0.2, 0.1], [4.9, 0.16, 0.16]], "horns": [], "rough": 0.03, "back": 0.6, "hill": 6.0, "cliff": 0.35,
-		"things": [[1.58, 0.83, 10.0]], "peaks": [{"kind": "ridge", "at": [2.1, 0.8], "to": [4.15, 0.8], "r": 21.0, "h": 27.0, "solid": 8.0}]},
+		"things": [[1.58, 0.83, 10.0]], "peaks": [{"kind": "ridge", "at": [2.1, 0.8], "to": [4.15, 0.8], "r": 21.0, "h": 27.0, "solid": 7.0}]},
 	"tern": {"biome": "chalk", "long": [0.3, 0.17], "bites": [[1.9, 0.26, 0.2], [4.5, 0.2, 0.18]], "horns": [[2.7, 0.3, 0.1]], "rough": 0.025, "back": 0.3, "hill": 3.0, "cliff": 0.5,
 		"things": [[2.66, 0.8, 5.5], [2.86, 0.8, 5.5], [3.06, 0.8, 5.5], [3.26, 0.8, 5.5], [3.68, 0.84, 9.0]], "peaks": [{"kind": "tilt", "at": [PI, 1.0], "r": 1.0, "h": 21.0}]},
 	"maren": {"biome": "palm", "long": [0.0, 0.0], "bites": [[0.0, 0.6, 0.52]], "horns": [[0.95, 0.32, 0.18], [-0.95, 0.3, 0.2]], "rough": 0.012, "back": 0.4, "front": 0.55, "hill": 6.0, "cliff": -0.6,
 		"things": [[5.42, 0.86, 6.0]], "peaks": [{"kind": "cone", "at": [PI, 0.62], "r": 34.0, "h": 21.0, "solid": 12.0}]},
 	"anvil": {"biome": "desert", "long": [2.7, 0.15], "bites": [[1.2, 0.3, 0.24], [5.0, 0.24, 0.2]], "horns": [], "rough": 0.03, "back": 0.95, "hill": 6.0, "cliff": 0.2,
+		"things": [[2.42, 0.58, 6.0], [2.42, 0.67, 5.0], [3.86, 0.57, 5.0], [4.03, 0.59, 5.0]],
 		"peaks": [{"kind": "mesa", "at": [PI, 0.6], "r": 46.0, "h": 27.0, "solid": 43.0}, {"kind": "mesa", "at": [1.95, 0.93], "r": 14.0, "h": 15.0, "solid": 13.0}, {"kind": "mesa", "at": [4.4, 0.95], "r": 12.0, "h": 20.0, "solid": 11.0}]},
-	"skerry": {"biome": "skerry", "long": [0.8, 0.08], "bites": [[0.8, 0.17, 0.36], [1.65, 0.16, 0.3], [2.5, 0.19, 0.4], [3.6, 0.17, 0.32], [4.6, 0.18, 0.38], [5.5, 0.16, 0.3]], "horns": [], "rough": 0.03, "back": 0.0, "hill": 6.0, "cliff": 0.3, "house": 0.8, "peaks": []},
+	"skerry": {"biome": "skerry", "long": [0.8, 0.08], "bites": [[0.8, 0.17, 0.36], [1.65, 0.16, 0.3], [2.5, 0.19, 0.4], [3.6, 0.17, 0.32], [4.6, 0.18, 0.38], [5.5, 0.16, 0.3]], "horns": [], "rough": 0.03, "back": 0.0, "hill": 6.0, "cliff": 0.3, "house": 0.8, "things": [[4.18, 0.83, 2.5]], "peaks": []},
 	"lantern": {"biome": "autumn", "long": [0.0, 0.03], "bites": [[2.35, 0.3, 0.33], [3.95, 0.34, 0.36], [1.0, 0.18, 0.13]], "horns": [[PI, 0.26, 0.24]], "rough": 0.02, "back": 0.45, "hill": 10.0, "cliff": 0.0,
+		"things": [[3.41, 0.36, 4.5], [2.87, 0.37, 4.5], [3.34, 0.46, 4.5], [2.94, 0.48, 4.5], [3.30, 0.58, 4.5], [2.99, 0.60, 4.5], [3.41, 0.71, 5.0], [0.62, 0.40, 3.5], [3.14, 0.86, 5.0]],
 		"peaks": [{"kind": "head", "at": [PI, 0.86], "r": 27.0, "h": 19.0, "solid": 0.0}]},
 	"blacktor": {"biome": "tor", "long": [2.9, 0.16], "bites": [[1.75, 0.2, 0.2], [4.05, 0.18, 0.26], [0.75, 0.16, 0.16]], "horns": [[4.7, 0.2, 0.1]], "rough": 0.045, "back": 0.9, "hill": 8.0, "cliff": 0.4,
+		"things": [[2.42, 0.40, 5.0], [3.14, 0.36, 5.0], [3.74, 0.45, 5.0], [2.27, 0.79, 5.0], [3.74, 0.76, 5.0], [2.40, 0.55, 4.0], [2.52, 0.56, 4.0], [3.95, 0.81, 3.0], [0.31, 0.86, 6.0]],
 		"peaks": [{"kind": "tor", "at": [2.85, 0.56], "r": 17.0, "h": 40.0, "solid": 14.0}, {"kind": "tor", "at": [3.5, 0.68], "r": 14.0, "h": 27.0, "solid": 11.0}, {"kind": "tor", "at": [2.6, 0.84], "r": 10.0, "h": 19.0, "solid": 8.0}, {"kind": "tor", "at": [3.05, 0.86], "r": 9.0, "h": 13.0, "solid": 7.0}]},
 	"redoubt": {"biome": "snow", "long": [0.7, 0.13], "bites": [[5.0, 0.24, 0.25], [1.9, 0.2, 0.2]], "horns": [], "rough": 0.03, "back": 1.0, "hill": 9.0, "cliff": 0.3,
+		"things": [[3.62, 0.53, 11.0], [4.00, 0.72, 3.0], [3.98, 0.59, 3.0], [3.93, 0.48, 3.0], [3.74, 0.36, 3.0], [2.42, 0.39, 4.5], [4.20, 0.83, 5.0], [2.13, 0.88, 5.0], [0.42, 0.85, 5.0]],
 		"peaks": [{"kind": "alp", "at": [PI, 0.56], "r": 45.0, "h": 47.0, "solid": 28.0}, {"kind": "alp", "at": [2.45, 0.8], "r": 22.0, "h": 22.0, "solid": 11.0}]},
 	"kettle": {"biome": "caldera", "long": [0.0, 0.0], "bites": [[0.0, 0.3, 0.1]], "horns": [[1.7, 0.4, 0.05]], "rough": 0.02, "back": 0.0, "hill": 4.0, "cliff": 0.7, "house": 0.4,
+		"things": [[3.14, 0.34, 10.0], [2.00, 0.29, 5.0], [4.33, 0.31, 5.0], [1.15, 0.30, 5.0], [5.12, 0.32, 5.0], [0.11, 0.85, 3.5], [-0.11, 0.85, 3.5]],
 		"peaks": [{"kind": "rim", "at": [0.0, 0.0], "r": 0.13, "h": 25.0, "gaps": [[0.0, 0.34], [2.7, 0.2]]}]},
 }
 
@@ -159,9 +165,11 @@ static func houses(c: Coast) -> Array:
 	return out
 
 
-## The steep parts of the mountains, that nobody can drive on: [place, radius].
+## The steep parts of the mountains and the large landmarks, that nobody can drive on: [place, radius].
 static func walls(c: Coast) -> Array:
 	var out := []
+	for q: Array in SPEC[c.id].get("things", []):
+		out.append([spot(c, q), q[2]])
 	for q: Dictionary in SPEC[c.id].peaks:
 		if q.get("solid", 0.0) <= 0.0:
 			continue

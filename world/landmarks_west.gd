@@ -148,7 +148,6 @@ static func _mast(k: Kit, h: float, w := 1.2) -> void:
 static func _cinder(l: Landmarks) -> void:
 	var top := _p(l, PI, 0.6)
 	var hot: Vector3 = l.on_ground(top)
-	l.vents.append(l.position + hot + Vector3(0, 6, 0))
 	for i in 5: # light of the lava
 		var a := i * TAU / 5.0
 		l.lamp(hot + Vector3(cos(a) * 4.0, 2.0, sin(a) * 4.0), LAVA, 9.0)
@@ -174,7 +173,7 @@ static func _cinder(l: Landmarks) -> void:
 	for z: float in [-2.5, 2.5]:
 		k.cyl(1.5, 2.3, 3.6, 5.5, 0, z, 0xb9b6ab, 10)
 		k.cyl(1.9, 1.5, 2.6, 5.5, 3.6, z, 0xa9a69b, 10)
-		l.vents.append(l.position + m * Vector3(5.5, 7.0, z))
+		l.vent(m * Vector3(5.5, 7.0, z), "steam", 1.0)
 	k.xf = Transform3D()
 	for j in 3: # pipes on frames
 		var side := (j - 1) * 1.5
@@ -348,7 +347,7 @@ static func _chimney(l: Landmarks, k: Kit, x: float, z: float, h: float) -> void
 	k.cyl(0.9, 1.6, h, x, 0, z, 0x84503c, 8)
 	k.cyl(1.05, 1.0, 0.8, x, h - 0.6, z, IRON, 8)
 	k.cyl(1.18, 1.22, 1.6, x, h * 0.72, z, 0xc9bfae, 8)
-	l.vents.append(l.position + k.xf * Vector3(x, h + 0.8, z))
+	l.vent(k.xf * Vector3(x, h + 0.8, z), "smoke", 1.5)
 
 
 static func _foundry(l: Landmarks) -> void:
@@ -377,7 +376,7 @@ static func _foundry(l: Landmarks) -> void:
 	k.box(1.2, 0.2, 5.0, -2, 0.05, 6.0, LAVA, 0, 0, 0, 0.0)
 	l.lamp(m * Vector3(-2, 1.4, 5.0), LAVA, 5.0)
 	l.lamp(m * Vector3(-2, 19.6, 0), 0xff4030, 1.6, 0.3)
-	l.vents.append(l.position + m * Vector3(-2, 19.0, 0))
+	l.vent(m * Vector3(-2, 19.0, 0), "smoke", 1.5)
 	# halls and chimneys
 	m = l.foot(k, _p(l, 3.92, 0.8), _th(l, 3.92) + PI / 2, 11.0, 6.0, 0x5f5a55)
 	_hall(k, 21, 11, 6.5, BRICK)
