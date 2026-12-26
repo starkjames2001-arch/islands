@@ -411,7 +411,7 @@ static func build(s: Sim, side: int, at: Island, type: String) -> String:
 	if at.owner != side:
 		return "Take this island first."
 	if type == "pump" and at.buildings.any(func(b: Ent) -> bool: return b.type == "pump"):
-		return "%s already has a pump." % at.name
+		return "%s already has a supply depot." % at.name
 	var pad := best_pad(s, side, at, type)
 	if pad < 0:
 		return "%s is full." % at.name

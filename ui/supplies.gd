@@ -8,14 +8,15 @@ const K := preload("res://ui/kit.gd")
 const WIDE := 400.0
 const GOODS := [
 	["steel", "Steel", "Builds everything: units, buildings and your ship", T.ORANGE_HI],
-	["men", "Manpower", "People for units and for your ship", T.GOOD],
-	["fuel", "Fuel", "Runs everything: new units, missiles and engines", Color("e8c25a")],
+	["men", "Manpower", "Recruits who wait, for tanks and planes. The crew are the people who run your ship", T.GOOD],
+	["fuel", "Fuel", "New units and missiles. The large engine, generator and smelter burn it all the time", Color("e8c25a")],
 ]
 
 var ui: Ui
 var open := false
 var panel: PanelContainer
 var box: VBoxContainer
+var scroll: ScrollContainer
 var _was := []
 
 
@@ -25,7 +26,8 @@ func _ready() -> void:
 	panel = K.panel(Vector2(18, 14), T.PANEL_CARD)
 	add_child(panel)
 	box = K.col(3)
-	panel.add_child(box)
+	scroll = K.scroll(box)
+	panel.add_child(scroll)
 	panel.hide()
 	place()
 
@@ -38,6 +40,8 @@ func place() -> void:
 
 func toggle() -> void:
 	open = not open
+	if open:
+		ui.used["supplies"] = true
 	_was = []
 	refresh()
 
@@ -48,11 +52,21 @@ func refresh() -> void:
 		return
 	var rows := lines()
 	if rows == _was:
+		_fit()
 		return
 	_was = rows
 	K.clear(box)
 	for r: Array in rows:
 		box.add_child(_row(r))
+	_fit()
+
+
+## With large text and many islands the list scrolls: it never covers the cards at the bottom.
+func _fit() -> void:
+	var low := maxf(ui.strip.height(), ui.tray.height() if ui.mode == "map" else 0.0)
+	var high := minf(box.get_combined_minimum_size().y, size.y - panel.position.y - low - T.EDGE - 36.0)
+	if not is_equal_approx(scroll.custom_minimum_size.y, high):
+		scroll.custom_minimum_size.y = high
 	panel.reset_size()
 
 
@@ -68,7 +82,7 @@ func lines() -> Array:
 				out.append(["", one.name, "+%s" % _num(one.n), T.GOOD])
 				continue
 			if not one.pump:
-				out.append(["", one.name, "needs a pump", T.ORANGE_HI])
+				out.append(["", one.name, "no supply depot", T.ORANGE_HI])
 				continue
 			out.append(["", one.name, "+%s" % _num(one.n) if one.boat != null else "no boat", T.GOOD if one.boat != null else T.DANGER])
 			out.append(["small", boat_words(ui, ui.sim.island(one.isle)), "", T.MUTED])
@@ -91,6 +105,11 @@ static func boat_words(own: Ui, i: Object) -> String:
 	if u.dist_xz(i.dock_at.x, i.dock_at.y) > SupplyRules.AT_DOCK:
 		return "Boat goes back for more. %d wait at the dock" % int(i.stock)
 	return "Boat loads at the dock: %d" % int(u.load)
+
+
+## The net sum of a good. A small sum shows its first decimal, so that a loss never reads as 0.
+static func rate(v: float) -> String:
+	return "+0/min" if absf(v) < 0.05 else "%+.1f/min" % v if absf(v) < 1.0 else "%+d/min" % roundi(v)
 
 
 static func _num(v: float) -> String:

@@ -100,7 +100,7 @@ const SYSTEMS := {
 }
 
 const BUILDINGS := {
-	"pump": {"name": "Pump", "steel": 8.0, "time": 8.0, "hp": 200.0, "text": "The island works for you, and its supply boat brings the goods to your ship."},
+	"pump": {"name": "Supply depot", "steel": 8.0, "time": 8.0, "hp": 200.0, "text": "The island works for you, and its boat brings the goods to your ship."},
 	"factory": {"name": "Factory", "steel": 12.0, "time": 12.0, "hp": 340.0, "text": "Builds units on the island."},
 	"tower": {"name": "Gun tower", "steel": 5.0, "time": 7.0, "hp": 260.0, "range": 68.0, "dmg": 15.0, "reload": 1.3, "text": "Shoots at enemy ships, tanks and planes."},
 	"flak": {"name": "Anti-air gun", "steel": 5.0, "time": 7.0, "hp": 170.0, "range": 85.0, "dmg": 3.0, "reload": 0.35, "text": "Shoots down missiles and planes. It cannot hit ships or tanks."},

@@ -145,6 +145,7 @@ func _crew(c: Ent) -> void:
 			p.goal = p.place
 			p.task = posts[i][1] if i < posts.size() else "rest"
 		if kind == "watch":
+			for i in crew.people.size(): crew.people[i].skill = [1.0, 2.3, 1.4, 0.2, 3.0][i % 5]
 			await shot("crew")
 	c.sys = was
 	c.sys.guns.hp = 0.0
@@ -166,6 +167,8 @@ func _crew(c: Ent) -> void:
 	ui.event({"type": "crew_hurt", "name": them[7].name})
 	ui.time += 1.0
 	ui.refresh()
+	await get_tree().process_frame
+	ui.refresh()
 	await shot("crew_battle")
 	for p in them: p.hp = 100.0; p.task = "rest"; p.to = ""
 	crew.fires = {}
@@ -184,6 +187,9 @@ func _ship() -> void:
 	ui.mode = "bridge"
 	view.slot_near = "port_room"
 	await shot("ship_near")
+	ui.opening.show_card()
+	await shot("ship_opening")
+	ui.opening.close()
 	ui.build.open("port_room")
 	await shot("ship_e_rests")
 	r.slots.fore_star.state = "empty"
@@ -240,7 +246,11 @@ func _ship() -> void:
 	if "wrecks" in s and ui.wrecks().is_empty():
 		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 420.0, "z": 610.0, "steel": 18.0, "found": 0.4, "known": true}])
 	ui.mode = "helm"
+	r.slots.hull = one("ok", "armour")
+	RefitRules.refresh(s)
 	await shot("ship_helm")
+	ui.mode = "crew"
+	await shot("ship_crew_few")
 	ui.mode = "map"
 	above(s.carrier(0).x, s.carrier(0).z, 500)
 	await shot("ship_map")
@@ -333,7 +343,7 @@ func _run() -> void:
 	above(1200, 800, 1750)
 	await shot("map_far")
 	ui.toast("Your carrier is under fire.", "danger")
-	ui.toast("Pump ready on Saltmarsh.", "good", sim.island("saltmarsh"))
+	ui.toast("Supply depot ready on Saltmarsh.", "good", sim.island("saltmarsh"))
 	above(560, 760, 760)
 	ui.open_island("cinder")
 	await shot("map_ours")

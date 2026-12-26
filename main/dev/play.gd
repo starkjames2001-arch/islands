@@ -272,6 +272,13 @@ func _play() -> void:
 	await shot("title")
 	g.start("easy")
 	await settle("bridge")
+	var t0 := g.sim.t
+	await frames(20)
+	want(g.ui.opening.visible and g.sim.t == t0, "the opening card is open and the time stands still")
+	await shot("opening")
+	await tap(KEY_ENTER)
+	await frames(20)
+	want(not g.ui.opening.visible and g.sim.t > t0, "Enter closes it, and the war begins")
 	await shot("bridge")
 	if parts == ["ship"]:
 		await shot("ship_goal")
@@ -453,6 +460,7 @@ func _play() -> void:
 	await settle("bridge")
 	want(absf(g.sim.t - t) < 1.0, "loaded the same war")
 	want(g.feet.distance_to(ShipPlan.POINTS.hangar) < 0.1, "stands in the hangar again")
+	want(not g.ui.opening.visible, "no opening card in a loaded war")
 	# the end
 	g.sim.over = {"win": true, "t": g.sim.t}
 	await frames(4)

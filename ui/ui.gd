@@ -59,6 +59,7 @@ var keycard: UiKeyCard
 var talk: UiTalk
 var build: UiBuild
 var supplies: UiSupplies
+var opening: UiOpening ## the card at the start of a new war
 
 var _tick := 0.0
 var _t := -1.0
@@ -94,6 +95,9 @@ func setup(new_sim: Object) -> void:
 	armed = ""
 	_t = -1.0
 	goals.reset()
+	_idle_at = -9.0
+	if opening:
+		opening.close()
 	if root:
 		toasts.reset()
 		crew.forget()
@@ -129,8 +133,12 @@ func _build() -> void:
 	var open := supplies != null and supplies.open
 	supplies = UiSupplies.new()
 	supplies.open = open
+	open = opening != null and opening.open
+	opening = UiOpening.new()
+	opening.open = open
+	opening.opened.connect(func(on: bool) -> void: pointer.emit(on))
 	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
-	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, supplies, top, menu]:
+	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -202,6 +210,9 @@ func _set_mode(m: String) -> void:
 	toasts.visible = not shell
 	supplies.visible = not shell
 	menu.visible = shell
+	if not shell and m != "bridge":
+		opening.close()
+	opening.look()
 	if shell:
 		menu.open("")
 	strip.look()
@@ -219,6 +230,9 @@ func _layout() -> void:
 
 ## Esc. True: the UI closed something of its own (a page, a card, a selection), so Game stays in this mode.
 func back() -> bool:
+	if opening.visible:
+		opening.close()
+		return true
 	if talk.open():
 		talk.close()
 		return true
@@ -244,7 +258,7 @@ func back() -> bool:
 
 
 func pointer_free() -> bool:
-	return mode in POINTER or build != null and build.slot != ""
+	return mode in POINTER or build != null and build.slot != "" or opening != null and opening.visible
 
 
 func sync(dt: float, new_view: Dictionary) -> void:
@@ -279,7 +293,7 @@ func refresh() -> void:
 		if ent(id) == null:
 			sel.erase(id)
 	goals.update(self)
-	top.refresh()
+	strip.refresh()
 	crew.tell()
 	if mode == "map":
 		tray.refresh()
@@ -294,6 +308,7 @@ func refresh() -> void:
 		ship.refresh()
 	build.refresh()
 	supplies.refresh()
+	top.refresh() # after the panels that its plate must not cover
 	keycard.refresh()
 
 
@@ -335,6 +350,66 @@ func missing(item: String) -> String:
 		if r.slots[id].item == item:
 			state = r.slots[id].state if r.slots[id].on else "off"
 	return {"": "Not built", "build": "In work", "wreck": "Destroyed", "off": "Switched off"}.get(state, "No power")
+
+
+## All that is wrong on the ship now: [{at: the station that shows it, text, bad}]. For the numbers on the station strip.
+## The systems and the people come from here, the equipment from RefitRules.problems(), or from _equipment() while that does not exist.
+func problems() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for k: String in carrier().sys:
+		var y: Dictionary = carrier().sys[k]
+		var name: String = Rules.SYSTEMS[k].name
+		if y.out:
+			out.append({"at": "engine", "text": "%s: broken" % name, "bad": true})
+		elif y.power == 0:
+			out.append({"at": "engine", "text": "%s: no power" % name, "bad": true})
+		elif y.hp < CrewRules.BAD:
+			out.append({"at": "engine", "text": "%s: badly damaged" % name, "bad": true})
+	for words: String in crew.problems():
+		out.append({"at": "crew", "text": words, "bad": true})
+	if refit() != null:
+		var rules := RefitRules.new()
+		var list: Array = rules.call("problems", sim) if rules.has_method("problems") else _equipment()
+		for one: Dictionary in list:
+			if one.get("key", "") not in Rules.SYSTEMS: # those are in the list already
+				out.append({"at": "ship", "text": one.get("text", ""), "bad": one.get("bad", true)})
+	return out
+
+
+func _equipment() -> Array:
+	var out := []
+	for id: String in refit().slots:
+		var one: Dictionary = refit().slots[id]
+		var why := ""
+		if one.state == "wreck":
+			why = "destroyed"
+		elif one.state == "ok" and one.on:
+			why = {"fuel": "no Fuel", "power": "no power"}.get(one.stop, "people are missing" if not one.manned else "badly damaged" if one.hp < CrewRules.BAD else "")
+		if why != "":
+			out.append({"slot": id, "text": "%s: %s" % [RefitRules.ITEMS[one.item].name, why]})
+	return out
+
+
+var _idle := false
+var _idle_at := -9.0
+## The engineers have no job, and there is something that they can do now with this Steel.
+func idle_engineers() -> bool:
+	var r := refit()
+	if r == null or not r.queue.is_empty() or r.mend != "":
+		return false
+	if absf(sim.t - _idle_at) < 1.0: # many questions to the rules: one time each second is enough
+		return _idle
+	_idle_at = sim.t
+	_idle = false
+	for id: String in r.slots:
+		match r.slots[id].state:
+			"junk", "locked", "wreck":
+				_idle = true
+			"empty":
+				_idle = RefitRules.ITEMS.keys().any(func(item: String) -> bool: return RefitRules.can(sim, id, "build", item) == "")
+		if _idle:
+			break
+	return _idle
 
 
 ## Wrecks at sea that the player knows and that are not empty

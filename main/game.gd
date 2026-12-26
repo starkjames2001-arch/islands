@@ -181,6 +181,7 @@ func start(level: String) -> void:
 	demo = false
 	_use(Sim.new(level, randi() % 1000000 + 1))
 	_begin()
+	ui.opening.show_card()
 
 
 func load_war() -> void:
@@ -369,7 +370,7 @@ var _hold_fire := 0.0 ## a click on a button of the UI does not fire the gun
 
 
 func _input(ev: InputEvent) -> void:
-	if ui.build.slot != "" and ev is not InputEventKey: # the pointer belongs to the panel
+	if (ui.build.slot != "" or ui.opening.visible) and ev is not InputEventKey: # the pointer belongs to the panel
 		return
 	if ev is InputEventMouseMotion and mode in LOOK and _next == "":
 		var k := TURN * mouse * cam.fov / 62.0
@@ -413,6 +414,9 @@ func _key(k: Key) -> bool:
 		return true
 	if mode in ["title", "pause", "end", "over"]:
 		return false
+	if ui.opening.visible:
+		ui.opening.key(k)
+		return true
 	if ui.talk.key(k) or ui.build.key(k):
 		return true
 	if mode == "ship" and _next == "" and ui.ship.key(k):
@@ -535,7 +539,7 @@ func _process(real: float) -> void:
 		return
 	var dt := minf(real, 0.1)
 	_hold_fire -= dt
-	var stop := mode == "pause" or mode == "end" and not demo
+	var stop := mode == "pause" or mode == "end" and not demo or ui.opening.visible
 	var game_dt := 0.0 if stop else dt * (1 if demo or mode == "over" else speed)
 	if mode == "helm" and _next == "":
 		var side := keys().x
@@ -617,7 +621,7 @@ func _finish() -> void:
 
 
 func _walk(dt: float) -> void:
-	var k := keys() if ui.build.slot == "" else Vector2.ZERO # the panel of a place is open: he stays there
+	var k := keys() if ui.build.slot == "" and not ui.opening.visible else Vector2.ZERO # a panel is open: he stays there
 	var top := 4.6 if Keys.down("run") else 3.0
 	var want := Vector2(cos(yaw), sin(yaw)) * k.y + Vector2(-sin(yaw), cos(yaw)) * k.x
 	walk_speed = walk_speed.lerp(want.limit_length(1.0) * top, 1.0 - exp(-dt * 12.0))

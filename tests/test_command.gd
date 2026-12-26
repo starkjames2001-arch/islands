@@ -201,7 +201,7 @@ func test_build() -> void:
 	t.same(s.build(0, at, "pump"), "Take this island first.", "not ours")
 	at.owner = 0
 	t.same(s.build(0, at, "pump"), "", "pump")
-	t.same(s.build(0, at, "pump"), "Cinder already has a pump.", "one pump")
+	t.same(s.build(0, at, "pump"), "Cinder already has a supply depot.", "one pump")
 	t.same(s.build(0, at, "tower"), "", "tower")
 	t.same(s.build(0, at, "tower"), "", "second tower")
 	var towers := at.buildings.filter(func(b: Ent) -> bool: return b.type == "tower")
