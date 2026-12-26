@@ -97,7 +97,7 @@ static func key(room: String) -> String:
 		return "%s, %d" % [looks.engine, care]
 	if room == "passage":
 		return "%s, %s, %d" % [looks.port_room, looks.star_room, care]
-	return "%d" % care if ShipPlan.closed(room) else ""
+	return "%d" % care if ShipPlan.closed(room) else "open" # never "": that is a model that nobody began
 
 
 ## The key of a room in ShipSolid.LIST

@@ -82,7 +82,7 @@ static func make(o: ShipRoom, meshes := true) -> void:
 
 
 func _begin(q: Room, key: String) -> void:
-	q.key = key
+	q.key = key # a task that nobody waits for crashes the program when it ends: begin a room only one time
 	q.o = ShipRoom.new().start(q.id, key)
 	q.task = WorkerThreadPool.add_task(make.bind(q.o))
 
