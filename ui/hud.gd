@@ -307,7 +307,7 @@ func _slot_words(id: String) -> String:
 ## The way to the place of the goal: a mark at the next door or stairs, with an arrow at the edge when it is out of the picture.
 func _way() -> void:
 	var w: Dictionary = ui.view.get("way", {})
-	if w.is_empty() or w.far < 2.5:
+	if w.is_empty() or w.far < 2.5 or ui.goals.slot == "":
 		_way_at = Vector3.ZERO
 		return
 	var to: Vector3 = w.at + Vector3(0, 1.4, 0)

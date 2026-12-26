@@ -1191,7 +1191,11 @@ func _weld(_dt: float) -> void:
 		sparks.emitting = on
 		sparks.direction = Vector3(-cos(w.a), 0.5, -sin(w.a))
 		l.light_energy = 2.6 * beat if on else 0.0
-		l.light_cull_mask = (inside.light_of(ShipPlan.room_at(w.at + Vector3(0, 0.2, 0))) | ShipInside.PEOPLE) if inside else 0xFFFFF
+		var mask := (inside.light_of(ShipPlan.room_at(w.at + Vector3(0, 0.2, 0))) | ShipInside.PEOPLE) if inside else 0xFFFFF
+		if l.light_cull_mask != mask: # hidden for the change, see ShipFigure.light()
+			RenderingServer.instance_set_visible(l.get_instance(), false)
+			l.light_cull_mask = mask
+			RenderingServer.instance_set_visible(l.get_instance(), l.is_visible_in_tree())
 		n.get_child(2).visible = on
 		n.get_child(2).scale = Vector3.ONE * (0.7 + 0.5 * beat)
 

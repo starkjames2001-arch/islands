@@ -57,3 +57,8 @@ Pictures without the rooms: `ship/dev/people.tscn` and `ship/dev/figures.tscn`.
 - **Hooks.** `inside.room(id)` is the node of a room (its id is its name). Fires in `crew.fires` make smoke, flames and a red light in their room; a damaged system throws sparks at its place in `CrewRules.HOME`. The shutters of the side doors follow `carrier.doors`. `ShipInside.hidden_parts(room, visible rooms)` names the parts of the ship model that are in the way.
 - **On foot.** `Game.feet` is a place in ship coordinates. `CONSOLES` are the consoles outside of the bridge: E uses them and brings the player back to the same place; the keys 1 to 7 bring him back to the bridge.
 - **Pictures.** `gshot . res://ship/dev/shots.tscn -- /tmp/x "engine_room,sick_bay:ok bunks,work:bow_gun,carry" [fire,alarm,care0]` also prints draw calls and triangles.
+
+## Render layers: a trap in Godot 4.7.2
+Never change `layers` of a visible model that a lamp shines on: when the lamp is freed later, the game crashes ("indexing did not unpair geometries from light", then signal 11).
+`ShipFigure.light()` hides the body in the renderer for the change. The same goes for `light_cull_mask` of a lamp that is in use (torches in `ship/people.gd`). Headless tests cannot find this fault. After a change to rooms, people or lamps, run:
+`godot --path . --fixed-fps 10 --resolution 320x180 res://main/dev/rooms_test.tscn -- 200`. It must end with "ok: ...".
