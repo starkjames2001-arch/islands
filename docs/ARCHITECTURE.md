@@ -44,13 +44,13 @@ launch(side, type := "") -> int
 fire_missile(side, target_id), steer_missile(side, x, z), decoys(side) -> bool, fire_torp(side, a), drop_noise(side) -> bool, spot_fire(side, id)
 take_hand(ent), free_hand(ent)               # the player starts / stops to control it. The carrier too, for its gun
 ```
-`Ent.hand` = {gas: -1..1, rudder: -1..1, aim: angle, climb: -1..1, fire: bool}. For aircraft under control: `steer_to: angle` (fly to this heading) in place of rudder.
+`Ent.hand` = {gas: -1..1, rudder: -1..1, point: Vector3 (the place under the crosshair, the gun turns and fires there), aim: angle (only without point), climb: -1..1, fire: bool}. For aircraft under control: `steer_to: angle` (fly to this heading) in place of rudder.
 `Ent.helm` = {gas, rudder}; `sail_to(x, z)` = autopilot of the player carrier.
 Shots are not Ents. They come as events.
 
 ### Events
 Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
-flares {side}, shell {from, x, z, time, side}, splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
+flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
 found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, say {text, at: null or {x, z}, kind: info good warn}.
 `Game` takes them out of `sim.events` each frame and gives each one to `world.event(e)`, `audio.event(e)` and `ui.event(e)`.
 

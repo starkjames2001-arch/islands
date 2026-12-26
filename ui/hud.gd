@@ -11,7 +11,6 @@ const KEYS := {
 	"weapons": [["Click", "fire"], ["Right mouse", "zoom"], ["E", "leave"]],
 	"vehicles": [["Tab", "next vehicle"], ["R", "send it home"], ["E", "leave"]],
 }
-const SHOT_SPEED := 170.0
 
 var ui: Ui
 var hit_t := 9.0
@@ -303,36 +302,81 @@ func _ring(c: Vector2, r: float, k: float) -> void:
 func _target(e: Ent, from: Ent, lead: bool, y_text: float) -> void:
 	var g := ui.at(e)
 	var h := 14.0 if e.type == "carrier" else 6.0 if e.kind == "building" else 2.0
-	var p = ui.project(g.x, e.alt + h, g.y)
+	var y := AimRules.place(ui.sim, e, true).y + h
+	var p = ui.project(g.x, y, g.y)
 	var c := T.DANGER
 	var d := Rules.dist(from.x, from.z, g.x, g.y)
-	var far: bool = lead and d > Ui.spec(from).get("range", 1e9) * 1.02
+	var gun := AimRules.pivot(ui.sim, from)
+	var far: bool = lead and Rules.dist(gun.x, gun.z, g.x, g.y) - e.r * 0.7 > AimRules.reach(from)
 	var at_x := size.x / 2
 	var at_y := size.y / 2 + y_text
 	if p != null:
-		var up = ui.project(g.x, e.alt + h + maxf(4, e.r), g.y)
+		var up = ui.project(g.x, y + maxf(4, e.r), g.y)
 		var k := clampf(p.distance_to(up) if up != null else 20.0, 16, 130)
 		D.corners(self, p, Vector2(k * 1.25, k), c)
 		at_y = clampf(p.y + k + 26 * T.k, T.u(T.TOP) + 100, size.y - 200) if y_text > 0 else at_y
 		at_x = clampf(p.x, 160, size.x - 160) if y_text > 0 else at_x
-		if lead and e.v > 2 and not far:
-			var time := d / SHOT_SPEED
-			var q = ui.project(g.x + cos(e.a) * e.v * time, e.alt + h, g.y + sin(e.a) * e.v * time)
+		if lead and not far and AimRules.speed(e).length() > 2:
+			var goal := AimRules.lead(ui.sim, from, e)
+			var q = ui.project(goal.x, goal.y, goal.z)
 			if q != null and q.distance_to(p) > 10:
 				draw_line(p, q, Color(T.ORANGE_HI, 0.6), 1.5, true)
 				draw_arc(q, 8, 0, TAU, 24, T.ORANGE_HI, 2.5, true)
 	var name := "%s   %d m" % [Ui.title(e), roundi(d)]
 	if far:
-		name += "   too far"
+		name += "   too far. The gun reaches %d m" % roundi(AimRules.reach(from))
 	var r := D.chip(self, Vector2(at_x, at_y), name, "", T.MUTED if far else Color("ffd9d2"), 17, T.PANEL_SOFT)
 	D.bar(self, Rect2(r.position.x, r.end.y + 1, r.size.x, 5), e.hp / e.hp_max, c)
+
+
+## The crosshair, a ring where the shell comes down, and a small circle where the barrel points while it still turns.
+func _aim(c: Vector2, u: Ent, t: Ent) -> void:
+	if u.hand == null:
+		_cross(c)
+		return
+	var hit := AimRules.landing(ui.sim, u)
+	var far: bool = hit.too_far
+	var at: Vector3 = hit.at
+	var ring := T.MUTED if far else T.ORANGE_HI
+	if not hit.air:
+		var eye: Camera3D = ui.view.get("camera")
+		var r := AimRules.blast(u.type, u.kit)
+		if eye: # far away it stays large enough to see
+			r = maxf(r, eye.global_position.distance_to(at) * tan(deg_to_rad(eye.fov / 2)) * 0.05)
+		var line := PackedVector2Array()
+		for i in 33:
+			var v := Vector2.from_angle(i * TAU / 32) * r
+			var y := maxf(at.y, AimRules.surface(ui.sim, at.x + v.x, at.z + v.y)) if at.y < 25 else at.y
+			var q = ui.project(at.x + v.x, y + 0.3, at.z + v.y)
+			if q == null:
+				line.clear()
+				break
+			line.append(q)
+		if line.size() > 1:
+			draw_polyline(line, Color(0, 0, 0, 0.45), 5, true)
+			draw_polyline(line, ring, 2.5, true)
+	_cross(c, T.MUTED if far else T.DANGER if t else T.TEXT)
+	if far and t == null and not hit.air and u.type == "carrier":
+		D.chip(self, c + Vector2(0, 62), "Too far. The gun reaches %d m" % roundi(AimRules.reach(u)), "", T.MUTED, 17, T.PANEL_SOFT)
+	# the barrel
+	var off := Rules.turn_diff(u.ta, AimRules.heading(ui.sim, u))
+	if absf(off) < 0.01:
+		return
+	var p = ui.project(at.x, at.y, at.z)
+	var side := -signf(off)
+	if p == null or absf(off) > 1.0 or absf(p.x - c.x) > c.x - 60: # out of the picture: an arrow at the edge
+		var e := Vector2(c.x + side * (c.x - 40), c.y)
+		draw_colored_polygon(PackedVector2Array([e + Vector2(side * 16, 0), e + Vector2(0, -11), e + Vector2(0, 11)]), ring)
+	else:
+		draw_arc(p, 9, 0, TAU, 24, Color(0, 0, 0, 0.5), 5, true)
+		draw_arc(p, 9, 0, TAU, 24, ring, 2.5, true)
 
 
 func _weapons(c: Vector2) -> void:
 	var s := ui.carrier()
 	_compass(_yaw)
 	var t = ui.view.get("aim_target")
-	_cross(c, T.DANGER if t else T.TEXT)
+	_aim(c, s, t)
 	var broken: bool = s.sys.guns.out or s.sys.guns.power == 0
 	if s.cd > 0.05:
 		_ring(c, 33, 1 - s.cd / Rules.UNITS.carrier.reload)
@@ -372,15 +416,10 @@ func _vehicle(c: Vector2) -> void:
 	var air: bool = d.get("air", 0.0) > 1
 	var t = ui.view.get("aim_target")
 	var gun: bool = d.get("range", 0.0) > 0
-	_cross(c, T.DANGER if t else T.TEXT if gun else Color(T.TEXT, 0.6))
-	if gun and not air:
-		var g := ui.at(u)
-		var far: float = d.range
-		var p = ui.project(g.x + cos(u.ta) * far, 2.0, g.y + sin(u.ta) * far) # where the gun points now
-		if p != null and p.distance_to(c) > 14 and absf(Rules.turn_diff(_yaw, u.ta)) < 1.2:
-			var q := Vector2(p.x, c.y)
-			draw_arc(q, 9, 0, TAU, 24, Color(0, 0, 0, 0.5), 5, true)
-			draw_arc(q, 9, 0, TAU, 24, T.ORANGE_HI, 2.5, true)
+	if gun and u.hand != null and not u.deck and not u.lock:
+		_aim(c, u, t)
+	else:
+		_cross(c, T.DANGER if t and gun else T.TEXT if gun else Color(T.TEXT, 0.6))
 	if gun and u.cd > 0.1:
 		_ring(c, 33, 1 - u.cd / maxf(0.1, d.reload))
 	if t:

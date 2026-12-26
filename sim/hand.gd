@@ -128,7 +128,7 @@ static func frame(s: Sim, dt: float) -> void:
 		if u.type == "carrier":
 			_frame_carrier(s, u, dt)
 		elif u.flies:
-			_frame_air(u, dt)
+			_frame_air(s, u, dt)
 		else:
 			_frame_ground(s, u, dt)
 	ride_deck(s, clampf((s._since + dt) / Sim.DT, 0.0, 1.0))
@@ -163,7 +163,7 @@ static func _frame_carrier(s: Sim, c: Ent, dt: float) -> void:
 	if not s.salvo.is_empty() and s.salvo.side == c.side:
 		c.ta = Rules.turn_to(c.ta, atan2(s.salvo.z - c.z, s.salvo.x - c.x), 4.0 * dt)
 	elif c.hand != null:
-		_turn_gun(c, 1.6 * dt)
+		_turn_gun(s, c, 1.6 * dt)
 	else:
 		var e := s.ent(c.aim)
 		if e != null:
@@ -185,7 +185,7 @@ static func _frame_ground(s: Sim, u: Ent, dt: float) -> void:
 	GroundRules.move(u, u.sp, dt)
 	_soft_push(u, dt)
 	GroundRules.push_out(s, u, dt / Sim.DT)
-	_turn_gun(u, 3.4 * dt)
+	_turn_gun(s, u, 3.4 * dt)
 
 
 ## Pushes from other units come in steps. Spread them over the pictures of one step.
@@ -200,14 +200,13 @@ static func _soft_push(u: Ent, dt: float) -> void:
 		u.nudge = Vector2.ZERO
 
 
-static func _turn_gun(u: Ent, step: float) -> void:
-	var aim = u.hand.get("aim")
-	if aim != null:
-		u.ta = Rules.turn_to(u.ta, aim, step)
+## The barrel turns to the place under the crosshair. Without one, to the heading "aim".
+static func _turn_gun(s: Sim, u: Ent, step: float) -> void:
+	u.ta = Rules.turn_to(u.ta, AimRules.heading(s, u), step)
 
 
 ## steer_to: the aircraft flies to this heading. Without it, rudder turns it.
-static func _frame_air(u: Ent, dt: float) -> void:
+static func _frame_air(s: Sim, u: Ent, dt: float) -> void:
 	var h: Dictionary = u.hand
 	var d := u.spec
 	var want: float = h.get("rudder", 0.0)
@@ -229,6 +228,8 @@ static func _frame_air(u: Ent, dt: float) -> void:
 	u.climb = move_toward(u.climb, climb, 40.0 * dt)
 	u.alt += u.climb * dt
 	u.ta = u.a
+	if h.get("point") != null: # its weapon can point a little to the side
+		u.ta = Rules.turn_to(u.a, AimRules.heading(s, u), AimRules.NOSE)
 
 
 # ---------- each step: everything but the movement ----------
@@ -244,7 +245,7 @@ static func step_ground(s: Sim, u: Ent) -> void:
 ## The deck gun of the carrier.
 static func step_gun(s: Sim, c: Ent) -> void:
 	if not c.live:
-		_turn_gun(c, 1.6 * Sim.DT)
+		_turn_gun(s, c, 1.6 * Sim.DT)
 	if c.hand.get("fire", false):
 		Combat.fire_by_hand(s, c)
 

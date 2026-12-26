@@ -909,6 +909,8 @@ func event(e: Dictionary) -> void:
 				fx.splash(e.x, e.z, 1.4 if e.get("hits") else 1.0)
 			else:
 				_boom(Vector3(e.x, ground_y(e.x, e.z), e.z), 1.8)
+		"impact":
+			_impact(e)
 		"torpedo", "noise":
 			var c2: View = _views.get(sim.sides[e.get("side", 0)].carrier.id)
 			if e.has("x"):
@@ -953,7 +955,7 @@ func _shot(e: Dictionary) -> void:
 	if to:
 		p = _middle(to)
 	elif e.get("x") != null:
-		p = Vector3(e.x, maxf(ground_y(e.x, e.z), 0.0), e.z)
+		p = Vector3(e.x, e.y if e.has("y") else maxf(ground_y(e.x, e.z), 0.0), e.z)
 	else:
 		return
 	if not f.seen and not (to and to.seen):
@@ -991,16 +993,29 @@ func _shot(e: Dictionary) -> void:
 	elif bomb:
 		fx.puff(a2 - Vector3(0, 1, 0), (p - a2) / maxf(dur, 0.1) + Vector3(0, 5.0 * dur, 0), 0.5, dur, 0x23282c, 0, 10)
 	elif rocket:
-		fx.tracer(a2, p, dur, 0.6, 5, 3.0, Color(1.0, 0.75, 0.4))
+		fx.tracer(a2, p, dur, 0.6, 5, e.get("arc", 3.0), Color(1.0, 0.75, 0.4))
 		var n := clampi(int(a2.distance_to(p) / 4), 3, 22)
 		for i in n:
 			var k := float(i) / n
-			fx.puff(a2.lerp(p, k) + Vector3(0, sin(k * PI) * 3.0, 0), Vector3(0, 0.4, 0), 0.32, 1.1, 0xd9d6cc, 1.8, 0, Color(0, 0, 0, 0.5), dur * k)
+			fx.puff(a2.lerp(p, k) + Vector3(0, sin(k * PI) * e.get("arc", 3.0), 0), Vector3(0, 0.4, 0), 0.32, 1.1, 0xd9d6cc, 1.8, 0, Color(0, 0, 0, 0.5), dur * k)
 	elif aa:
-		fx.tracer(a2, p, dur, 0.2, 12, 0.3, Color(1.0, 0.75, 0.35))
+		fx.tracer(a2, p, dur, 0.2, 12, e.get("arc", 0.3), Color(1.0, 0.75, 0.35))
 	else:
-		fx.tracer(a2, p, dur, 0.34 * s, 8.0 + 4.0 * s, 1.2 + dur * 2.0)
+		fx.tracer(a2, p, dur, 0.34 * s, 8.0 + 4.0 * s, e.get("arc", 1.2 + dur * 2.0))
+	if e.get("hand"): # its "impact" comes later
+		return
 	_hits.append([time + dur, p, to.id if to else 0, 0.35 if aa else 2.0 if bomb else 1.6 if big or rocket or f.e.type == "carrier" else 0.8, kit])
+
+
+func _impact(e: Dictionary) -> void: # a shell of the player comes down
+	var p := Vector3(e.x, e.y, e.z)
+	if e.kit == "aa":
+		fx.puff(p, Vector3(0, 1, 0), 0.5, 0.15, 0xffc870, 0.8, 0, Fx.GLOW)
+		fx.puff(p, Vector3(0, 1.5, 0), 0.4, 0.8, 0x4b4641, 1.6, 0, Fx.SMOKE)
+	elif e.kit == "torpedo" or not e.id and p.y < 1.0 and ground_y(p.x, p.z) < 0.0:
+		fx.splash(p.x, p.z, 2.2 if e.kit == "torpedo" else 1.6 if e.big else 0.8)
+	else:
+		_boom(p, 1.8 if e.kit == "bomb" else 1.2 if e.big else 0.6)
 
 
 func _shell(e: Dictionary) -> void: # a shell of the carrier gun flies high

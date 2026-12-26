@@ -10,6 +10,7 @@ const CAM_NEAR := 6.0
 var g: Game
 var id := 0 ## the unit that the player drives
 var aimed: Ent = null ## the enemy in the crosshair
+var point := Vector3.ZERO ## the place under the crosshair
 var steered := 0 ## the missile that follows the crosshair
 var _eye := Vector3.ZERO ## smooth place of the camera
 var _fresh := true
@@ -150,7 +151,10 @@ func key(k: Key) -> bool:
 				return true
 		KEY_G:
 			if g.mode == "weapons":
-				g.ui.result(g.sim.fire_torp(0, g.yaw))
+				# it starts next to the middle of the ship, not at the gun
+				var c := g.sim.carrier(0)
+				var near := c.dist_xz(point.x, point.z) < 60.0
+				g.ui.result(g.sim.fire_torp(0, g.yaw if near else atan2(point.z - c.z, point.x - c.x)))
 				return true
 		KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT: # after "send it home", a key takes the control again
 			if g.mode == "vehicles" and not spotting:
@@ -185,26 +189,19 @@ func _missile() -> void:
 		why = g.sim.fire_missile(0, aimed.id)
 		steered = 0
 	else:
-		var p = _cross_point(1290.0)
-		if p == null:
-			why = "Point at an enemy, the sea or the land."
-		else:
-			why = g.sim.steer_missile(0, p.x, p.y, true)
-			if why == "":
-				steered = g.sim.missiles[-1].id
+		var p := _cross_point(1290.0)
+		why = g.sim.steer_missile(0, p.x, p.y, true)
+		if why == "":
+			steered = g.sim.missiles[-1].id
 	if g.ui.result(why):
 		g.ui.toast("Missile away." if steered == 0 else "Missile away. It follows your crosshair.", "info")
 
 
 ## The place under the crosshair, at most `far` from the carrier
-func _cross_point(far: float) -> Variant:
-	var o := g.cam.global_position
-	var p = g.ground_ray(o, -g.cam.global_basis.z, far * 1.5)
+func _cross_point(far: float) -> Vector2:
 	var c := g.sim.carrier(0)
 	var here := Vector2(c.x, c.z)
-	if p == null:
-		return here + Vector2(cos(g.yaw), sin(g.yaw)) * far
-	return here + (p - here).limit_length(far)
+	return here + (Vector2(point.x, point.z) - here).limit_length(far)
 
 
 func click() -> void:
@@ -296,9 +293,7 @@ func control(dt: float) -> void:
 		if m == null:
 			steered = 0
 		elif m.goal != null and (g.mode == "weapons" or spotting):
-			var p = _cross_point(1290.0)
-			if p != null:
-				m.goal = p
+			m.goal = _cross_point(1290.0)
 
 
 func _drive(u: Ent) -> void:
@@ -331,7 +326,7 @@ func camera(dt: float) -> float:
 		var f := Vector3(cos(g.yaw), 0, sin(g.yaw))
 		g.cam.global_position = gun + Vector3.UP * 7.5 - f * 13.0
 		g.cam.global_basis = Game._look(g.yaw, g.pitch)
-		_find_aim(c, c.spec.range * 1.15 + 900.0)
+		_find_aim(c, 1300.0)
 		return 17.0 if g.zoomed else 0.0
 	var u := g.sim.ent(id)
 	if u == null:
@@ -357,22 +352,17 @@ func camera(dt: float) -> float:
 	var at := _eye + Vector3.UP * up + look.z * back
 	at.y = maxf(at.y, g.world.ground_y(at.x, at.z) + 1.8)
 	g.cam.global_transform = Transform3D(look, at)
-	_find_aim(u, maxf(u.spec.range * 1.4, 160.0))
+	_find_aim(u, maxf(u.spec.range * 1.4, 400.0))
 	return 26.0 if g.zoomed else 0.0
 
 
-## The enemy nearest to the middle of the picture
+## The place and the enemy under the crosshair. The gun points there.
 func _find_aim(from: Ent, far: float) -> void:
-	aimed = null
-	var least := 0.05 * g.cam.fov / 62.0
-	for l: Array in [g.sim.foe_units(0), g.sim.foe_buildings(0)]:
-		for e: Ent in l:
-			if e.deck or e.hp <= 0.0 or e.dist_to(from) > far or not (g.sim.visible(e) or e.kind == "building" and e.known):
-				continue
-			var off := _off(e) - atan2(e.r, e.dist_to(from)) * 0.7
-			if off < least:
-				least = off
-				aimed = e
+	var seen := AimRules.look(g.sim, from, g.cam.global_position, -g.cam.global_basis.z, far)
+	point = seen.at
+	aimed = seen.e
+	if from.hand != null:
+		from.hand.point = point
 
 
 func _off(e: Ent) -> float:
@@ -389,6 +379,8 @@ func _middle(e: Ent) -> Vector3:
 
 func _spot(u: Ent, dt: float) -> void:
 	aimed = null
+	var dir := -g.cam.global_basis.z
+	point = g.cam.global_position + dir * minf(AimRules.ground_on_ray(g.sim, g.cam.global_position, dir, 1500.0), 1500.0)
 	var far: float = SEE[u.type] * g.sim.weather().sight
 	var eye := g.cam.global_position
 	var e := g.sim.ent(track) if track else null

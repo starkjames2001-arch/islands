@@ -33,7 +33,11 @@ static func fire(s: Sim, side: int, target_id: int) -> String:
 	var reach: float = Rules.UNITS.missile.range
 	if c.dist_to(e) > reach:
 		return "Too far. A missile flies %d m." % reach
-	_launch(s, c).target = e.id
+	var m := _launch(s, c)
+	m.target = e.id
+	if c.hand != null: # it starts to the target, so it also hits things near the ship
+		m.a = c.bearing(e)
+		m.snapshot()
 	return ""
 
 
@@ -52,6 +56,8 @@ static func fire_at_place(s: Sim, side: int, x: float, z: float, any: bool) -> S
 	var m := _launch(s, c)
 	m.goal = Vector2(x, z)
 	m.any = any
+	m.a = atan2(z - c.z, x - c.x)
+	m.snapshot()
 	return ""
 
 
@@ -142,6 +148,9 @@ static func _step_steered(s: Sim, m: Ent) -> void:
 				target = e
 	if target == null and d > 7.0 and not past and m.life > 0.0:
 		return
+	if target == null and d <= 7.0: # it comes down exactly there
+		m.x = goal.x
+		m.z = goal.y
 	Combat.kill(s, m)
 	# the target takes the full hit, and things next to it take a part
 	for e in foes:

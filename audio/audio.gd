@@ -196,6 +196,9 @@ func event(e: Dictionary) -> void:
 			at("gun_big", _from(e, 8.0), 0.0)
 			at("splash_big", _to(e, 0.0), 0.0, e.get("time", 1.0))
 		"splash": at("splash_big" if e.get("hits", 0) else "splash", _to(e, 0.0), 2.0)
+		"impact": # a shell of the player comes down
+			var wet: bool = not e.id and e.y < 1.0
+			if e.kit != "aa": at("splash" if wet else "boom", _to(e, 0.0), -5.0 if e.big else -10.0)
 		"hit":
 			if e.get("dead", false): ui("good", -6.0)
 			else: ui("switch", -4.0)
@@ -256,6 +259,7 @@ func _shot(e: Dictionary) -> void:
 	if kit in ["missile", "rocket"]: at("launch", from, -5.0)
 	elif kit == "torpedo": at("torpedo", from)
 	elif kit != "bomb": at("gun_big" if e.get("big", false) else "gun_small", from, 0.0)
+	if e.get("hand"): return # the sound of its end comes with "impact"
 	var id = e.get("to", null)
 	if me and typeof(id) in [TYPE_INT, TYPE_FLOAT] and int(id) == _v(me, "id", -1): # it hits our ship
 		get_tree().create_timer(wait).timeout.connect(func() -> void:
