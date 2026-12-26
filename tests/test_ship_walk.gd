@@ -73,7 +73,7 @@ func test_ship_work_places() -> void:
 			var to := Vector3(post[0], from.y, post[1])
 			var end := _go(from, to)
 			t.check(end[0] < (1.4 if post[3] in ["sit", "lie"] else 0.2), "%s: the way to %s stops %.2f m before it" % [id, post, end[0]])
-	for c: Array in ShipPlan.CONSOLES:
+	for c: Array in ShipPlan.CONSOLES.filter(ShipFit.has_console):
 		t.check(ShipWalk.clear(Vector3(c[2], ShipPlan.ROOMS[c[0]].y, c[3])), "%s in %s: no place to stand" % [c[1], c[0]])
 
 
@@ -116,3 +116,113 @@ func test_ship_slides() -> void:
 	t.check(p.z < 15.0 and p.y == ShipPlan.FLIGHT, "nobody falls off the deck: %s" % p)
 	p = ShipWalk.move(Vector3(5, ShipPlan.HOLD, 2.6), Vector2(0.0, 0.5), [[ShipPlan.HOLD, Rect2(4, 3, 2, 2)]])
 	t.check(p.z <= 2.71, "a thing that stands there now: %s" % p)
+
+
+## All looks of a room for shipbuilding
+static func _looks(room: String) -> Array:
+	var out := ["empty"] if room == "engine_room" else ["empty", "junk 0", "junk 1", "locked"]
+	for item: String in (["old_engine", "big_engine"] if room == "engine_room" else ["sick_bay", "workshop", "bunks"]):
+		out.append_array(["ok " + item, "bad " + item, "wreck " + item])
+		for k in ShipFit.STEPS:
+			out.append("build %s %d" % [item, k])
+	return out
+
+
+static func _dress(look: String, rooms: Array) -> void:
+	for room: String in rooms:
+		ShipFit.looks[ShipFit.ROOMS[room]] = look
+	ShipFit.version += 1
+
+
+## Each room with each thing in each state: the ways, the work places, the consoles, and the places of the engineers are free.
+func test_ship_rooms_in_all_states() -> void:
+	var n := 0
+	for rooms: Array in [["sick_bay", "workshop"], ["engine_room"]]:
+		for look: String in _looks(rooms[0]):
+			ShipFit.update(null)
+			_dress(look, rooms)
+			for room: String in rooms:
+				n += 1
+				var what := "%s, %s" % [room, look]
+				var slot: String = ShipFit.ROOMS[room]
+				for id: String in ShipPlan.POINTS:
+					if ShipPlan.room_at(ShipPlan.POINTS[id]) in [room, "passage"]:
+						t.check(ShipWalk.clear(ShipPlan.POINTS[id]), "%s: the point %s" % [what, id])
+				for l: Array in ShipPlan.LINKS:
+					if ShipPlan.room_at(ShipPlan.POINTS[l[0]]) == room or ShipPlan.room_at(ShipPlan.POINTS[l[1]]) == room:
+						var ends := [_go(ShipPlan.POINTS[l[0]], ShipPlan.POINTS[l[1]])[0], _go(ShipPlan.POINTS[l[1]], ShipPlan.POINTS[l[0]])[0]]
+						if ShipFit.shut(room):
+							t.check(ends.max() > 0.5, "%s: one can walk through the door" % what)
+						else:
+							t.check(ends.max() < 0.2, "%s: %s stops %s before the end" % [what, l, ends])
+				var at: Array = ShipSlots.AT[slot].stand
+				var spots := ShipSites.spots(slot)
+				var from: Vector3 = ShipPlan.POINTS[ShipSites.door_of(slot)]
+				t.check(ShipWalk.clear(Vector3(at[0], from.y, at[1])), "%s: the place of the captain is not free" % what)
+				t.check(spots.size() >= 4, "%s: only %d engineers can work" % [what, spots.size()])
+				_sites(what, from, spots)
+				if ShipFit.shut(room):
+					continue
+				for post: Array in ShipFit.posts(room):
+					var end := _go(from, Vector3(post[0], from.y, post[1]))
+					t.check(end[0] < (1.7 if post[3] in ["sit", "lie"] else 0.2), "%s: the way to %s stops %.2f m before it" % [what, post, end[0]])
+				for c: Array in ShipPlan.CONSOLES:
+					if c[0] == room and ShipFit.has_console(c):
+						t.check(ShipWalk.clear(Vector3(c[2], from.y, c[3])), "%s: no place at the console %s" % [what, c[1]])
+	ShipFit.update(null)
+	print("  %d rooms and states" % n)
+
+
+func _sites(what: String, from: Vector3, spots: Array[ShipSites.Spot]) -> void:
+	for a in spots:
+		t.check(ShipWalk.clear(a.at) and a.way[-1] == a.at, "%s: an engineer stands in a thing at %s" % [what, a.at])
+		var p := from
+		for q in a.way:
+			t.check(ShipWalk.line_free(p, q), "%s: the way to %s is not free at %s" % [what, a.at, p])
+			p = q
+		for b in spots:
+			t.check(a == b or a.at.distance_to(b.at) > 0.9, "%s: two engineers at %s" % [what, a.at])
+
+
+## At every place of the ship there is room for engineers.
+func test_ship_sites() -> void:
+	for look: String in ["empty", "junk 0", "build", "wreck", "ok"]:
+		ShipFit.update(null)
+		for slot: String in ShipSlots.AT:
+			var item: String = RefitRules.ITEMS.keys().filter(func(i: String) -> bool: return RefitRules.SLOTS[slot].kind in RefitRules.ITEMS[i].fits)[0]
+			ShipFit.looks[slot] = look if look in ["empty", "junk 0"] else "%s %s%s" % [look, item, " 2" if look == "build" else ""]
+		ShipFit.version += 1
+		for slot: String in ShipSlots.AT:
+			var spots := ShipSites.spots(slot)
+			t.check(spots.size() >= 2, "%s, %s: only %d engineers can work" % [slot, look, spots.size()])
+			_sites("%s, %s" % [slot, look], ShipPlan.POINTS[ShipSites.door_of(slot)], spots)
+	ShipFit.update(null)
+
+
+## A room changes while somebody stands in it: he comes out, wherever he stands.
+func test_ship_nobody_gets_stuck() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 8
+	var far := 0.0
+	var stuck := 0
+	for rooms: Array in [["sick_bay", "workshop"], ["engine_room"]]:
+		var list := _looks(rooms[0])
+		for look: String in list:
+			for i in 24:
+				var room: String = rooms[i % rooms.size()]
+				_dress("empty", rooms)
+				var r: Rect2 = ShipPlan.ROOMS[room].r
+				var p := Vector3(dice.randf_range(r.position.x + 0.4, r.end.x - 0.4), ShipPlan.ROOMS[room].y, dice.randf_range(r.position.y + 0.4, r.end.y - 0.4))
+				if not ShipWalk.clear(p):
+					continue
+				_dress(look, rooms)
+				var q := ShipWalk.move(ShipWalk.freed(p), Vector2(0.01, 0))
+				far = maxf(far, p.distance_to(q))
+				var door: Vector3 = ShipPlan.POINTS["passage" if ShipFit.shut(room) else room]
+				if not ShipWalk.clear(q) or ShipSites.path(door, q).is_empty() and door.distance_to(q) > 0.1:
+					stuck += 1
+					if stuck < 6:
+						print("  %s, %s: stuck at %s (was %s)" % [room, look, q, p])
+	ShipFit.update(null)
+	t.same(stuck, 0, "somebody is stuck")
+	print("  moved at most %.1f m" % far)

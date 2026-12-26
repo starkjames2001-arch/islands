@@ -8,8 +8,7 @@ static func build(o: ShipRoom) -> void:
 		"captain": _captain(o)
 		"cabins": _cabins(o)
 		"mess": _mess(o)
-		"sick_bay": _sick_bay(o)
-		"workshop": _workshop(o)
+		"sick_bay", "workshop": preload("res://ship/rooms/site.gd").build(o)
 		"passage": _passage(o)
 
 
@@ -246,8 +245,10 @@ static func _captain(o: ShipRoom) -> void:
 	o.on_wall("z0", -41.0)
 	o.notices(0.0, 1.15, 1.5, 1.0)
 	o.hooks(1.6, 3)
+	o.at(-32.15, 4.1) # the plan of the ship, on the station "ship"
+	o.console("SHIP", "ship", 1.3, 0.73, 0.55)
 	o.on_wall("x1", 4.2)
-	o.clock(0, 1.75)
+	o.clock(0, 2.3)
 	o.on_wall("x1", 6.6)
 	o.photos(0, 1.55, 4)
 	o.on_wall("z1", -37.0) # a sea chest and a globe
@@ -531,14 +532,15 @@ static func _mess(o: ShipRoom) -> void:
 
 # ---------- sick bay ----------
 
-static func _sick_bay(o: ShipRoom) -> void:
+static func sick_bay(o: ShipRoom) -> void:
 	var k := o.k
 	o.sky = 0.8
 	o.rust = 0.2
 	o.shell({"low": 0x7fa396, "high": 0xcfcdbd, "floor": 0x6b736f, "roof": 0xa9a894, "line": 0xe4e6e2, "beams": "z",
 		"windows": [["z0", -40.7, 1.6], ["z0", -38.1, 1.6], ["z0", -35.5, 1.6], ["z0", -32.6, 1.6]]})
 	for i in 6: # six beds: steel frames, white sheets
-		var p: Array = ShipPlan.PLACES.sick_bay.posts[i]
+		var p: Array = ShipFit.POSTS.sick_bay[i]
+		o.part(1 if i < 4 else 2)
 		o.at(p[0], p[1])
 		o.solid(-1.02, -0.46, 1.02, 0.46)
 		k.mat = 0.7
@@ -564,10 +566,12 @@ static func _sick_bay(o: ShipRoom) -> void:
 		k.mat = 0.0
 		for j in 5: k.box(0.05 + 0.03 * (j % 2), 1.6, 0.1, -1.18, 0.5, -0.45 + j * 0.1, 0xb9d0c4)
 		k.mat = 0.5
+	o.part(3)
 	for x: float in [-40.7, -38.1, -35.5]: # small tables between the beds
 		o.at(x, -9.2)
 		k.soft(0.34, 0.6, 0.34, 0, 0, -0.2, 0xb9c0bc, 0.02)
 		o.mug(Vector3(0, 0.6, -0.2), 0xd8d4c4)
+	o.part(2)
 	# operating lamp and table of the doctor
 	o.at(-38.1, -5.2)
 	o.solid(-1.0, -0.4, 1.0, 0.4)
@@ -583,6 +587,7 @@ static func _sick_bay(o: ShipRoom) -> void:
 	k.mat = 0.5
 	for i in 5: o.glow.cyl(0.07, 0.07, 0.02, cos(i * TAU / 5) * 0.22, 2.12, sin(i * TAU / 5) * 0.22, 0xfff2dc, 8)
 	o.light(0, 2.05, 0, Color(1.0, 0.95, 0.86), 5.5, 1.9)
+	o.part(3)
 	# desk, cupboards with glass, sink
 	o.on_wall("x1", -6.0)
 	o.bench(-1.1, 1.1, 0.6, 0xb0aa98)
@@ -622,15 +627,17 @@ static func _sick_bay(o: ShipRoom) -> void:
 
 # ---------- workshop ----------
 
-static func _workshop(o: ShipRoom) -> void:
+static func workshop(o: ShipRoom) -> void:
 	var k := o.k
 	o.sky = 0.6
 	o.rust = 0.6
 	o.shell({"low": 0x515c60, "high": 0x9d9a86, "floor": 0x3e4549, "tread": true, "roof": 0x6d6f64, "beams": "z",
 		"windows": [["z1", -38.5, 1.8], ["z1", -33.2, 1.8]]})
+	o.part(1)
 	# the long bench at the side of the ship: vices, a torpedo motor, a board with tools
 	o.on_wall("z1", -38.5)
 	o.bench(-4.6, 5.2, 0.8)
+	o.part(3)
 	k.box(0.04, 0.75, 3.6, -0.02, 1.05, -2.6, 0x46545a)
 	for i in 14:
 		k.mat = 0.95
@@ -660,6 +667,7 @@ static func _workshop(o: ShipRoom) -> void:
 	k.mat = 0.8
 	for i in 3: k.ring(Vector3(-0.35, 0.95 + i * 0.03, 4.6), Vector3.UP, 0.14, 0.02, 0xb87a3a, 14, 5) # wire
 	k.mat = 0.5
+	o.part(2)
 	# drill at the front wall
 	o.on_wall("x1", 5.0)
 	o.solid(-0.95, -0.45, 0, 0.45)
@@ -676,6 +684,7 @@ static func _workshop(o: ShipRoom) -> void:
 	for i in 3: k.rod(Vector3(-0.45, 1.66, 0.2), Vector3(-0.45 + cos(i * TAU / 3) * 0.24, 1.66 + sin(i * TAU / 3) * 0.24, 0.24), 0.012, ShipRoom.LIGHT, 5)
 	k.mat = 0.5
 	o.sign_at(Vector3(-0.78, 1.72, 0), 0.0, "EYES!", 0.09, 0x1a1c18, ShipRoom.OCHRE)
+	o.part(2)
 	# lathe in the middle
 	o.at(-38.3, 5.4)
 	o.solid(-1.5, -0.42, 1.5, 0.42)
@@ -694,6 +703,7 @@ static func _workshop(o: ShipRoom) -> void:
 	for i in 3: c.block(Vector3(0.06, 0.12, 0.05), Vector3(0.08, cos(i * TAU / 3) * 0.1, sin(i * TAU / 3) * 0.1), 0x59646a, Vector3(i * TAU / 3, 0, 0))
 	c.rod(Vector3(0.05, 0, 0), Vector3(1.6, 0, 0), 0.05, 0xb0b8ba, 10)
 	o.sign_at(Vector3(-1.1, 1.25, -0.305), PI / 2, "LATHE", 0.1)
+	o.part(3)
 	# steel, gas bottles, crates
 	o.on_wall("x0", 3.4)
 	o.solid(-0.6, -2.0, 0, -0.6)
@@ -714,8 +724,14 @@ static func _workshop(o: ShipRoom) -> void:
 		k.mat = 0.8
 		k.rod(Vector3(-0.42 + 0.03 * (i % 3), 0, -0.6 + i * 0.18), Vector3(-0.05, 2.1 - 0.12 * (i % 4), -0.62 + i * 0.18), 0.02 + 0.01 * (i % 3), [0x9aa5a8, 0x7a4530, 0xb87a3a][i % 3], 7)
 	k.mat = 0.5
-	o.on_wall("z0", -33.8)
-	o.shelf(-1.6, 1.9, 4, 0.55, 2.1)
+	o.at(-33.1, 2.5, -PI / 2) # the plan of the ship, on the station "ship"
+	o.console("SHIP", "ship", 1.3, 0.73, 0.5)
+	o.on_wall("z0", -33.1)
+	k.box(0.02, 0.62, 1.7, -0.01, 1.78, 0, 0x27485c)
+	k.mat = 0.0
+	for i in 4: k.box(0.004, 0.012, 1.5 - 0.1 * (i % 2), -0.022, 1.9 + i * 0.11, 0, 0xb9d3dc)
+	for i in 7: k.box(0.004, 0.3, 0.012, -0.022, 1.92, -0.66 + i * 0.22, 0x8fb4c2)
+	k.mat = 0.5
 	o.at(-41.4, 5.2)
 	o.solid(-0.6, -0.6, 0.6, 0.6)
 	o.crate(0, 0, 0.95, 0.15)
@@ -748,6 +764,10 @@ static func _passage(o: ShipRoom) -> void:
 	o.on_wall("z1", -41.2)
 	o.hooks(0.2, 7, 1.8)
 	o.sign_at(Vector3(-0.03, 2.05, 0.2), 0.0, "LIFE JACKETS", 0.1, ShipRoom.CREAM, 0x7a2018)
+	o.on_wall("z0", -39.4) # the signs of the two rooms, see ShipSlots
+	o.slot_sign(Vector3(0, 1.62, 0), "port_room", o.beside[0])
+	o.on_wall("z1", -39.4)
+	o.slot_sign(Vector3(0, 1.62, 0), "star_room", o.beside[1])
 	o.on_wall("z1", -34.0)
 	o.fuses(0.6)
 	o.photos(-0.8, 1.6, 6)

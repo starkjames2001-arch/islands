@@ -17,6 +17,7 @@ class Floor:
 	var from := 0.0
 	var to := 1.0
 	var room := ""
+	var door := "" ## a door to this room, if that room can be locked
 	var flat := true
 
 	func height(p: Vector2) -> float:
@@ -29,6 +30,8 @@ static var _solid := {} ## room -> Array of Rect2
 
 ## One movement on foot. p: the feet, in the coordinates of the ship. by: x and z. more: other things in the way now, [height, Rect2].
 static func move(p: Vector3, by: Vector2, more: Array = []) -> Vector3:
+	if not _fits(p):
+		p = to_free(p)
 	var n := maxi(1, ceili(by.length() / PART))
 	for i in n:
 		p = _part(p, by / n, more)
@@ -46,6 +49,49 @@ static func clear(p: Vector3) -> bool:
 	var q := Vector2(p.x, p.z)
 	var f := _at(q, p.y, STEP)
 	return f != null and _out(q, f, []) == q
+
+
+## False: something stands here now that was not here before, or this room was locked.
+static func _fits(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	var f := _at(q, p.y, STEP)
+	return not ShipFit.shut(ShipPlan.room_at(p)) and (f == null or _out(q, f, []).distance_squared_to(q) < 0.0001)
+
+
+## The nearest free floor, for somebody who stands in a thing that was just built, or behind a door that is welded now.
+static func to_free(p: Vector3) -> Vector3:
+	var room := ShipPlan.room_at(p)
+	if ShipFit.shut(room):
+		return Vector3(ShipPlan.POINTS[room].x, ShipPlan.MAIN, 0.0)
+	for i in range(1, 60):
+		var far := i * 0.15
+		for k in 16:
+			var q := p + Vector3(cos(k * TAU / 16), 0, sin(k * TAU / 16)) * far
+			if ShipPlan.room_at(q) == room and clear(q) and (not ShipPlan.PLACES.has(room) or _open(q, ShipPlan.POINTS[ShipPlan.PLACES[room]["in"]])):
+				return on_floor(q)
+	return ShipPlan.POINTS[ShipPlan.PLACES[room]["in"]] if ShipPlan.PLACES.has(room) else p
+
+
+## For the player when the things in the ship changed: out of them, and out of a corner that they closed.
+static func freed(p: Vector3) -> Vector3:
+	var room := ShipPlan.room_at(p)
+	if not _fits(p):
+		return to_free(p)
+	return to_free(p) if ShipFit.ROOMS.has(room) and ShipSites.path(ShipPlan.POINTS[room], p).is_empty() else p
+
+
+## Not a small hole between furniture: from here there is a way to the middle of the room, straight or round one corner.
+static func _open(p: Vector3, to: Vector3) -> bool:
+	return line_free(p, to) or line_free(p, Vector3(p.x, p.y, to.z)) and line_free(Vector3(p.x, p.y, to.z), to) or line_free(p, Vector3(to.x, p.y, p.z)) and line_free(Vector3(to.x, p.y, p.z), to)
+
+
+## Can somebody walk straight from a to b on one floor?
+static func line_free(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.2))
+	for i in n + 1:
+		if not clear(a.lerp(b, float(i) / n)):
+			return false
+	return true
 
 
 static func _part(p: Vector3, by: Vector2, more: Array) -> Vector3:
@@ -73,6 +119,8 @@ static func _at(q: Vector2, y: float, room: float) -> Floor:
 	for f in floors():
 		if q.x < f.r.position.x or q.y < f.r.position.y or q.x > f.r.end.x or q.y > f.r.end.y:
 			continue
+		if ShipFit.shut(f.door):
+			continue
 		var d := absf(f.height(q) - y) - (0.0 if f.flat else 0.2)
 		if d < least:
 			least = d
@@ -85,6 +133,8 @@ static func _near(q: Vector2, y: float) -> Floor:
 	var best: Floor = null
 	var least := INF
 	for f in floors():
+		if ShipFit.shut(f.door):
+			continue
 		var c := q.clamp(f.r.position, f.r.end)
 		var d := c.distance_squared_to(q)
 		if d < least and absf(f.height(c) - y) < STEP:
@@ -97,7 +147,7 @@ static func _near(q: Vector2, y: float) -> Floor:
 static func _out(q: Vector2, f: Floor, more: Array) -> Vector2:
 	if not f.flat:
 		return q
-	for r: Rect2 in _solid.get(f.room, []):
+	for r: Rect2 in _solid.get(ShipFit.solid(f.room), []):
 		if absf(f.y0 - ShipPlan.ROOMS[f.room].y) < 0.1:
 			q = _push(q, r)
 	for m: Array in more:
@@ -138,6 +188,8 @@ static func floors() -> Array[Floor]:
 		var half: float = d[7] / 2.0 - BODY
 		var r := Rect2(d[4] - 0.4, d[6] - half, d[5] - d[4] + 0.8, half * 2.0)
 		_flat("", d[2], r if d[3] == "x" else Rect2(r.position.y, r.position.x, r.size.y, r.size.x))
+		if d[1] in ["sick_bay", "workshop"]:
+			_floors[-1].door = d[1]
 	for s: Array in ShipPlan.FLIGHTS:
 		var f := Floor.new()
 		f.room = s[0]

@@ -14,6 +14,7 @@ const WARM := Color(1.0, 0.78, 0.52)
 const PLAIN := Color(1.0, 0.90, 0.76)
 const SIDES := {"x0": PI, "x1": 0.0, "z0": -PI / 2, "z1": PI / 2} ## heading to this wall
 const TREAD := 0.6
+const BARE := {"low": 0x50585b, "high": 0x737a78, "line": 0x5d6568, "floor": 0x454c4e, "roof": 0x5d6462, "tread": true} ## a room that nobody painted yet
 
 var id := ""
 var r := Rect2()
@@ -32,11 +33,34 @@ var alarm_at := Vector3.ZERO
 var sky := 0.5 ## light without lamps
 var rust := 0.5
 var dice := RandomNumberGenerator.new()
+# what stands in the room now, see ShipFit
+var state := "ok" ## empty junk locked build ok bad wreck
+var item := ""
+var step := 0
+var care := 1
+var beside := [] ## the passage: the looks of the port room and the starboard room
+var home := Rect2() ## the room in the coordinates of the furniture
+var flip := false ## the furniture was drawn for the room on the other side: all is turned by 180 degrees
+var burns: Array[Vector4] = [] ## black places: middle and radius
+var smokes: Array[Vector3] = []
+var sparks := false
+var meshes: Array[ArrayMesh] = [] ## of k, glow and thin, see bake()
+var _marks: Array[Dictionary] = [] ## where each piece begins in all the lists
+var _part := 0
 
 
-func start(room: String) -> ShipRoom:
+func start(room: String, key := "") -> ShipRoom:
 	id = room
 	r = ShipPlan.ROOMS[room].r
+	home = r
+	if key == "": key = ShipFit.key(room)
+	var words := key.split(", ")
+	care = int(words[-1]) if words[-1].is_valid_int() else 1
+	if room == "passage": beside = Array(words).slice(0, 2)
+	elif ShipFit.ROOMS.has(room):
+		state = ShipFit.state_of(words[0])
+		item = ShipFit.item_of(words[0])
+		step = int(words[0].get_slice(" ", words[0].get_slice_count(" ") - 1)) if state in ["build", "junk"] else 0
 	y = ShipPlan.ROOMS[room].y
 	h = ShipPlan.ROOMS[room].h if ShipPlan.closed(room) else 2.7
 	dice.seed = hash(room)
@@ -50,16 +74,86 @@ func start(room: String) -> ShipRoom:
 # ---------- places ----------
 
 func at(x: float, z: float, a := 0.0, up := 0.0) -> void:
-	_place(Transform3D(Basis(Vector3.UP, -a), Vector3(x, y + up, z)))
+	lean(x, z, a, up)
+
+
+## The same for a thing that does not stand upright
+func lean(x: float, z: float, a := 0.0, up := 0.0, back := 0.0, over := 0.0) -> void:
+	if flip:
+		x = 2.0 * ShipFit.MIDDLE - x
+		z = -z
+		a += PI
+	_place(Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.BACK, back) * Basis(Vector3.RIGHT, over), Vector3(x, y + up, z)))
+	_mark()
+
+
+## All that comes now is built in this step (0 to 3) of the work. Also cuts the thing in pieces that can fall down.
+func part(n: int) -> void:
+	_part = n
+	_mark()
+
+
+func turn(on: bool) -> void:
+	flip = on
+	home = Rect2(2.0 * ShipFit.MIDDLE - r.end.x, -r.end.y, r.size.x, r.size.y) if on else r
+
+
+func _mark() -> void:
+	_marks.append({"part": _part, "xf": side, "k": k.pos.size(), "glow": glow.pos.size(), "thin": thin.pos.size(), "lamps": lamps.size(), "labels": labels.size(), "screens": screens.size(),
+		"scopes": scopes.size(), "lights": lights.size(), "moving": moving.size(), "solids": solids.size()})
+
+
+## Keeps only the pieces that `fine` says. tilt: a piece -> its movement, for things that fell over
+func keep(fine: Callable, tilt := Callable()) -> void:
+	_mark()
+	for name: String in ["k", "glow", "thin"]:
+		var old: BridgeKit = get(name)
+		var new := BridgeKit.new()
+		for i in _marks.size() - 1:
+			var a: int = _marks[i][name]
+			var b: int = _marks[i + 1][name]
+			if a == b or not fine.call(i, _marks[i]): continue
+			var x: Transform3D = tilt.call(i, _marks[i]) if tilt.is_valid() else Transform3D()
+			new.pos.append_array(x * old.pos.slice(a, b))
+			new.nor.append_array(Transform3D(x.basis, Vector3.ZERO) * old.nor.slice(a, b))
+			new.col.append_array(old.col.slice(a, b))
+		set(name, new)
+	for name: String in ["lamps", "labels", "screens", "scopes", "lights", "moving", "solids"]:
+		var old: Array = get(name)
+		var new: Array = old.duplicate()
+		new.clear()
+		for i in _marks.size() - 1:
+			if fine.call(i, _marks[i]): new.append_array(old.slice(_marks[i][name], _marks[i + 1][name]))
+		set(name, new)
+	_marks.clear()
+	k.xf = side
+	glow.xf = side
+	_mark()
+
+
+## These lamps are dead: no light, and the glass near them is dark.
+func dead_lamps(which: Callable) -> void:
+	var off: Array[Vector3] = []
+	for i in lights.size():
+		if which.call(i): off.append(lights[i].at)
+	lights.assign(lights.filter(func(l: Dictionary) -> bool: return l.at not in off))
+	for i in glow.pos.size():
+		for p in off:
+			if Vector2(glow.pos[i].x - p.x, glow.pos[i].z - p.z).length() < 1.35: glow.col[i] = Color(0.035, 0.035, 0.032, glow.col[i].a)
+
+
+## The last step in the thread: the meshes.
+func bake() -> void:
+	for q: BridgeKit in [k, glow, thin]: meshes.append(q.mesh() if q.pos.size() else null)
 
 
 ## At a wall, s metres along the other axis. x = 0 is the wall, the room is at x < 0.
 func on_wall(wall: String, s: float, up := 0.0) -> void:
 	match wall:
-		"x0": at(r.position.x, s, PI, up)
-		"x1": at(r.end.x, s, 0.0, up)
-		"z0": at(s, r.position.y, -PI / 2, up)
-		"z1": at(s, r.end.y, PI / 2, up)
+		"x0": at(home.position.x, s, PI, up)
+		"x1": at(home.end.x, s, 0.0, up)
+		"z0": at(s, home.position.y, -PI / 2, up)
+		"z1": at(s, home.end.y, PI / 2, up)
 
 
 ## Nobody walks through this rect of the present place.
@@ -108,6 +202,12 @@ func sheet(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, color: in
 ## o: {low, high: colours of the wall, dado: height of the line between them, line, floor, tread: bool, roof, beams: "x" "z" "", gap,
 ##     windows: [[wall, s, height of the middle]], skip: walls without a wall}
 func shell(o: Dictionary) -> void:
+	var turned := flip
+	if flip: # the walls belong to the room, not to the furniture
+		o = o.duplicate()
+		o.windows = o.get("windows", []).map(func(q: Array) -> Array: return [{"x0": "x1", "x1": "x0", "z0": "z1", "z1": "z0"}[q[0]], 2.0 * ShipFit.MIDDLE - q[1] if q[0][0] == "z" else -q[1], q[2]])
+		turn(false)
+	if state == "build" and step < 2 and id != "engine_room": o.merge(BARE, true) # no paint yet
 	var low: int = o.get("low", 0x4f6a5c)
 	var high: int = o.get("high", 0xb0a98f)
 	var dado: float = o.get("dado", 1.15)
@@ -160,6 +260,7 @@ func shell(o: Dictionary) -> void:
 				k.box(long, 0.02, 0.13, (x0 + x1) / 2, h - 0.17, z0 + s, 0x5a676b)
 	for d: Array in ShipPlan.DOORS:
 		if d[0] == id: _door(d)
+	turn(turned)
 
 
 ## A wall with holes, from a to b along the other axis. Only the side to the room is there.
@@ -252,7 +353,8 @@ func _door(d: Array) -> void:
 	if (k.xf.basis * Vector3(0, 0, 1))[2 if d[3] == "x" else 0] < 0: dir = -dir
 	var lx := t + 0.13 if out else -0.13
 	var lz := dir * (w + 0.12)
-	k.soft(0.06, H - 0.12, w, lx, 0.05, lz, 0x6d6a55 if d[1] in ["engine_room", "gun_room"] else 0x5f6f70, 0.02)
+	if d[1] not in ["sick_bay", "workshop"]: k.soft(0.06, H - 0.12, w, lx, 0.05, lz, 0x6d6a55 if d[1] in ["engine_room", "gun_room"] else 0x5f6f70, 0.02)
+	if d[1] in ["sick_bay", "workshop"]: return _loose_leaf(d, dir)
 	var f := lx + (0.04 if out else -0.04)
 	k.mat = 0.9
 	k.ring(Vector3(f + (0.05 if out else -0.05), 1.05, lz), Vector3.RIGHT, 0.17, 0.016, LIGHT, 14, 5)
@@ -260,9 +362,58 @@ func _door(d: Array) -> void:
 	k.block(Vector3(0.02, 0.02, 0.33), Vector3(f, 1.05, lz), LIGHT)
 	for q in [0.35, 1.7]: k.rod(Vector3(lx, q, dir * (w / 2 + 0.1)), Vector3(lx, q + 0.18, dir * (w / 2 + 0.1)), 0.03, LIGHT, 6)
 	k.mat = 0.5
-	# what is behind it, on both sides
-	sign_at(Vector3(-0.1, H + 0.24, 0), 0.0, _name(d, true), 0.19)
-	sign_at(Vector3(t + 0.1, H + 0.24, 0), PI, _name(d, false), 0.19)
+	_names(d)
+
+
+## What is behind it, on both sides
+func _names(d: Array) -> void:
+	var name := _name(d, true)
+	if d[1] in ["sick_bay", "workshop"]:
+		var l: String = beside[0 if d[1] == "sick_bay" else 1]
+		name = (RefitRules.ITEMS[ShipFit.item_of(l)] if ShipFit.state_of(l) in ["ok", "bad"] else RefitRules.SLOTS[ShipFit.ROOMS[d[1]]]).name.to_upper()
+	sign_at(Vector3(-0.1, ShipPlan.DOOR_H + 0.24, 0), 0.0, name, 0.19)
+	sign_at(Vector3(d[5] - d[4] + 0.1, ShipPlan.DOOR_H + 0.24, 0), PI, _name(d, false), 0.19)
+
+
+## The door of a room that can be locked. It turns on its hinge, see ShipInside. Locked: bars of steel, welded over it
+func _loose_leaf(d: Array, dir: float) -> void:
+	var H := ShipPlan.DOOR_H
+	var w: float = d[7]
+	var m := move(Vector3(-0.02, 0, dir * (w / 2 + 0.06)), "leaf", Vector3.UP, 0.0, 1.0, 0.0, d[1])
+	var c := dir * (w / 2 + 0.06)
+	m.soft(0.06, H - 0.12, w, -0.11, 0.05, c, 0x5f6f70, 0.02)
+	m.mat = 0.9
+	for s: float in [-1.0, 1.0]:
+		m.ring(Vector3(-0.11 + s * 0.09, 1.05, c), Vector3.RIGHT, 0.17, 0.016, LIGHT, 14, 5)
+		m.block(Vector3(0.02, 0.33, 0.02), Vector3(-0.11 + s * 0.09, 1.05, c), LIGHT)
+		m.block(Vector3(0.02, 0.02, 0.33), Vector3(-0.11 + s * 0.09, 1.05, c), LIGHT)
+	if ShipFit.state_of(beside[0 if d[1] == "sick_bay" else 1]) == "locked":
+		for q: Array in [[0.55, 0.12], [1.42, -0.1]]:
+			k.mat = 0.7
+			k.block(Vector3(0.03, 0.13, w + 0.3), Vector3(-0.1, q[0], 0), 0x6b5a4a, Vector3(q[1], 0, 0))
+			k.mat = 0.9
+			for s in [-1, 1]: # the welds
+				for i in 6: k.block(Vector3(0.05, 0.03, 0.035), Vector3(-0.1, q[0] - s * q[1] * w * 0.5 - 0.07 + i * 0.027, s * (w / 2 + 0.13)), 0x8d8478, Vector3(0.5 * i, 0.3, 0.6))
+		for i in 22: k.block(Vector3(0.03, 0.05, 0.03), Vector3(-0.085, 0.12 + i * 0.088, -dir * (w / 2 - 0.02) + dice.randf_range(-0.012, 0.012)), [0x8d8478, 0x3a2f28, 0x6b4a34][i % 3], Vector3(dice.randf(), 0.4, 0.5))
+		k.mat = 0.5
+		sign_at(Vector3(-0.135, 1.75, 0.02), 0.0, "WELDED SHUT", 0.13, 0x1a1c18, OCHRE)
+	_names(d)
+
+
+## The name of a place for shipbuilding on a plate, and a lamp: grey = nothing, orange = work, green = it works, red = destroyed
+func slot_sign(p: Vector3, slot: String, l: String) -> void:
+	var s := ShipFit.state_of(l)
+	var color: int = {"build": 0xff8a1e, "ok": 0x49d65c, "bad": 0xffc22e, "wreck": 0xff2a1a}.get(s, 0x5b6164)
+	k.soft(0.04, 0.34, 0.86, p.x - 0.02, p.y - 0.17, p.z, DARK, 0.012)
+	k.bolts(p + Vector3(-0.045, 0.14, -0.39), p + Vector3(-0.045, 0.14, 0.39), 2, 0.022)
+	k.bolts(p + Vector3(-0.045, -0.14, -0.39), p + Vector3(-0.045, -0.14, 0.39), 2, 0.022)
+	var name: String = RefitRules.SLOTS[slot].name.to_upper()
+	sign_at(p + Vector3(-0.045, 0.075, -0.06), 0.0, name, 0.12, CREAM, DARK)
+	var item_name: String = RefitRules.ITEMS[ShipFit.item_of(l)].name.to_upper() if ShipFit.item_of(l) != "" else {"junk": "FULL OF RESTS", "locked": "LOCKED", "empty": "FREE"}[s]
+	sign_at(p + Vector3(-0.045, -0.07, -0.06), 0.0, item_name, 0.09, 0x1a1c18 if s == "empty" else CREAM, OCHRE if s == "empty" else 0x1d3a44)
+	k.rod(p + Vector3(-0.03, 0.0, 0.36), p + Vector3(-0.07, 0.0, 0.36), 0.05, LIGHT, 10)
+	var g: BridgeKit = glow if color != 0x5b6164 else k
+	g.rod(p + Vector3(-0.07, 0.0, 0.36), p + Vector3(-0.1, 0.0, 0.36), 0.036, color, 9, 0.022)
 
 
 static func _name(d: Array, behind: bool) -> String:

@@ -9,7 +9,7 @@ var t: Object
 
 ## The rooms that belong to a place of the rules.
 static func _rooms(place: String) -> Array:
-	return {"deck": ["flight_deck", "flight_front"], "cabins": ["cabins", "mess"], "hangar": ["hangar", "dock"], "dock": ["dock", "hangar"]}.get(place, [place])
+	return {"deck": ["flight_deck", "flight_front"], "cabins": ["cabins", "mess"], "bunks": ["sick_bay", "workshop"], "sick_bay": ["sick_bay", "cabins", "workshop"], "hangar": ["hangar", "dock"], "dock": ["dock", "hangar"]}.get(place, [place])
 
 
 ## Runs the war and the bodies, and looks at every person in every picture.
@@ -38,7 +38,7 @@ func _watch(s: Sim, people: ShipPeople, seconds: float, what: String) -> void:
 				was[w.p.id] = w.at
 			if w.p.to == "" and w.done() and not out and w.bearer < 0 and w.carries < 0 and w.goal not in ["", "waits"] and w.p.task != "carried":
 				var room := ShipPlan.room_at(w.at + Vector3(0, 0.3, 0))
-				if room not in _rooms(w.p.place):
+				if room not in _rooms(w.p.place) and not (w.p.place == "cabins" and room == ShipFit.room_with("bunks")):
 					wrong["%s is in %s, not in %s" % [w.p.job, room, w.p.place]] = true
 		if i % 20 == 0:
 			for a in people.walkers:
@@ -85,7 +85,7 @@ func test_people_battle() -> void:
 		_watch(s, people, 1.5, "hits")
 	_watch(s, people, 120.0, "after it")
 	var hurt := s.sides[0].crew.people.filter(func(p: Person) -> bool: return p.task == "heal" and p.there())
-	t.check(hurt.size() > 0, "somebody is in the sick bay")
+	t.check(hurt.size() > 0, "somebody is in bed")
 	people.free()
 
 
@@ -103,7 +103,7 @@ func test_people_turn_round() -> void:
 
 
 func test_people_carry() -> void:
-	var s: Sim = t.quiet()
+	var s := _refit({})
 	var people := _people(s)
 	_watch(s, people, 2.0, "before")
 	var p: Person = s.sides[0].crew.people[1]
@@ -174,3 +174,110 @@ func test_people_are_cheap() -> void:
 	print("  %.2f ms for each picture, %d people" % [cost, people.count])
 	t.check(cost < 3.0, "too slow: %.2f ms" % cost)
 	people.free()
+
+
+## A war with a refit that has these looks: slot -> [state, item]
+func _refit(rooms: Dictionary) -> Sim:
+	var s: Sim = t.quiet()
+	s.sides[0].refit = ShipRefit.new()
+	RefitRules.start(s, true)
+	for id: String in rooms:
+		s.sides[0].refit.slots[id].merge({"state": rooms[id][0], "item": rooms[id][1], "hp": 100.0}, true)
+	return s
+
+
+## Without a sick bay the hurt lie in the cabins, and in the other room if it stands there.
+func test_people_hurt_without_sick_bay() -> void:
+	for star: Array in [["junk", ""], ["ok", "sick_bay"]]:
+		var s := _refit({"port_room": ["locked", ""], "star_room": star})
+		var people := _people(s)
+		_watch(s, people, 2.0, "before")
+		var p: Person = s.sides[0].crew.people[1]
+		p.hp = 6.0
+		var w := people._walker(p)
+		for i in 90:
+			_watch(s, people, 1.0, "carry, %s" % star[0])
+			if p.task == "heal" and w.done() and w.what == "lie":
+				break
+		var want := "cabins" if star[1] == "" else "workshop"
+		t.check(w.done() and w.what == "lie" and ShipPlan.room_at(w.at + Vector3(0, 0.2, 0)) == want, "in a bed in %s: %s %s" % [want, w.goal, w.at])
+		people.free()
+	ShipFit.update(null)
+
+
+## Engineers build at each place of the ship, and fetch steel from the dock.
+func test_people_build() -> void:
+	var s := _refit({})
+	var people := _people(s)
+	var team: Array = s.sides[0].crew.people.filter(func(p: Person) -> bool: return p.job == "engineer").slice(0, 3)
+	var eye := Transform3D(Basis(), Vector3(0, 60, 0))
+	for slot: String in ShipSlots.AT:
+		s.sides[0].refit.slots[slot].merge({"state": "build", "item": "bunks" if slot in ["port_room", "star_room"] else s.sides[0].refit.slots[slot].item}, true)
+		for p: Person in team:
+			p.task = "build"
+			p.thing = slot
+			p.place = RefitRules.SLOTS[slot].place
+			p.to = ""
+			p.target = 0
+			people._put_at(people._walker(p), ShipSites.door_of(slot))
+		for i in 400:
+			people.sync(DT, eye)
+		for p: Person in team:
+			var w := people._walker(p)
+			t.check(w.done() and w.what == "build" and ShipSites.spots(slot).any(func(o: ShipSites.Spot) -> bool: return o.at.distance_to(w.at) < 0.2), "%s builds at %s: %s %s" % [p.name, slot, w.goal, w.at])
+			t.check(people.talk(p).length() > 5, "words for the work")
+	# one of them gets steel
+	var p: Person = team[0]
+	var w := people._walker(p)
+	p.target = 1
+	p.thing = "port_room"
+	p.place = "dock"
+	for i in 3000:
+		people.sync(DT, eye)
+	t.check(w.done() and w.what == "fetch", "takes steel in the dock: %s" % w.goal)
+	p.target = 0
+	p.place = RefitRules.SLOTS[p.thing].place
+	people.sync(DT, eye)
+	t.check(w.got in ["box", "sheet"], "carries it: %s" % w.got)
+	for i in 3000:
+		people.sync(DT, eye)
+	t.check(w.got == "" and w.what == "build", "brings it to the work: %s" % w.goal)
+	people.free()
+	ShipFit.update(null)
+
+
+## New people from the bunks come on board. The others stay where they are.
+func test_people_more() -> void:
+	var s := _refit({"port_room": ["ok", "bunks"]})
+	var people := _people(s)
+	_watch(s, people, 5.0, "before")
+	var was := people.walkers.map(func(w: ShipPeople.Walker) -> Vector3: return w.at)
+	for i in 4:
+		var p := Person.new()
+		p.id = 100 + i
+		p.name = "New %d" % i
+		p.job = "engineer"
+		p.place = "dock"
+		p.goal = "dock"
+		s.sides[0].crew.people.append(p)
+	_watch(s, people, 0.1, "new")
+	t.same(people.walkers.size(), 28, "all have a body")
+	t.check(range(24).all(func(i: int) -> bool: return people.walkers[i].at.distance_to(was[i]) < 1.0), "the others stay")
+	_watch(s, people, 60.0, "28 people")
+	people.free()
+	ShipFit.update(null)
+
+
+## The rooms change all the time while people are in them.
+func test_people_rooms_change() -> void:
+	var s := _refit({})
+	var people := _people(s)
+	for i in 24:
+		for id: String in ["port_room", "star_room"]:
+			var to: Array = [["ok", "sick_bay"], ["wreck", "sick_bay"], ["locked", ""], ["ok", "bunks"], ["junk", ""], ["ok", "workshop"], ["empty", ""]][(i + int(id == "star_room") * 3) % 7]
+			s.sides[0].refit.slots[id].merge({"state": to[0], "item": to[1], "hp": 100.0}, true)
+		if i % 5 == 0:
+			s.sides[0].crew.people[i].hp = 30.0
+		_watch(s, people, 6.0, "change %d" % i)
+	people.free()
+	ShipFit.update(null)

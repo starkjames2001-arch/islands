@@ -10,6 +10,7 @@ const MAKERS := {
 	"barracks": preload("res://ship/rooms/hold.gd"), "hangar": preload("res://ship/rooms/hold.gd"), "dock": preload("res://ship/rooms/hold.gd"),
 	"gun_room": preload("res://ship/rooms/guns.gd"), "bow": preload("res://ship/rooms/guns.gd"), "main_deck": preload("res://ship/rooms/guns.gd"),
 }
+const Worn := preload("res://ship/rooms/worn.gd")
 const PEOPLE := 1 << 19 ## render layer for people: the lamps of all rooms and the sun shine on it
 const PARTS := ["shell", "house", "hull_sides", "dock"] ## parts of the model of the ship that cut through the rooms. dock: what a look through an open side door shows
 const HOUSE := ["bridge", "radar", "captain", "cabins", "mess", "sick_bay", "workshop", "passage", "stairs"] ## rooms in the white house at the back
@@ -20,8 +21,11 @@ const PLACE_ROOM := {"deck": "flight_deck"} ## places of CrewRules that are not 
 class Room:
 	var id := ""
 	var o: ShipRoom
+	var key := "" ## the look that this model shows, see ShipFit
 	var task := -1
-	var n: Node3D
+	var n: Node3D ## stays: people, units and fires can stand in it
+	var body: Node3D ## the model, its lamps and lights. A new look = a new body
+	var wait := 0 ## pictures until the words of a new body are drawn
 	var steel: ShaderMaterial
 	var glow: StandardMaterial3D
 	var lamp: ShaderMaterial
@@ -31,6 +35,7 @@ class Room:
 	var red: OmniLight3D
 	var fire: Node3D
 	var sparks: CPUParticles3D
+	var smokes: Array[CPUParticles3D] = []
 	var spark_in := 0.0
 	var layer := 1
 	var windows := false
@@ -47,6 +52,10 @@ var _engine := 0.0 ## the angle of the engine
 var _units := {} ## number in ShipPlan.PARKING -> [kit, node]
 var _look_in := 0.0
 var _signs: Array[RefitSign] = [] ## of the places of shipbuilding whose sign hangs in a closed room
+var _new := {} ## id -> Room: a new look that is not shown yet
+var _leaf := {"sick_bay": 1.0, "workshop": 1.0} ## the doors that can be locked: 0 closed, 1 open
+var _swing := {"sick_bay": 0.0, "workshop": 0.0} ## speed of them
+var _falls := {"sick_bay": 9.0, "workshop": 9.0} ## seconds since the door was cut free
 
 
 func _init() -> void:
@@ -54,7 +63,6 @@ func _init() -> void:
 	for id: String in MAKERS:
 		var q := Room.new()
 		q.id = id
-		q.o = ShipRoom.new().start(id)
 		q.layer = 1
 		if ShipPlan.closed(id):
 			i += 1
@@ -64,12 +72,24 @@ func _init() -> void:
 		q.n.visible = false
 		add_child(q.n)
 		rooms[id] = q
-		q.task = WorkerThreadPool.add_task(MAKERS[id].build.bind(q.o))
 	if rooms.has("hangar"): rooms.hangar.layer = rooms.dock.layer
 
 
+## Makes the model of one room, outside of the main thread.
+static func make(o: ShipRoom, meshes := true) -> void:
+	MAKERS[o.id].build(o)
+	Worn.add(o)
+	if meshes: o.bake()
+
+
+func _begin(q: Room, key: String) -> void:
+	q.key = key # a task that nobody waits for crashes the program when it ends: begin a room only one time
+	q.o = ShipRoom.new().start(q.id, key)
+	q.task = WorkerThreadPool.add_task(make.bind(q.o))
+
+
 func _exit_tree() -> void:
-	for q: Room in rooms.values():
+	for q: Room in rooms.values() + _new.values():
 		if q.task >= 0: WorkerThreadPool.wait_for_task_completion(q.task)
 		q.task = -1
 
@@ -79,7 +99,9 @@ func setup(s) -> void:
 	for q: Array in _units.values(): q[1].queue_free()
 	_units.clear()
 	_look_in = 0.0
+	ShipFit.update(sim)
 	for q: Room in rooms.values():
+		if q.key == "": _begin(q, ShipFit.key(q.id)) # the first war
 		if q.fire: q.fire.queue_free()
 		q.fire = null
 	for id: String in ["hull", "roof_mount"]: # the other signs outside: RefitDecks
@@ -137,10 +159,9 @@ func tint(env: Environment) -> void:
 func sync(dt: float, state: Dictionary) -> void:
 	time += dt
 	var on: bool = state.get("on", true)
-	for q: Room in rooms.values(): # the models that are ready, one in each picture
-		if q.task >= 0 and WorkerThreadPool.is_task_completed(q.task):
-			_finish(q)
-			break
+	ShipFit.update(sim)
+	_renew()
+	_doors(dt)
 	_look_in -= dt
 	if on:
 		rooms_near(state.get("at", Vector3.ZERO))
@@ -165,6 +186,63 @@ func sync(dt: float, state: Dictionary) -> void:
 		if rooms.has(id): _room(rooms[id], dt, alarm, night, fires)
 
 
+## New models. One is made at a time, in a thread, and the old one stays until the new one is complete.
+func _renew() -> void:
+	for q: Room in rooms.values(): # the first models that are ready, one in each picture
+		if q.task >= 0:
+			if not WorkerThreadPool.is_task_completed(q.task): continue
+			_finish(q)
+			return
+	for id: String in _new:
+		var q: Room = _new[id]
+		if q.task >= 0:
+			if WorkerThreadPool.is_task_completed(q.task): _finish(q)
+			return
+		q.wait -= 1
+		if q.wait > 0: return
+		var old: Room = rooms[id]
+		_new.erase(id)
+		rooms[id] = q
+		q.body.visible = true
+		q.fire = old.fire
+		old.body.queue_free()
+		for s in old.smokes: s.emitting = false
+		_shadows(q)
+		return
+	var next: Room = null
+	for q: Room in rooms.values(): # what the player sees comes first
+		if q.key != "" and q.key != ShipFit.key(q.id) and (next == null or q.id in seen and next.id not in seen): next = q
+	if next:
+		var q := Room.new()
+		q.id = next.id
+		q.n = next.n
+		q.layer = next.layer
+		_new[q.id] = q
+		_begin(q, ShipFit.key(q.id))
+
+
+## The doors of the port room and the starboard room: when the welds are cut, the door falls open.
+func _doors(dt: float) -> void:
+	var o: ShipRoom = rooms.passage.o if rooms.has("passage") else null
+	if o == null: return
+	for i in 2:
+		var id: String = ["sick_bay", "workshop"][i]
+		var shut := ShipFit.state_of(o.beside[i]) == "locked"
+		if shut:
+			_leaf[id] = 0.0
+			_swing[id] = 0.0
+			_falls[id] = 0.0
+		elif _falls[id] < 4.0:
+			if _falls[id] == 0.0 and "passage" in seen: _spark(rooms.passage, Vector3(ShipPlan.POINTS[id].x + 0.55, o.y + 1.2, -1.2 if i == 0 else 1.2))
+			_falls[id] += dt
+			if _falls[id] > 0.35:
+				_swing[id] += dt * 5.0
+				_leaf[id] += _swing[id] * dt
+				if _leaf[id] > 1.0: # it hits the wall
+					_leaf[id] = 1.0
+					_swing[id] *= -0.32
+
+
 func _room(q: Room, dt: float, alarm: bool, night: float, fires: Dictionary) -> void:
 	var t := time
 	for m in q.moving:
@@ -174,6 +252,7 @@ func _room(q: Room, dt: float, alarm: bool, night: float, fires: Dictionary) -> 
 			"spin": m.n.transform = x * Transform3D(Basis(m.axis, fmod(a, TAU)), Vector3.ZERO)
 			"swing": m.n.transform = x * Transform3D(Basis(m.axis, sin(a) * m.size), Vector3.ZERO)
 			"bob": m.n.transform = x * Transform3D(Basis(), m.axis * sin(a) * m.size)
+			"leaf": m.n.transform = x * Transform3D(Basis(Vector3.UP, (1.0 - _leaf[m.by]) * PI * (1.0 if x.basis.z.dot(m.n.get_meta("side")) > 0.0 else -1.0)), Vector3.ZERO)
 			"roll": m.n.transform = x * Transform3D(Basis.from_scale(Vector3(1, 1.0 - 0.95 * open_doors[int(m.phase)], 1)), Vector3.ZERO)
 	var heat := 0.0
 	var burns: Vector3 = q.o.fire_at
@@ -207,7 +286,7 @@ func _room(q: Room, dt: float, alarm: bool, night: float, fires: Dictionary) -> 
 	q.spark_in -= dt
 	if q.spark_in < 0.0:
 		q.spark_in = randf_range(0.7, 2.6)
-		if sim and _broken(q.id): _spark(q)
+		if sim and (q.o.sparks or _broken(q.id)): _spark(q, q.o.spark_at)
 
 
 func _broken(id: String) -> bool:
@@ -242,7 +321,7 @@ func rooms_near(p: Vector3) -> Array[String]:
 func _through(id: String, eye: Vector2, y: float, view: Array, out: Array[String], deep: int) -> void:
 	if deep > 4: return
 	for d: Array in ShipPlan.DOORS:
-		if id not in [d[0], d[1]]: continue
+		if id not in [d[0], d[1]] or _leaf.get(d[1], 1.0) < 0.02: continue
 		var other: String = d[1] if d[0] == id else d[0]
 		if other in out or absf(d[2] - y) > (5.0 if not id.ends_with("stairs") else 3.2 if deep == 0 else 1.0): continue
 		var half: float = d[7] / 2
@@ -282,15 +361,20 @@ func _show(list: Array[String]) -> void:
 	for id in list:
 		sees_out = sees_out or not ShipPlan.closed(id) or rooms.has(id) and rooms[id].windows
 		if id in ["dock", "hangar"]: sees_out = sees_out or open_doors.max() > 0.0
+		if rooms.has(id) and rooms[id].key == "": _begin(rooms[id], ShipFit.key(id))
 		if rooms.has(id) and rooms[id].task >= 0: _finish(rooms[id])
 	if list == seen: return
 	seen = list
 	for q: Room in rooms.values():
 		q.n.visible = q.id in list
-		var shade := 2 if q.id == here else 0 # only two lamps in the room of the player make shadows
-		for l in q.lights:
-			l.shadow_enabled = shade > 0 and l.get_meta("power") > 1.2
-			if l.shadow_enabled: shade -= 1
+		_shadows(q)
+
+
+func _shadows(q: Room) -> void:
+	var shade := 2 if q.id == here else 0 # only two lamps in the room of the player make shadows
+	for l in q.lights:
+		l.shadow_enabled = shade > 0 and l.get_meta("power") > 1.2
+		if l.shadow_enabled: shade -= 1
 
 
 # ---------- making of the nodes ----------
@@ -299,6 +383,10 @@ func _finish(q: Room) -> void:
 	WorkerThreadPool.wait_for_task_completion(q.task)
 	q.task = -1
 	var o := q.o
+	q.body = Node3D.new()
+	q.body.visible = rooms[q.id] == q
+	q.wait = 3
+	q.n.add_child(q.body)
 	q.windows = not o.pads.is_empty()
 	q.steel = ShaderMaterial.new()
 	q.steel.shader = load("res://ship/room.gdshader")
@@ -312,16 +400,21 @@ func _finish(q: Room) -> void:
 	feet.resize(28)
 	q.steel.set_shader_parameter("rects", feet)
 	q.steel.set_shader_parameter("feet", mini(28, o.solids.size()))
-	_add(q, o.k.mesh(), q.steel)
-	if o.thin.pos.size(): _add(q, o.thin.mesh(), q.steel).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var black := PackedVector4Array(o.burns)
+	black.resize(4)
+	q.steel.set_shader_parameter("burn", black)
+	q.steel.set_shader_parameter("burns", mini(4, o.burns.size()))
+	_add(q, o.meshes[0], q.steel)
+	if o.meshes[2]: _add(q, o.meshes[2], q.steel).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	q.glow = StandardMaterial3D.new()
 	q.glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	q.glow.vertex_color_use_as_albedo = true
-	if o.glow.pos.size(): _add(q, o.glow.mesh(), q.glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if o.meshes[1]: _add(q, o.meshes[1], q.glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for m in o.moving:
 		var d := m.duplicate()
 		d.n = _add(q, m.k.mesh(), q.steel)
 		d.n.transform = m.xf
+		if m.kind == "leaf": d.n.set_meta("side", Vector3(1, 0, 0))
 		q.moving.append(d)
 	if o.lamps: _make_lamps(q)
 	if o.labels: _make_labels(q)
@@ -356,6 +449,13 @@ func _finish(q: Room) -> void:
 	q.red.omni_range = 9.0
 	_light(q, q.red, o.alarm_at, Color(1.0, 0.12, 0.06), 0.0)
 	q.red.visible = false
+	for p in o.smokes:
+		var c := _puffs(12, 4.5, 1.5, 0.75, [Color(0.10, 0.10, 0.10, 0.0), Color(0.09, 0.088, 0.085, 0.34), Color(0.06, 0.06, 0.06, 0.0)], false)
+		c.position = p
+		c.preprocess = 4.0
+		q.body.add_child(c)
+		q.smokes.append(c)
+	o.meshes.clear()
 	o.k = null # the lists are large
 	o.glow = null
 	o.thin = null
@@ -372,7 +472,7 @@ func _light(q: Room, n: Light3D, p: Vector3, color: Color, power: float) -> void
 	n.shadow_opacity = 0.75
 	n.light_cull_mask = (q.layer if ShipPlan.closed(q.id) else 0xFFFFF) | PEOPLE
 	n.set_meta("power", power)
-	q.n.add_child(n)
+	q.body.add_child(n)
 
 
 func _add(q: Room, m: Mesh, material: Material) -> MeshInstance3D:
@@ -380,7 +480,7 @@ func _add(q: Room, m: Mesh, material: Material) -> MeshInstance3D:
 	n.mesh = m
 	n.material_override = material
 	n.layers = q.layer
-	q.n.add_child(n)
+	q.body.add_child(n)
 	return n
 
 
@@ -406,7 +506,7 @@ func _make_lamps(q: Room) -> void:
 	n.material_override = q.lamp
 	n.layers = q.layer
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	q.n.add_child(n)
+	q.body.add_child(n)
 
 
 class Words extends Control:
@@ -445,7 +545,7 @@ func _make_labels(q: Room) -> void:
 	v.disable_3d = true
 	v.render_target_update_mode = SubViewport.UPDATE_ONCE
 	v.add_child(c)
-	q.n.add_child(v)
+	q.body.add_child(v)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in c.places.size():
@@ -466,7 +566,9 @@ func _make_labels(q: Room) -> void:
 
 
 func _make_screen(q: Room, s: Dictionary) -> void:
-	if bridge == null or not bridge.screens.views.has(s.id): return
+	if bridge == null: return
+	if s.id == "ship" and not bridge.screens.views.has("ship"): s.id = "state"
+	if not bridge.screens.views.has(s.id): return
 	var m := ShaderMaterial.new()
 	m.shader = load("res://bridge/screen.gdshader")
 	m.set_shader_parameter("pic", bridge.screens.views[s.id].get_texture())
@@ -603,7 +705,7 @@ func _make_fire(q: Room) -> void:
 	q.fire.add_child(l)
 
 
-func _spark(q: Room) -> void:
+func _spark(q: Room, p: Vector3) -> void:
 	if q.sparks == null:
 		var c := _puffs(22, 0.7, 0.05, 3.0, [Color(1.0, 0.95, 0.7), Color(1.0, 0.6, 0.2), Color(1.0, 0.25, 0.05, 0.0)], true)
 		c.emission_box_extents = Vector3(0.05, 0.05, 0.05)
@@ -611,7 +713,7 @@ func _spark(q: Room) -> void:
 		c.spread = 70.0
 		c.one_shot = true
 		c.explosiveness = 0.9
-		c.position = q.o.spark_at
-		q.n.add_child(c)
+		q.body.add_child(c)
 		q.sparks = c
+	q.sparks.position = p
 	q.sparks.restart()

@@ -4,7 +4,7 @@ extends RefCounted
 ## Each person has a character: calm, joker, worrier or proud. Some lines are only for one character.
 
 const CHARACTERS := ["calm", "joker", "worrier", "proud"]
-## In the text: {me} {friend} {place} {system} {plane}
+## In the text: {me} {friend} {place} {system} {plane} {thing}
 const LINES := {
 	"hurt": ["It hurts, but I can still talk.", "Give me a few minutes. Then I work again.", "The doctor says I must lie still."],
 	"hurt_joker": ["You should see the other ship."],
@@ -23,6 +23,23 @@ const LINES := {
 	"near": ["The radar shows an enemy, not far away.", "Something is out there. I do not like it."],
 	"friend_hurt": ["{friend} is in the sick bay. Please go and say hello.", "I hope {friend} gets well soon.", "I do the work of {friend} too, until the sick bay is empty."],
 	"friend_dead": ["We lost {friend}. I still look for that face at breakfast.", "{friend} was a good one. We do this for {friend} now."],
+	"friend_hurt_bed": ["{friend} is in bed in the cabins. A real sick bay would help.", "We have no sick bay, so {friend} gets well slowly."],
+	"building": ["Do not look into the light, Captain.", "Two more plates here, then we close the seam.", "Measure two times, cut one time. That is all I know.", "This was a refrigerator yesterday. Today it is part of the {thing}.", "The dock has the steel, and I have the legs. Again."],
+	"building_joker": ["If it does not fit, we have a larger hammer.", "The plan says left. The ship says no."],
+	"building_worrier": ["I checked this weld three times. Can you check it too?"],
+	"building_calm": ["One seam after the other. The {thing} will be ready when it is ready."],
+	"building_proud": ["You can stand on this weld. You can shoot at it. It holds."],
+	"opening": ["Somebody welded this door from the outside. I ask myself why.", "Two more minutes, then we know what is in there."],
+	"clearing": ["Broken beds, wet paper, one shoe. All of it is steel for us, except the shoe.", "I found a letter from 1974 under this. I put it in the mess."],
+	"site": ["They work on the {thing}. The whole ship hears it.", "First the {thing}, then I want a warm shower."],
+	"built": ["The {thing} is ready! Did you see it, Captain?", "We made the {thing} from nothing. From rust, to be exact.", "The first day with the {thing}. I feel rich."],
+	"built_joker": ["The {thing} works, and I have only four screws left over."],
+	"built_proud": ["The {thing}: our own hands. The navy never had a better one."],
+	"lost": ["All that work, and the {thing} is gone.", "The {thing} burnt out. We can build it again. We did it before."],
+	"lost_worrier": ["I still smell the {thing}. What if the next hit is here?"],
+	"home": ["There is a bucket next to my bed. When it is full, I wake up.", "This ship was sold as scrap. Nobody told her.", "Half of the lamps are dead. Take the other half, please, not the stairs.", "She leaks, she smells, and she is the only ship that we have."],
+	"home_joker": ["I know each hole in this ship by its name."],
+	"home_nice": ["Somebody put a plant in the mess. Now it is a home.", "Do you remember the buckets? I nearly miss them."],
 	"new": ["{me}, reporting for duty. It is my first day here.", "I am new. Which way is the mess?", "Big ship. I got lost two times already."],
 	"new_proud": ["{me}, best of my class. You will not be sorry."],
 	"fuel": ["Fuel is flowing. Please do not smoke here.", "The {plane} is nearly ready."],
@@ -57,7 +74,7 @@ static func character(p: Person) -> String:
 
 
 static func say(s: Sim, p: Person, rng: RandomNumberGenerator) -> String:
-	var words := {"me": p.name, "friend": "", "place": "", "system": "", "plane": "plane"}
+	var words := {"me": p.name, "friend": "", "place": "", "system": "", "plane": "plane", "thing": ""}
 	return pick(moment(s, p, words), p, words, rng)
 
 
@@ -70,7 +87,7 @@ static func moment(s: Sim, p: Person, words: Dictionary) -> String:
 	for place: String in crew.fires:
 		words.place = CrewRules.PLACES[place].name
 		return "fire"
-	if p.task == "repair" and p.thing != "":
+	if p.task == "repair" and BUSY.has(p.thing):
 		words.system = BUSY[p.thing]
 		return "fixing"
 	for key: String in c.sys:
@@ -80,6 +97,12 @@ static func moment(s: Sim, p: Person, words: Dictionary) -> String:
 	if s.t - c.hurt < 25.0 or crew.alarm:
 		return "alarm"
 	var turn := floori(s.t / 20.0) + p.id # not the same subject each time
+	if p.task == "build":
+		words.thing = thing(ShipFit.item_of(ShipFit.looks.get(p.thing, "")))
+		return {"locked": "opening", "junk": "clearing"}.get(ShipFit.state_of(ShipFit.looks.get(p.thing, "")), "building") if words.thing != "" or ShipFit.state_of(ShipFit.looks.get(p.thing, "")) in ["locked", "junk"] else "engineer"
+	if not ShipFit.news.is_empty() and s.t - ShipFit.news.t < 120.0 and turn % 2 == 0:
+		words.thing = thing(ShipFit.news.item)
+		return ShipFit.news.about
 	if p.skill < 0.35 and turn % 3 != 0:
 		return "new"
 	for f in crew.people:
@@ -88,12 +111,19 @@ static func moment(s: Sim, p: Person, words: Dictionary) -> String:
 			if not f.alive():
 				return "friend_dead"
 			if f.hp < CrewRules.LIMIT:
-				return "friend_hurt"
+				return "friend_hurt" if ShipFit.room_with("sick_bay") != "" else "friend_hurt_bed"
 	if p.task in ["fuel", "arm"]:
 		var u := s.ent(p.target)
 		if u != null:
 			words.plane = u.base.low_name
 		return p.task
+	if turn % 3 == 1 and ShipFit.care != 1 and s.sides[0].refit != null:
+		return "home" if ShipFit.care == 0 else "home_nice"
+	if turn % 3 == 2:
+		for l: String in ShipFit.looks.values():
+			if ShipFit.state_of(l) == "build":
+				words.thing = thing(ShipFit.item_of(l))
+				return "site"
 	if p.task in ["rest", "safe"]:
 		return "rest"
 	for u: Ent in s.foe_units(0):
@@ -102,6 +132,11 @@ static func moment(s: Sim, p: Person, words: Dictionary) -> String:
 	if turn % 4 == 0:
 		return "idle"
 	return {"gunner": "guns", "pilot": "pilot", "soldier": "soldier", "deck": "deck"}.get(p.job, "engineer")
+
+
+## "Large engine" -> "large engine"
+static func thing(item: String) -> String:
+	return RefitRules.ITEMS[item].name.to_lower() if item != "" else ""
 
 
 static func pick(about: String, p: Person, words: Dictionary, rng: RandomNumberGenerator) -> String:

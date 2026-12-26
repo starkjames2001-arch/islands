@@ -23,7 +23,7 @@ They leave through the large doors in both sides of the dock (x -22 and x 2), ov
 |---|---|---|
 | Outside | `world/models.gd`, `world/world.gd`, `sim/flight.gd`, `sim/rules.gd`, `sim/aim.gd`, `sim/torpedo.gd` | Model, deck rules, guns, hit boxes, wake, lights |
 | Inside | `ship/plan.gd`, `ship/inside.gd`, `ship/rooms/*.gd`, `ship/walk.gd`, `main/game.gd` | Rooms, stairs, light, walking of the player |
-| People | `ship/people.gd`, `ship/figure.gd`, `ship/ways.gd`, `ship/lines.gd`, `ui/talk.gd` | The 24 people: body, clothes, walking, work, and talking to them |
+| People | `ship/people.gd`, `ship/figure.gd`, `ship/ways.gd`, `ship/lines.gd`, `ui/talk.gd` | The people: body, clothes, walking, work, and talking to them |
 
 `ShipInside` (Node3D, in ship coordinates): `setup(sim)`, `sync(dt, state)`, `rooms_near(p: Vector3)`: it shows only the rooms that the player can see.
 `ShipWalk` (pure): `move(p: Vector3, by: Vector2) -> Vector3`: floors, walls, stairs, things in the way. No physics engine: the ship moves, the plan does not.
@@ -50,8 +50,10 @@ Pictures without the rooms: `ship/dev/people.tscn` and `ship/dev/figures.tscn`.
   From the `in` point of a place there is a straight free way to each work place. The points `up_...` are the turns of the stairs, so each link is a straight line on a floor or a flight.
 - **Stairs.** The large well at the back joins all floors from the engine room to the bridge. The front well joins hold, gun room, main deck and bow, and ends there. From the bow an open flight goes up to the front end of the flight deck (x 31.3 to 32.7, z -4.6 to -8.6).
 - **Rooms.** Each file in `ship/rooms/` fills a `ShipRoom` (a collector of shapes, no nodes, made in a worker thread). `ShipInside.MAKERS` says which file makes which room. After furniture moved: `godot --headless --path . --script ship/dev/solids.gd` writes `ship/solid.gd`, which `ShipWalk` reads. Then run the tests with `-- ship`.
+- **Shipbuilding inside.** `ShipFit` (`ship/fit.gd`) says how each place looks now, as a short text: `empty`, `junk 0`, `locked`, `build bunks 2`, `ok bunks`, `bad bunks`, `wreck bunks`. Rooms, walking, people and their words all read it. When the text of a room changes, `ShipInside` makes the new model in a thread and then swaps it. The furniture is drawn for one side and turned round for the other. `ship/solid.gd` has a row for each look (`sick_bay:ok bunks`).
+- **Builders.** `ShipSites.spots(slot)` gives up to four free places in front of the thing that is built, with the way to them. The rules send a person with the task `build`; `target` 1 means: he fetches steel in the dock.
 - **What is drawn.** `rooms_near` follows the view through the doors. `sees_out` is false when no window and no open door to the sea can be seen; then Game hides the whole world.
 - **Light.** Each closed room has its own render layer, and its lamps shine only on that layer and on `ShipInside.PEOPLE`. Things in a room: `layers = inside.layers_of(room)`. People: `inside.light_of(room)`. The sun leaves out `inside.dark_layers()`. Only two lamps in the room of the player make shadows.
 - **Hooks.** `inside.room(id)` is the node of a room (its id is its name). Fires in `crew.fires` make smoke, flames and a red light in their room; a damaged system throws sparks at its place in `CrewRules.HOME`. The shutters of the side doors follow `carrier.doors`. `ShipInside.hidden_parts(room, visible rooms)` names the parts of the ship model that are in the way.
 - **On foot.** `Game.feet` is a place in ship coordinates. `CONSOLES` are the consoles outside of the bridge: E uses them and brings the player back to the same place; the keys 1 to 7 bring him back to the bridge.
-- **Pictures.** `gshot . res://ship/dev/shots.tscn -- /tmp/x engine_room,mess [fire,alarm]` also prints draw calls and triangles.
+- **Pictures.** `gshot . res://ship/dev/shots.tscn -- /tmp/x "engine_room,sick_bay:ok bunks,work:bow_gun,carry" [fire,alarm,care0]` also prints draw calls and triangles.

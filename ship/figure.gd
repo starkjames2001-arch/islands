@@ -5,15 +5,16 @@ extends Node3D
 ## ShipPeople sets `act`, `speed`, `slope`, `look` and calls animate().
 
 enum {ROOT, PELVIS, CHEST, HEAD, EYES, MOUTH, ARM_L, HAND_L, ARM_R, HAND_R, LEG_L, SHIN_L, FOOT_L, LEG_R, SHIN_R, FOOT_R,
-	HAT, TANK, HORN, MUG, WRENCH, RAG, PAD, SHELL, RIFLE, HELMET, BONES}
+	HAT, TANK, HORN, MUG, WRENCH, RAG, PAD, SHELL, RIFLE, HELMET, MASK, TORCH, HAMMER, TAPE, PLAN, BOX, SHEET, BONES}
 const PARENT := [-1, ROOT, PELVIS, CHEST, HEAD, HEAD, CHEST, ARM_L, CHEST, ARM_R, PELVIS, LEG_L, SHIN_L, PELVIS, LEG_R, SHIN_R,
-	HEAD, HAND_L, HAND_R, HAND_R, HAND_R, HAND_R, HAND_L, CHEST, CHEST, HAND_L]
+	HEAD, HAND_L, HAND_R, HAND_R, HAND_R, HAND_R, HAND_L, CHEST, CHEST, HAND_L, HEAD, HAND_R, HAND_R, HAND_L, CHEST, CHEST, CHEST]
 ## The joints of a person who stands straight, 1.75 m high
 const JOINT: Array[Vector3] = [Vector3(0, 0, 0), Vector3(0, 0.88, 0), Vector3(0, 0.97, 0), Vector3(0, 1.41, 0), Vector3(0.13, 1.56, 0), Vector3(0.13, 1.475, 0),
 	Vector3(0, 1.34, -0.235), Vector3(0, 1.06, -0.235), Vector3(0, 1.34, 0.235), Vector3(0, 1.06, 0.235),
 	Vector3(0, 0.88, -0.1), Vector3(0, 0.48, -0.1), Vector3(0, 0.08, -0.1), Vector3(0, 0.88, 0.1), Vector3(0, 0.48, 0.1), Vector3(0, 0.08, 0.1),
 	Vector3(0, 1.66, 0), Vector3(0, 0.78, -0.235), Vector3(0, 0.78, 0.235), Vector3(0, 0.78, 0.235), Vector3(0, 0.78, 0.235), Vector3(0, 0.78, 0.235),
-	Vector3(0, 0.78, -0.235), Vector3(0.36, 1.12, 0), Vector3(-0.2, 1.18, 0), Vector3(0, 0.78, -0.235)]
+	Vector3(0, 0.78, -0.235), Vector3(0.36, 1.12, 0), Vector3(-0.2, 1.18, 0), Vector3(0, 0.78, -0.235),
+	Vector3(0, 1.66, 0), Vector3(0, 0.78, 0.235), Vector3(0, 0.78, 0.235), Vector3(0, 0.78, -0.235), Vector3(0.4, 1.16, 0), Vector3(0.38, 1.05, 0), Vector3(0.34, 1.1, 0)]
 const LEG := 0.4 ## upper and lower part of the leg are the same, so the angles are simple
 const ARM := 0.28
 const FAR := 1e-4
@@ -25,7 +26,8 @@ enum {P_PELVIS, P_ROOT, P_CHEST, P_HEAD, P_HAND_L, P_HAND_R, P_FOOT_L, P_FOOT_R,
 
 ## The things in the hands for each act
 const HOLDS := {"wipe": [RAG], "wrench": [WRENCH], "pad": [PAD], "drink": [MUG], "eat": [MUG], "spray": [TANK, HORN], "extinguisher": [TANK, HORN], "shell": [SHELL], "load": [SHELL],
-	"helmet": [HELMET]}
+	"helmet": [HELMET], "weld": [MASK, TORCH], "weld_low": [MASK, TORCH], "hammer": [HAMMER], "measure": [TAPE], "plan": [PLAN], "box": [BOX], "sheet": [SHEET]}
+const LOADS := ["box", "sheet"] ## these stay in the hands of a person who stops
 const SITS := ["sit", "eat", "type", "doze"]
 const LIES := ["lie", "sleep", "down"]
 
@@ -33,7 +35,7 @@ var act := "stand": set = _set_act
 var speed := 0.0 ## metres each second over the floor
 var slope := 0.0 ## stairs: metres up for each metre forward
 var limp := false
-var load := "" ## what a walking person carries: "" extinguisher shell man
+var load := "" ## what a walking person carries: "" extinguisher shell man box sheet
 var look := Vector2.ZERO ## the head turns there: to the side, up
 var watch := false ## look is a real target. False: the eyes go around alone
 var talking := false
@@ -100,7 +102,7 @@ func setup(p: Person) -> void:
 	_bones.scale = Vector3(1, 1, 1) * tall
 	_body.mesh = _mesh(p.job, n)
 	_bones.set_bone_pose_scale(HEAD, Vector3.ONE * 1.1)
-	for b in range(TANK, HELMET + 1):
+	for b in range(TANK, BONES):
 		_show(b, false)
 	_show(RIFLE, job == "soldier")
 	_rifle = -1
@@ -339,6 +341,55 @@ func _pose(w: PackedVector3Array) -> void:
 			w[P_CHEST].z = -0.12
 		"man":
 			_carry(w, "man")
+		"weld", "weld_low":
+			var k := sin(t * 0.7)
+			w[P_PELVIS] = Vector3(0, 0.84, k * 0.02)
+			w[P_FOOT_L] = Vector3(0.2, 0, 0.05)
+			w[P_FOOT_R] = Vector3(-0.2, 0, 0.07)
+			w[P_CHEST] = Vector3(0, 0.12, -0.2)
+			w[P_HAND_R] = Vector3(0.43 + sin(t * 23.0) * 0.003, 1.2 + k * 0.05, 0.05 + sin(t * 0.7 + 1.0) * 0.09)
+			w[P_HAND_L] = Vector3(0.36, 1.12 + k * 0.04, -0.12)
+			w[P_HEAD].z = -0.12
+			if act == "weld_low": # on one knee, the seam is near the floor
+				w[P_PELVIS] = Vector3(-0.06, 0.5, 0)
+				w[P_FOOT_L] = Vector3(0.24, 0, 0.05)
+				w[P_FOOT_R] = Vector3(-0.42, 0.03, 0.03)
+				w[P_TURN] = Vector3(0, -0.9, 0.6)
+				w[P_CHEST].z = -0.34
+				w[P_HAND_R].y -= 0.06
+				w[P_HAND_L].y -= 0.06
+		"hammer":
+			var k := fposmod(t * 1.35, 1.0)
+			var up := smoothstep(0.0, 0.6, k) * (1.0 - smoothstep(0.7, 0.82, k))
+			w[P_HAND_R] = Vector3(0.45 - up * 0.16, 1.05 + up * 0.42, 0.12 + up * 0.08)
+			w[P_HAND_L] = Vector3(0.4, 1.0, -0.12)
+			w[P_CHEST] = Vector3(0, -0.12 * up + 0.08, -0.2 + up * 0.14)
+			w[P_FOOT_L] = Vector3(0.17, 0, 0.05)
+			w[P_FOOT_R] = Vector3(-0.17, 0, 0.08)
+			w[P_PELVIS] = Vector3(0, 0.845, 0)
+			w[P_HEAD].z = -0.18
+		"measure": # a tape between the hands
+			var out := 0.5 + 0.5 * sin(t * 0.9)
+			w[P_HAND_L] = Vector3(0.38, 1.18, -0.06 - out * 0.2)
+			w[P_HAND_R] = Vector3(0.38, 1.18, 0.02 + out * 0.24)
+			w[P_CHEST].z = -0.14
+			w[P_HEAD] = Vector3(0, -sin(t * 0.9) * 0.2, -0.14)
+			w[P_TURN].z = 0.9
+		"plan": # reads the drawing, and looks up at the work
+			w[P_HAND_L] = Vector3(0.36, 1.1, -0.2)
+			w[P_HAND_R] = Vector3(0.36, 1.1, 0.2)
+			w[P_HEAD] = Vector3(0, sin(t * 0.8) * 0.12, -0.34 if fposmod(t, 6.0) < 4.0 else 0.1)
+			w[P_TURN].z = 0.9
+		"lift": # down to the heap, and up with something in the hands
+			var k := 0.5 - 0.5 * cos(t * 2.0)
+			w[P_PELVIS] = Vector3(-0.18 * k, 0.86 - 0.32 * k, 0)
+			w[P_CHEST].z = -0.1 - 0.6 * k
+			w[P_HAND_L] = Vector3(0.36, 1.1 - 0.12 * k, -0.2)
+			w[P_HAND_R] = Vector3(0.36, 1.1 - 0.12 * k, 0.2)
+			w[P_FOOT_L].z = 0.07
+			w[P_FOOT_R].z = 0.07
+	if load in LOADS and act not in LIES and act not in SITS:
+		_carry(w, load)
 	if limp and act in ["stand", "fold", "listen", "talk"]:
 		w[P_HAND_L] = Vector3(0.2, 1.05, 0.04) # holds the wound
 		w[P_CHEST] = Vector3(0.06, 0, -0.14)
@@ -464,6 +515,15 @@ func _carry(w: PackedVector3Array, what: String) -> void:
 			w[P_HAND_L] = Vector3(0.31, 1.03, -0.16)
 			w[P_HAND_R] = Vector3(0.31, 1.03, 0.16)
 			w[P_CHEST].z += 0.1
+		"box":
+			w[P_HAND_L] = Vector3(0.36, 0.98, -0.2)
+			w[P_HAND_R] = Vector3(0.36, 0.98, 0.2)
+			w[P_CHEST].z += 0.09
+		"sheet": # one hand under the plate, one on its edge
+			w[P_HAND_L] = Vector3(0.3, 0.94, -0.24)
+			w[P_HAND_R] = Vector3(0.32, 1.2, 0.31)
+			w[P_CHEST].z += 0.1
+			w[P_TURN].z = 0.9
 		"man": # a person over the shoulders
 			w[P_HAND_L] = Vector3(0.22, 1.33, -0.3)
 			w[P_HAND_R] = Vector3(0.22, 1.33, 0.3)
@@ -483,7 +543,7 @@ func _turn_head(dt: float) -> void:
 			var q := fposmod(r * 91.7, 1.0)
 			_glance_in = 0.8 + r * 3.6
 			_glance = Vector2((q - 0.5) * 1.3, (r - 0.6) * 0.24) if r > 0.35 else Vector2.ZERO
-		if act in LIES or act in ["type", "eat", "wrench", "wipe", "spray", "aim", "look", "work", "gauge", "pushup", "carried", "doze"]:
+		if act in LIES or act in ["type", "eat", "wrench", "wipe", "spray", "aim", "look", "work", "gauge", "weld", "weld_low", "hammer", "measure", "lift", "pushup", "carried", "doze"]:
 			_glance = Vector2.ZERO
 	var goal := look if watch else _glance * (0.4 if _moves else 1.0)
 	goal = Vector2(clampf(goal.x, -1.25, 1.25), clampf(goal.y, -0.6, 0.6))
@@ -548,16 +608,16 @@ func _arm(bone: int, hand: Vector3, out: float, side: float) -> void:
 
 ## The things in the hands, the helmet and the rifle
 func _hold() -> void:
-	var name := load if _moves and load != "" else act if not _moves or act == "helmet" else ""
+	var name := load if load != "" and (_moves or load in LOADS) else act if not _moves or act == "helmet" else ""
 	var list: Array = HOLDS.get(name, [])
 	if name == "load":
 		var k := fposmod(_t, 4.2) / 4.2
 		if k > 0.47 and k < 0.92:
 			list = []
-	for b in range(TANK, HELMET + 1):
+	for b in range(TANK, BONES):
 		if b != RIFLE:
 			_show(b, b in list)
-	var hat := not (HELMET in list or act in ["sleep", "lie", "down", "carried", "eat", "doze"])
+	var hat := not (HELMET in list or MASK in list or act in ["sleep", "lie", "down", "carried", "eat", "doze"])
 	if hat != _hat:
 		_hat = hat
 		_show(HAT, hat, true)
@@ -596,6 +656,11 @@ func _face(dt: float) -> void:
 ## The place of the nozzle of the extinguisher, for the white cloud. In the space of the figure.
 func nozzle() -> Vector3:
 	return _bones.transform * (_bones.get_bone_global_pose(HORN) * Vector3(0, -0.32, 0))
+
+
+## The end of the torch, where the sparks are. In the space of the figure.
+func torch() -> Vector3:
+	return _bones.transform * (_bones.get_bone_global_pose(TORCH) * Vector3(0.05, -0.25, -0.02))
 
 
 # ---------- the body ----------
@@ -802,6 +867,8 @@ static func _things(k: Array[Kit], work: String, hat: int) -> void:
 	k[WRENCH].box(0.085, 0.06, 0.024, 0.03, r.y - 0.28, r.z, 0xaab4b8)
 	k[RAG].box(0.13, 0.13, 0.03, 0.04, r.y - 0.13, r.z - 0.03, 0xd8d3c4, 0.3)
 	k[PAD].add(Kit.new().box(0.22, 0.015, 0.17, 0, 0, 0, 0x6b4a30).box(0.19, 0.006, 0.145, 0, 0.015, 0, 0xf0ede0), Transform3D(Basis(Vector3.BACK, -PI / 2 + 0.35), l + Vector3(0.05, -0.1, 0.06)))
+	if work in ["engineer", "soldier"]: # soldiers help
+		_tools(k, l, r)
 	if work == "gunner":
 		var s := Kit.new()
 		s.tube(0.07, 0.4, 0, 0, 0, 0xb9923c, 8)
@@ -821,6 +888,31 @@ static func _things(k: Array[Kit], work: String, hat: int) -> void:
 		var p := Kit.new()
 		_hat_of(p, "pilot", hat, -1.64)
 		k[HELMET].add(p, Transform3D(Basis(Vector3.BACK, -PI / 2), l + Vector3(-0.02, -0.02, -0.1)))
+
+
+static func _tools(k: Array[Kit], l: Vector3, r: Vector3) -> void:
+	# the mask of a welder: it covers the face, with a dark window
+	k[MASK].wedge([0.1, 0.2, -0.13, 0.13], 1.4, [0.1, 0.22, -0.145, 0.145], 1.6, 0x2b3236)
+	k[MASK].wedge([-0.02, 0.22, -0.145, 0.145], 1.6, [-0.02, 0.15, -0.125, 0.125], 1.76, 0x363f44)
+	k[MASK].box(0.02, 0.07, 0.17, 0.222, 1.555, 0, 0x0c1a14)
+	k[MASK].box(0.026, 0.012, 0.19, 0.22, 1.63, 0, 0xd9a72c)
+	k[MASK].box(0.03, 0.045, 0.31, 0.0, 1.62, 0, 0x1d2326)
+	k[MASK].box(0.26, 0.03, 0.26, -0.03, 1.735, 0, 0x2b3236)
+	k[TORCH].box(0.045, 0.2, 0.035, 0.03, r.y - 0.17, r.z, 0x1d2326)
+	k[TORCH].box(0.02, 0.12, 0.02, 0.045, r.y - 0.25, r.z - 0.01, 0xb8803a)
+	k[TORCH].box(0.02, 0.18, 0.02, -0.03, r.y - 0.02, r.z, 0x15191b)
+	k[HAMMER].box(0.028, 0.32, 0.028, 0.02, r.y - 0.26, r.z, 0x8a6238)
+	k[HAMMER].box(0.15, 0.06, 0.055, 0.03, r.y - 0.29, r.z, 0x8d989c)
+	k[TAPE].box(0.06, 0.06, 0.05, 0.04, l.y - 0.09, l.z, 0xe0a72c)
+	k[TAPE].box(0.006, 0.022, 0.42, 0.04, l.y - 0.07, l.z + 0.22, 0xf0d860)
+	k[PLAN].add(Kit.new().box(0.34, 0.008, 0.46, 0, 0, 0, 0x2f6384).box(0.26, 0.004, 0.012, 0.0, 0.008, 0.1, 0xd4e6ec).box(0.26, 0.004, 0.012, 0.0, 0.008, -0.12, 0xd4e6ec).box(0.012, 0.004, 0.34, 0.07, 0.008, 0, 0xd4e6ec),
+		Transform3D(Basis(Vector3.BACK, 0.55), JOINT[PLAN] + Vector3(0, -0.03, 0)))
+	k[BOX].box(0.36, 0.26, 0.44, 0.4, 0.94, 0, 0x8a6a40)
+	k[BOX].box(0.38, 0.05, 0.46, 0.4, 0.98, 0, 0x6b5030)
+	k[BOX].box(0.38, 0.05, 0.46, 0.4, 1.12, 0, 0x6b5030)
+	k[BOX].box(0.05, 0.12, 0.05, 0.36, 1.2, 0.08, 0x98a5a9, 0, 0.4)
+	k[SHEET].add(Kit.new().box(0.026, 0.62, 1.02, 0, -0.31, 0, 0x8b979b).box(0.03, 0.05, 1.03, 0, 0.26, 0, 0x9aa6aa).box(0.03, 0.05, 1.03, 0, -0.31, 0, 0x76828a),
+		Transform3D(Basis(Vector3.BACK, -0.2) * Basis(Vector3.RIGHT, 0.12), Vector3(0.35, 1.13, 0.03)))
 
 
 ## The render layers: which lamps shine on this person.
