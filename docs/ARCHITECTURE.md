@@ -25,9 +25,9 @@ Tabs for indent. `class_name` on each script. Run `godot --headless --import` on
 Sim.new(level: String, seed: int, autoplay := false)   # level: easy normal hard
 t: float, over (null or {win, t}), sides: Array[Side], units: Array[Ent], buildings: Array[Ent], missiles: Array[Ent]
 islands: Array[Island], by_id: Dictionary (id -> Ent), events: Array[Dictionary], torps, noise
-Side:   parts, fuel, carrier: Ent, lost, built, kit: {tank, gunboat, striker, scout...}, prizes
+Side:   steel, men, fuel, carrier: Ent, lost, built, kit: {tank, gunboat, striker, scout...}, prizes
 Island: id, name, x, z, r, res, look, dock, owner (-1 nobody seen, 0, 1), known (null, or the owner that the player saw last),
-        cap 0..1, cap_side, stock, pads [{x, z, b}], solid [{x, z, r, a}], dock_at: Vector2, level, contest
+        cap 0..1, cap_side, stock, boat (id of its supply boat), boat_t, pads [{x, z, b}], solid [{x, z, r, a}], dock_at: Vector2, level, contest
 step()              # one fixed step of 0.1 s
 frame(dt)           # each picture: moves only Ents with live = true (the driven unit, the carrier at the helm)
 island(id), weather() -> {id, from, k, name, sight, wind}, seen(side, ent) -> bool, visible(ent) -> bool  # does the player see it now (cached)

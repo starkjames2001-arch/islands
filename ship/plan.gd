@@ -216,3 +216,29 @@ static func room_at(p: Vector3) -> String:
 ## Not under the open sky, and not on a deck with open sides.
 static func closed(id: String) -> bool:
 	return ROOMS.has(id) and ROOMS[id].h > 0.0
+
+
+## Large parts of the ship that nobody can look through: from corner, to corner
+const WALLS := [
+	[Vector3(-50.5, ENGINE, -4), Vector3(-44.5, BRIDGE + 3.2, 4)], # the tower of the stairs
+	[Vector3(-44.6, BRIDGE, -6), Vector3(-44.4, BRIDGE + 3.2, 6)], # the back wall of the bridge
+	[Vector3(-44, MAIN, -10.4), Vector3(-31, BRIDGE - 0.3, 10.4)], # the house
+	[Vector3(-31, FLIGHT - 0.5, -15), Vector3(31, FLIGHT - 0.1, 15)], # the flight deck
+	[Vector3(23.9, HOLD, -11), Vector3(34, BOW - 0.1, 11)], # the step up to the bow
+]
+
+
+## Does the ship hide the place b from an eye at a? Both in the ship. refit: the equipment in the bays counts too, or null.
+static func blocks(a: Vector3, b: Vector3, refit: ShipRefit) -> bool:
+	for w: Array in WALLS:
+		if _between(AABB(w[0], w[1] - w[0]), a, b):
+			return true
+	if refit != null:
+		for id: String in ["aft_port", "aft_star", "fore_port", "fore_star"]:
+			if refit.slots[id].state != "empty" and _between(ShipSlots.aabb(id), a, b):
+				return true
+	return false
+
+
+static func _between(box: AABB, a: Vector3, b: Vector3) -> bool:
+	return not box.has_point(a) and box.intersects_segment(a, b) != null

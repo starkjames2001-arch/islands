@@ -500,7 +500,7 @@ static func _pump(side: int, res: String) -> Dictionary:
 				k.box(0.12, 0.4, 0.7, x, 0.4, 0.25, DARK)
 			k.beam(Vector3(3.6, 0.4, 3.1), Vector3(3.6, 7.5, 3.1), 0.25, STEEL) # flare
 			k.cyl(0.05, 0.3, 0.9, 3.6, 7.5, 3.1, 0xff9a3a, 6, 0.0)
-		"food":
+		"men":
 			k.box(4.2, 2.4, 4.6, -1.8, 0.4, 0, 0x8c3f31)
 			k.loft([Kit.rect(-4.0, 0.4, -2.4, 2.4, 2.8), Kit.rect(-3.6, 0.0, -1.5, 1.5, 3.9), Kit.rect(-3.6, 0.0, -0.1, 0.1, 4.4)], [Kit.hex(0x5b534c)], Kit.hex(0x5b534c))
 			k.box(0.1, 1.7, 1.6, 0.33, 0.4, 0, WHITE)

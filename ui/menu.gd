@@ -11,7 +11,7 @@ const LEVELS := [
 ]
 const HELP := [
 	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
-	["take", "Take islands", "Tanks take an island. A pump then makes Parts, Fuel or Food, and barges bring it to your ship."],
+	["take", "Take islands", "Tanks take an island. Build a pump there. Then a supply boat brings Steel, Manpower or Fuel to your ship."],
 	["ship", "Your ship", "Every place on the ship can hold one thing. Go there and press {use}, or press {to_ship}. Weight, power and people are the limits."],
 	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
 	["bridge", "Stations", "Keys {stations} open the stations. {use} or Esc goes back to the bridge. {help} shows the keys."],

@@ -17,7 +17,7 @@ var missiles: Array[Ent] = []
 var torps: Array[Ent] = []
 var noise: Array[Dictionary] = [] ## noisemakers in the water: id, side, x, z, life
 var islands: Array[Island] = []
-var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, parts, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
+var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
 
@@ -249,7 +249,7 @@ func siege(place: Island, side: int) -> bool:
 func count(side: int, type := "") -> int:
 	var n := 0
 	for u: Ent in own_units[side]:
-		if u.type == "carrier" or u.type == "robot":
+		if u.type in ["carrier", "robot"] or u.type == "barge" and type != "barge": # supply boats belong to their island
 			continue
 		n += _counts(u, type)
 		if u.slung != null:
@@ -277,13 +277,9 @@ func queued(side: int) -> int:
 	return n
 
 
-## The largest number of units. Each farm feeds 6 more.
-func cap(side: int) -> int:
-	var n := 20 - CrewRules.eats(self, side)
-	for one in islands:
-		if one.res == "food" and one.owner == side and has_pump(one):
-			n += 6
-	return n
+## The largest number of units, so that the computer can keep up. Manpower is the real limit.
+func cap(_side: int) -> int:
+	return SupplyRules.MOST
 
 
 # ---------- units come and go ----------
@@ -339,9 +335,9 @@ func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
 	if pad < 0 or pad >= at.pads.size() or at.pads[pad].b != 0:
 		return null
 	if not free:
-		if at.owner != side or sides[side].parts < d.parts or siege(at, side):
+		if at.owner != side or sides[side].steel < d.steel or siege(at, side):
 			return null
-		sides[side].parts -= d.parts
+		sides[side].steel -= d.steel
 	var b := Ent.new()
 	b.id = new_id()
 	b.kind = "building"
@@ -375,6 +371,8 @@ func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
 func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
+	if type == "barge":
+		return "Each island with a pump has its own supply boat."
 	if type == "missile" and maker.kind != "building" and RefitRules.has(self, maker.side, "launcher") <= 0.0:
 		return MissileRules.NO_LAUNCHER
 	if type != "missile" and d.air > 0.0 and maker.kind == "building":
@@ -388,12 +386,15 @@ func train(maker: Ent, type: String) -> String:
 		if maker.missiles + coming >= Rules.MISSILES:
 			return "The carrier can store %d missiles." % Rules.MISSILES
 	elif count(maker.side) + queued(maker.side) >= cap(maker.side):
-		return "Unit limit. Each farm feeds 6 more units."
-	if side.parts < d.parts:
-		return "You need %d Parts." % d.parts
+		return "You cannot have more than %d units." % SupplyRules.MOST
+	if side.steel < d.steel:
+		return "You need %d Steel." % d.steel
+	if side.men < d.men:
+		return "You need %d Manpower." % d.men
 	if side.fuel < d.fuel:
 		return "You need %d Fuel." % d.fuel
-	side.parts -= d.parts
+	side.steel -= d.steel
+	side.men -= d.men
 	side.fuel -= d.fuel
 	maker.queue.append({"type": type, "left": d.time, "kit": _kit_for_new(maker.side, type)})
 	return ""
@@ -420,7 +421,8 @@ func cancel(maker: Ent, i: int) -> String:
 	if i < 0 or i >= maker.queue.size():
 		return "There is nothing to cancel."
 	var d := Spec.of(maker.queue[i].type)
-	sides[maker.side].parts += d.parts
+	sides[maker.side].steel += d.steel
+	sides[maker.side].men += d.men
 	sides[maker.side].fuel += d.fuel
 	maker.queue.remove_at(i)
 	return ""
@@ -495,12 +497,12 @@ func produce(maker: Ent) -> void:
 	if maker.kind == "unit":
 		if u.flies:
 			FlightRules.to_deck(self, u)
-		elif item.type == "barge" or not CarrierRules.to_bay(self, u):
+		elif not CarrierRules.to_bay(self, u):
 			leave(u)
 			u.aboard = true
 			maker.out.append(u)
 	sides[maker.side].built += 1
-	if maker.rally != null and item.type != "barge":
+	if maker.rally != null:
 		order([u], {"t": "move", "x": maker.rally.x, "z": maker.rally.y})
 	emit("made", {"id": u.id, "side": maker.side, "unit": item.type})
 
@@ -607,8 +609,9 @@ func step() -> void:
 
 	Combat.step_shots(self)
 	for i in 2:
-		sides[i].parts += 0.3 * _trickle(i) * DT
-		sides[i].fuel += 0.08 * _trickle(i) * DT
+		sides[i].steel += SupplyRules.ON_BOARD.steel / 60.0 * _trickle(i) * DT
+		sides[i].fuel += SupplyRules.ON_BOARD.fuel / 60.0 * _trickle(i) * DT
+		sides[i].men += SupplyRules.ON_BOARD.men / 60.0 * _trickle(i) * DT
 		produce(sides[i].carrier)
 		CarrierRules.step_bay(self, sides[i].carrier)
 	for b: Ent in buildings.duplicate():

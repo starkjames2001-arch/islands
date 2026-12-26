@@ -58,6 +58,7 @@ var menu: UiMenu
 var keycard: UiKeyCard
 var talk: UiTalk
 var build: UiBuild
+var supplies: UiSupplies
 
 var _tick := 0.0
 var _t := -1.0
@@ -125,8 +126,11 @@ func _build() -> void:
 	keycard = UiKeyCard.new()
 	talk = UiTalk.new()
 	build = UiBuild.new()
+	var open := supplies != null and supplies.open
+	supplies = UiSupplies.new()
+	supplies.open = open
 	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
-	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, top, menu]:
+	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, supplies, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -196,6 +200,7 @@ func _set_mode(m: String) -> void:
 	strip.visible = not shell
 	top.visible = not shell
 	toasts.visible = not shell
+	supplies.visible = not shell
 	menu.visible = shell
 	if shell:
 		menu.open("")
@@ -208,7 +213,7 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build]:
+	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build, supplies]:
 		c.place()
 
 
@@ -219,6 +224,9 @@ func back() -> bool:
 		return true
 	if build.slot != "":
 		build.close()
+		return true
+	if supplies.open:
+		supplies.toggle()
 		return true
 	if mode == "ship" and ship.back():
 		return true
@@ -285,6 +293,7 @@ func refresh() -> void:
 	elif mode == "ship":
 		ship.refresh()
 	build.refresh()
+	supplies.refresh()
 	keycard.refresh()
 
 
@@ -599,7 +608,7 @@ func event(e: Dictionary) -> void:
 		"found":
 			if sim.t > 3:
 				var i: Object = sim.island(e.island)
-				toast("You found %s. %s" % [i.name, "The enemy holds it." if i.known == 1 else "It makes %s." % i.res.capitalize()], "info", i)
+				toast("You found %s. %s" % [i.name, "The enemy holds it." if i.known == 1 else "People there can join you." if i.res == "men" else "It makes %s." % SupplyRules.NAMES[i.res]], "info", i)
 		"underfire":
 			if thing and thing.side == 0:
 				map.ping(thing.x, thing.z)
@@ -635,6 +644,9 @@ func event(e: Dictionary) -> void:
 			toast(e.get("text", "%s: the %s is destroyed." % [_place_name(e), _item_name(e)]), "danger")
 		"power_out":
 			toast(e.get("text", "Too little power. The %s stops." % _item_name(e)), "warn")
+		"boat_lost":
+			var i: Object = sim.island(e.island)
+			toast("The enemy sank the supply boat of %s%s. A new one is ready in %d s." % [i.name, " with %d %s" % [int(e.load), SupplyRules.NAMES[e.good]] if e.load >= 1.0 else "", int(SupplyRules.NEXT_BOAT)], "danger", e)
 		"steel":
 			if e.get("from", "") != "ship": # the message of the work names it already
 				toast(e.get("text", "%d Steel came on board." % e.get("amount", 0.0)), "good", e if e.has("x") and e.get("from", "") != "wreck" else null)

@@ -101,7 +101,7 @@ func _fill(one: Dictionary, j: Dictionary) -> void:
 					_choice("build", item)
 		"junk":
 			sub.text = "Full of scrap"
-			_choice("clear", "", "Clear the scrap", "rests", "Old things lie here. You get some Steel." if one.get("find", "") == "" else "Between the scrap lie %s." % {"tools": "steel plates", "spares": "crates with spare parts", "drums": "full fuel drums"}.get(one.find, "useful things"))
+			_choice("clear", "", "Clear the scrap", "rests", "Old things lie here. You get some Steel." if one.get("find", "") == "" else "Between the scrap lie %s." % {"tools": "steel plates", "spares": "crates full of tools", "drums": "full fuel drums"}.get(one.find, "useful things"))
 			_later()
 		"locked":
 			sub.text = "The door is stuck"
@@ -195,7 +195,7 @@ func _work(j: Dictionary) -> void:
 		K.put(text, "The engineers work on it" if at == 0 else "It waits. %d before it" % at))
 	if ui.refit().queue.find(j) > 0:
 		_choice("first", "-", "Do this first", "arrow", "The other work waits.")
-	_choice("cancel", "-", "Cancel", "close", "You get the goods back that are not used yet." if j.steel > 0.0 or j.parts > 0.0 else "")
+	_choice("cancel", "-", "Cancel", "close", "You get the goods back that are not used yet." if j.steel > 0.0 else "")
 
 
 ## What fits here later: only names, so that the player can plan.
@@ -331,7 +331,7 @@ class Choice:
 	var words := ""
 	var why: Label
 	var flow: HFlowContainer
-	var cost := {} ## steel, parts, time -> [Label, TextureRect]
+	var cost := {} ## steel, time -> [Label, TextureRect]
 	var _flow := "-"
 
 	func build(name: String, ic: String, line: String) -> void:
@@ -342,12 +342,12 @@ class Choice:
 		var top := K.row(4, [K.grow(name_l)])
 		if do in ["build", "repair", "clear", "open"]:
 			var p := RefitRules.price(do, item)
-			for g: Array in [["steel", T.TEXT, p.steel], ["parts", T.ORANGE_HI, p.parts], ["time", T.MUTED, p.time]]:
+			for g: Array in [["steel", T.ORANGE_HI, p.steel], ["men", T.GOOD, p.men], ["time", T.MUTED, p.time]]:
 				if g[2] <= 0.0:
 					continue
 				var i := K.icon("clock" if g[0] == "time" else g[0], 15, g[1])
 				var l := K.label("%d s" % g[2] if g[0] == "time" else "%d" % g[2], 18, T.TEXT if g[0] != "time" else T.MUTED, "num")
-				i.tooltip_text = {"steel": "Steel", "parts": "Parts", "time": "Time for 2 engineers"}[g[0]]
+				i.tooltip_text = {"steel": "Steel", "men": "Manpower", "time": "Time for 2 engineers"}[g[0]]
 				top.add_child(i)
 				top.add_child(l)
 				top.add_child(K.gap(0, 4))
@@ -380,9 +380,9 @@ class Choice:
 		if do in ["build", "repair", "clear", "open"]:
 			no = RefitRules.can(ui.sim, own.slot, do, item)
 			if cost.has("steel"):
-				K.tint(cost.steel, T.TEXT if ui.refit().steel >= RefitRules.price(do, item).steel else T.DANGER)
-			if cost.has("parts"):
-				K.tint(cost.parts, T.TEXT if ui.me().parts >= RefitRules.price(do, item).parts else T.DANGER)
+				K.tint(cost.steel, T.TEXT if ui.me().steel >= RefitRules.price(do, item).steel else T.DANGER)
+			if cost.has("men"):
+				K.tint(cost.men, T.TEXT if ui.me().men >= RefitRules.price(do, item).men else T.DANGER)
 		var goods := no.begins_with("Not enough")
 		card.off = no != ""
 		card.selected = own.focus == n - 1

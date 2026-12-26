@@ -19,6 +19,7 @@ const LIST := {
 	"decoys": ["Decoys", KEY_Z, KEY_NONE],
 	"next": ["Next vehicle", KEY_TAB, KEY_NONE],
 	"home": ["Bring it home", KEY_B, KEY_NONE],
+	"supplies": ["Supplies: goods in and out", KEY_C, KEY_NONE],
 }
 ## These keep their job, so the player always finds the way out.
 const FIXED := [KEY_ESCAPE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_CTRL, KEY_META, KEY_CAPSLOCK]
@@ -26,7 +27,7 @@ const WALK := "{forward} {left} {back} {right}"
 
 ## The keys of each station: [keys, words]. For the key H and the Controls page.
 const PAGES := {
-	"all": ["Everywhere", [["{stations}", "open a station"], ["{use}", "use, or leave a station"], ["Esc", "one step back"], ["{pause}", "stop the time"], ["{decoys}", "decoys against missiles"], ["{help}", "show the keys"]]],
+	"all": ["Everywhere", [["{stations}", "open a station"], ["{use}", "use, or leave a station"], ["Esc", "one step back"], ["{pause}", "stop the time"], ["{decoys}", "decoys against missiles"], ["{supplies}", "supplies: what comes in and goes out"], ["{help}", "show the keys"]]],
 	"bridge": ["Bridge", [[WALK, "walk"], ["{run}", "walk faster"], ["Mouse", "look around"], ["{use}", "use a console, talk, build"]]],
 	"helm": ["Helm", [["{forward} {back}", "engine"], ["{left} {right}", "steer"], ["{autopilot}", "sail to the island in view"], ["Right mouse", "zoom"]]],
 	"map": ["Map", [["Click, drag", "select"], ["Right click", "give an order"], ["Shift", "add to it"], ["Two fingers", "move the map"], ["Pinch, wheel", "zoom"], ["{home}", "bring the selected units home"], ["{missile}", "missile, then click an enemy"]]],

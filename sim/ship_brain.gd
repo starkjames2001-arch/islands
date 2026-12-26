@@ -11,12 +11,12 @@ const FAR := 750.0 ## it does not go further for a wreck
 const DANGER := 420.0 ## an enemy this near to the wreck
 
 
-## Returns true when it needs Parts for the ship: then it builds no units.
+## Returns true when it saves Steel for the ship: then it builds no units.
 static func think(s: Sim) -> bool:
 	var r := s.sides[0].refit
 	if r == null:
 		return false
-	if not r.queue.is_empty(): # the new thing needs Parts as soon as the old one is gone
+	if not r.queue.is_empty(): # the new thing needs Steel as soon as the old one is gone
 		return r.queue[0].do == "clear" and r.queue[0].item != ""
 	var fight := s.t > Rules.LAST_BATTLE - 150.0 or not s.shielded(s.carrier(1)) # no time to change the gun or the engine
 	for id: String in r.slots: # what is lost comes first
@@ -36,10 +36,8 @@ static func think(s: Sim) -> bool:
 		if one.state == "ok": # something older stands there: it goes when all is ready for the new one
 			if fight:
 				continue
-			if r.steel + RefitRules.scrap(one) < d.steel + 1.0 or s.t - s.carrier(0).hurt < 30.0:
+			if s.sides[0].steel + RefitRules.scrap(one) < d.steel + 1.0 or s.t - s.carrier(0).hurt < 30.0:
 				return false
-			if s.sides[0].parts < d.parts:
-				return true
 			return _want(s, row[0], "clear", "")
 		if row[1] == "plates" and RefitRules.can(s, "hull", "build", "armour") == "":
 			return _want(s, "hull", "build", "armour")
@@ -49,7 +47,7 @@ static func think(s: Sim) -> bool:
 
 static func _want(s: Sim, slot: String, do: String, item: String) -> bool:
 	var no := RefitRules.order(s, slot, do, item)
-	return no == "Not enough Parts."
+	return no == "Not enough Steel."
 
 
 ## A wreck that is worth the way now, or {}.

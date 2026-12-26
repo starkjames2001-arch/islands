@@ -4,7 +4,7 @@ extends Control
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
-const ORDER := ["carrier", "tank", "robots", "gunboat", "striker", "scout", "lifter", "barge"]
+const ORDER := ["carrier", "tank", "robots", "gunboat", "striker", "scout", "lifter"]
 
 var ui: Ui
 var flow: HFlowContainer

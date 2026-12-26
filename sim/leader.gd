@@ -179,7 +179,7 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 		var foe := threat(s, one)
 		if tanks < 1 or power < foe.sum * need:
 			continue
-		var value: float = one.dist_xz(x, z) * 0.005 + foe.sum - (1.5 if one.res == "parts" else 0.0)
+		var value: float = one.dist_xz(x, z) * 0.005 + foe.sum - (1.5 if one.res == "steel" else 1.0 if one.res == "men" else 0.0)
 		if value < score:
 			score = value
 			best = one

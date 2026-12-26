@@ -191,7 +191,9 @@ static func kill(s: Sim, e: Ent) -> void:
 			at.pads[e.pad].b = 0
 		return
 	s.leave(e)
-	if e.type != "robot":
+	if e.type == "barge":
+		SupplyRules.boat_lost(s, e)
+	elif e.type != "robot":
 		s.sides[e.side].lost += 1
 	if e.type == "carrier":
 		s.over = {"win": e.side == 1, "t": s.t}

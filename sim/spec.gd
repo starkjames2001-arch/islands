@@ -8,7 +8,8 @@ const TANKS_AIR := 1.3 ## filled from the fuel tanks of the ship
 
 var name := ""
 var low_name := "" ## for the middle of a sentence
-var parts := 0.0
+var steel := 0.0
+var men := 0.0 ## people in it
 var fuel := 0.0
 var time := 0.0
 var hp := 0.0
@@ -57,7 +58,7 @@ static func _make(type: String, kit: String, long_air: bool, more_air: bool) -> 
 		only = extra.get("only", "")
 	if type == "carrier":
 		numbers.merge(Rules.SHIP_GUNS[kit], true)
-	for key: String in ["parts", "fuel", "time", "hp", "speed", "water", "range", "dmg", "reload", "r", "sight", "air", "turn", "ammo", "far", "salvo"]:
+	for key: String in ["steel", "men", "fuel", "time", "hp", "speed", "water", "range", "dmg", "reload", "r", "sight", "air", "turn", "ammo", "far", "salvo"]:
 		if numbers.has(key):
 			out.set(key, numbers[key])
 	if long_air:

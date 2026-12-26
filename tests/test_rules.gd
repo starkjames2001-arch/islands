@@ -34,9 +34,8 @@ func test_same_weather_as_browser() -> void:
 func test_start() -> void:
 	var s := Sim.new("normal", 7)
 	t.same(s.islands.size(), 12, "islands")
-	t.same(s.count(0), 6, "own units")
+	t.same(s.count(0), 5, "own units")
 	t.same(s.count(0, "robots"), 1, "robot tanks")
-	t.same(s.cap(0), 20, "limit")
 	t.same(s.carrier(0).bay.size(), 4, "in the bay")
 	t.check(s.shielded(s.carrier(1)), "the enemy carrier has a shield")
 	t.same(s.leaders.size(), 1, "the side of the player has no leader")
@@ -62,15 +61,15 @@ func test_train_and_cancel() -> void:
 	var s: Sim = t.quiet()
 	var c := s.carrier(0)
 	t.same(s.train(c, "tank"), "", "train")
-	t.near(s.sides[0].parts, 494.0, 0.001, "price")
+	t.near(s.sides[0].steel, 494.0, 0.001, "price")
 	t.same(s.cancel(c, 0), "", "cancel")
-	t.near(s.sides[0].parts, 500.0, 0.001, "money back")
+	t.near(s.sides[0].steel, 500.0, 0.001, "money back")
 	s.train(c, "tank")
 	t.run(s, 9.5)
 	t.same(c.bay.size(), 5, "the tank is in the bay")
-	s.sides[0].parts = 1.0
-	t.same(s.train(c, "tank"), "You need 6 Parts.", "no parts")
-	s.sides[0].parts = 500.0
+	s.sides[0].steel = 1.0
+	t.same(s.train(c, "tank"), "You need 6 Steel.", "no steel")
+	s.sides[0].steel = 500.0
 	for i in 6:
 		s.train(c, "missile")
 	t.same(s.train(c, "tank"), "", "4 missiles are the limit")
@@ -79,15 +78,24 @@ func test_train_and_cancel() -> void:
 	t.same(s.train(factory, "scout"), "Only the carrier builds aircraft.", "no planes in a factory")
 
 
-func test_unit_limit() -> void:
+func test_manpower() -> void:
 	var s: Sim = t.quiet()
-	for i in 14:
+	var c := s.carrier(0)
+	s.sides[0].men = 4.0
+	t.same(s.train(c, "tank"), "", "a tank")
+	t.near(s.sides[0].men, 1.0, 0.001, "3 people")
+	t.same(s.train(c, "tank"), "You need 3 Manpower.", "nobody is left")
+	t.same(s.train(c, "scout"), "", "one person can fly")
+	s.cancel(c, 0)
+	t.near(s.sides[0].men, 3.0, 0.001, "the people of the tank are back")
+	var camp := s.island("saltmarsh")
+	camp.owner = 0
+	s.place("pump", 0, camp, 0, true)
+	t.run(s, 180.0)
+	t.check(s.sides[0].men > 3.0 + 6.0 + 4.0, "people came by boat: %.1f" % s.sides[0].men)
+	for i in SupplyRules.MOST:
 		s.add_unit("tank", 0, 200.0 + i * 9.0, 700.0, 0.0)
-	t.same(s.train(s.carrier(0), "tank"), "Unit limit. Each farm feeds 6 more units.", "limit")
-	var farm := s.island("saltmarsh")
-	farm.owner = 0
-	s.place("pump", 0, farm, 0, true)
-	t.same(s.cap(0), 26, "a farm gives 6 more")
+	t.check(s.train(c, "tank").contains("more than"), "limit")
 
 
 func test_kits_and_power() -> void:

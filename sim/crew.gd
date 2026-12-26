@@ -90,7 +90,7 @@ const FIRE_LIFE := 90.0 ## after this time nothing is left to burn
 const BAD := 50.0 ## a system with less health comes before the building site
 
 const HIRE_TIME := 60.0
-const HIRE_FOOD := 180.0 ## for this time a hired person takes the Food of one unit
+const HIRE_MEN := 1.0 ## Manpower for a new person
 
 
 # ---------- the start ----------
@@ -278,26 +278,19 @@ static func missing(crew: ShipCrew, job: String) -> int:
 	return n
 
 
-## A new person for a dead one. It eats the Food of one unit for some time. Pilots and soldiers do not:
-## the unit that was lost with them left its Food.
+## A new person for a dead one: 1 Manpower.
 static func hire(s: Sim, job: String) -> String:
 	var crew := s.sides[0].crew
 	if not JOBS.has(job) or missing(crew, job) == 0:
 		return "Nobody is missing there."
-	if s.count(0) + s.queued(0) >= s.cap(0):
-		return "No Food for a new person. Each farm feeds 6 more."
+	if s.sides[0].men < HIRE_MEN:
+		return "You need 1 Manpower."
 	for p in crew.people:
 		if p.job == job and not p.alive() and p.relief == 0.0:
 			p.relief = s.t + HIRE_TIME
-			if job not in RIDE:
-				crew.meals.append(s.t + HIRE_FOOD)
+			s.sides[0].men -= HIRE_MEN
 			break
 	return ""
-
-
-## Places in the unit limit that hired people take now.
-static func eats(s: Sim, side: int) -> int:
-	return s.sides[side].crew.meals.size() if s.sides[side].crew != null else 0
 
 
 ## A pilot or a soldier goes with this unit. 0 = back to the normal work.
@@ -571,8 +564,6 @@ static func _watch_target(s: Sim, crew: ShipCrew, c: Ent) -> void:
 static func _think(s: Sim, crew: ShipCrew) -> void:
 	var c := s.carrier(0)
 	crew.alarm = s.t - c.hurt < ALARM or c.aim != 0 or c.hand != null
-	if not crew.meals.is_empty():
-		crew.meals = crew.meals.filter(func(until: float) -> bool: return until > s.t)
 	var free := {}
 	for job: String in JOBS:
 		free[job] = [] as Array[Person]

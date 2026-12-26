@@ -27,7 +27,7 @@ func _ready() -> void:
 		people._rng.seed = 4
 		sim = Sim.new("easy", 7)
 		sim.brains.clear()
-		sim.sides[0].parts = 500.0
+		sim.sides[0].steel = 500.0
 		people.clock = 0.0
 		people.setup(sim)
 		if v == "cost":

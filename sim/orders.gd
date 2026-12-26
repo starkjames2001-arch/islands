@@ -37,6 +37,8 @@ static func give_one(s: Sim, u: Ent, o: Dictionary, add := false) -> String:
 	if o.has("x"):
 		o.x = clampf(o.x, 4.0, Rules.MAP_W - 4.0)
 		o.z = clampf(o.z, 4.0, Rules.MAP_H - 4.0)
+	if u.type == "barge": # it works alone
+		return NO_UNIT
 	if o.t == "attack":
 		var e := s.ent(o.target)
 		if u.base.dmg <= 0.0 or e == null or not Combat.can_hit(u, e):
@@ -277,8 +279,10 @@ static func _plan(s: Sim, u: Ent, x: float, z: float, target: Ent, take: Island,
 		if target == s.carrier(u.side):
 			if u == target:
 				return {"why": "The ship is already here."}
-			return {"t": "idle"} if u.type == "barge" else {"t": "board"}
+			return {"t": "board"} if u.type != "barge" else {"why": "A supply boat has no gun. It works alone."}
 		if target.side == u.side:
+			if target.type == "barge" and u.type == "gunboat":
+				return {"t": "escort", "island": target.task_isle}
 			if u.type == "lifter" and target.type == "tank":
 				return _plan_fetch(u, target)
 			target = null
@@ -292,9 +296,7 @@ static func _plan(s: Sim, u: Ent, x: float, z: float, target: Ent, take: Island,
 		"lifter":
 			return _plan_lifter(s, u, x, z, take)
 		"barge":
-			if target != null or take != null:
-				return {"why": "A barge has no gun. It carries goods alone."}
-			return _near({"t": "move", "x": x, "z": z}, k)
+			return {"why": "A supply boat has no gun. It works alone."}
 	return _plan_ground(s, u, x, z, target, take, k)
 
 
@@ -415,9 +417,9 @@ static func build(s: Sim, side: int, at: Island, type: String) -> String:
 		return "%s is full." % at.name
 	if s.siege(at, side):
 		return "You cannot build there. Enemies are too near."
-	var price := Spec.of(type).parts
-	if s.sides[side].parts < price:
-		return "You need %d Parts." % price
+	var price := Spec.of(type).steel
+	if s.sides[side].steel < price:
+		return "You need %d Steel." % price
 	return "" if s.place(type, side, at, pad) != null else "You cannot build there."
 
 

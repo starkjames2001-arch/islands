@@ -9,7 +9,7 @@ There is never room for everything, and everything has a cost.
 - 12 places (`SLOTS`), each of one kind: room, bay (main deck), engine, gun, mount, hull. 18 things to build (`ITEMS`).
 - States of a place: `empty`, `junk` (rests), `locked`, `build`, `ok`, `wreck`. See `ShipRefit`.
 - Orders: `RefitRules.can / order / cancel / hurry / switch`. Questions: `has`, `works`, `stats` (also "as if this stood there"), `price`.
-- **Steel** is only for the ship. It comes from rests on board, from each island that is taken, from islands with Parts, and from wrecks at sea (sail near one).
+- **Steel** builds everything: units, buildings and the ship. For the ship it also comes from rests on board, from each island that is taken, and from wrecks at sea (sail near one). The steady income is in `docs/SUPPLIES.md`.
 - **Engineers build it.** The first job in the queue is in work. They walk to the place (`SLOTS.place`), carry steel and weld. Fires and heavy damage come first.
 - **Weight:** more than the engine can push (`LIFT`) makes the ship slower. **Power:** equipment takes units from the 8 of the ship; a generator gives more. When there is too little, the last thing that was switched on stops. **People:** a thing without its people works at half. **Fuel:** engines, generator and smelter burn it.
 - **Damage:** a hit on a system also hits the things with this `part`. At 0 health a thing is a `wreck`. Repair it for half the price, or clear it and build something else. A magazine explodes, fuel tanks burn.
@@ -21,23 +21,21 @@ There is never room for everything, and everything has a cost.
 - **Power.** The four systems use the same units. A new thing takes its units from the system that has the most (the last unit of a system stays; the engine gives last). `Ent.power_max` = units that the systems may use now. Too little: the newest things stop (`stop` = "power") and come back alone when units are free.
 - **Fuel.** Each running thing burns its `fuel` all the time. At 0: `stop` = "fuel". They start again at 2 Fuel. The large engine then pushes like the old one.
 - **People.** The guns and the engine get their people first (`RefitRules.FIRST`). A thing with too few people works at half (`manned` false). Hurt people and people out there do not count.
-- **Bunks:** 4 people come one time, `crew.people` is then 28 long. Without working bunks everybody works at 88% (`crew.tired`).
+- **Bunks:** 4 people come one time (they cost 4 Manpower), `crew.people` is then 28 long. Without working bunks everybody works at 88% (`crew.tired`).
 - **Deck gun.** `Ent.gun` is a key of `Rules.SHIP_GUNS` ("" = enemy, "none" = no gun). All numbers are in `c.spec`: range, dmg, reload, `far` (reach by hand and at far targets), `salvo`. `Ent.kit` of a carrier stays "".
 - **Damage.** Each hit on a system also hits one thing with the same `part`. A torpedo hits the thing that is nearest to its place (`ShipSlots.AT`). A hit below 200 takes at most 60 health. Plates wear off. Guns and engines take 70%.
 - **Finds.** Behind a stuck door are always rests, and sometimes a find (`FINDS`). The goods come when the rests are cleared.
 
 | Steel from | How much |
 |---|---|
-| start | 18 |
 | rests | 5 for each place |
 | something that works / a wreck on board, taken apart | 60% / 30% of its price |
 | an island, the first time, by level 1 2 3 | 5, 8, 12 |
-| each Parts island with a pump | 0.6 each minute |
-| smelter | 4 each minute |
-| 7 wrecks at sea (`Rules.WRECKS`) | 10 to 24, and Parts |
-| enemy gunboat / barge that sinks within 230 m of the ship | 2 / 1 |
+| smelter | 6 each minute |
+| 7 wrecks at sea (`Rules.WRECKS`) | see `Rules.WRECKS` |
+| enemy gunboat / supply boat that sinks within 230 m of the ship | 2 / 1 |
 
-`Sim.wrecks`: Array of {id, name, x, z, steel, parts, found: 0 to 1 = empty, known: draw it on the map}. The ship must be within 70 m and slower than 5 m/s for 12 s.
+`Sim.wrecks`: Array of {id, name, x, z, steel, found: 0 to 1 = empty, known: draw it on the map}. The ship must be within 70 m and slower than 5 m/s for 12 s.
 
 ### Functions and fields for screens and models
 ```
@@ -63,7 +61,7 @@ All have `text`: a finished sentence for the player. No `say` comes with them. A
 |---|---|
 | `refit` | slot, do, item: a job is done |
 | `refit_lost` | slot, item: destroyed. A magazine or tanks also start a `fire` |
-| `steel` | amount, from: ship, island, wreck, sunk. More: slot / island / id, parts / x, z |
+| `steel` | amount, from: ship, island, wreck, sunk. More: slot / island / id / x, z |
 | `wreck_found` | id, x, z: a wreck at sea is on the map now |
 | `power_out` | slot, item: it stops because of too little power |
 

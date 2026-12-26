@@ -4,7 +4,7 @@ extends Control
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
-const BUILD := ["tank", "gunboat", "barge", "scout", "striker", "lifter", "missile"]
+const BUILD := ["tank", "gunboat", "scout", "striker", "lifter", "missile"]
 
 var ui: Ui
 var left: PanelContainer
@@ -61,10 +61,10 @@ func _card(t: String) -> UiCard:
 	var d: Dictionary = Rules.UNITS[t]
 	var cost := K.row(4)
 	var nums := {}
-	for r in ["parts", "fuel"]:
+	for r in ["steel", "men", "fuel"]:
 		if d[r] > 0:
 			var n := K.label(str(int(d[r])), 18, T.TEXT, "num")
-			cost.add_child(K.icon(r, 15, T.ORANGE_HI if r == "parts" else Color("e8c25a")))
+			cost.add_child(K.icon(r, 15, T.ORANGE_HI if r == "steel" else T.GOOD if r == "men" else Color("e8c25a")))
 			cost.add_child(n)
 			cost.add_child(K.gap(0, 3))
 			nums[r] = n
@@ -208,7 +208,7 @@ func _board(c: Ent) -> void:
 	K.clear(board_box)
 	if n.is_empty():
 		board_box.add_child(K.label("Nothing. New units stay here until you send them.", 16, T.MUTED))
-	for k in ["tank", "robots", "gunboat", "striker", "scout", "lifter", "barge"]:
+	for k in ["tank", "robots", "gunboat", "striker", "scout", "lifter"]:
 		if not n.has(k):
 			continue
 		var name: String = "Robot tank" if k == "robots" else Rules.UNITS[k].name
