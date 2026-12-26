@@ -16,6 +16,7 @@ func _ready() -> void:
 	add_child(g)
 	await get_tree().process_frame
 	g.start("easy")
+	g.ui.opening.close() # it stops the time
 	var s := g.sim
 	var rebuilt := 0
 	var moves := 0
