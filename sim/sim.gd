@@ -241,10 +241,10 @@ func has_pump(place: Island) -> bool:
 	return false
 
 
-## Enemies with guns are near. Nobody can build in a battle.
+## Enemy tanks are on the island or at its coast. Nobody can build in a battle. A boat out at sea does not stop the work.
 func siege(place: Island, side: int) -> bool:
 	for u in units:
-		if u.side == side or u.base.dmg <= 0.0 or u.flies or u.type == "carrier":
+		if u.side == side or u.type != "tank" or u.base.dmg <= 0.0:
 			continue
 		if place.dist_to(u) < place.r + 25.0:
 			return true

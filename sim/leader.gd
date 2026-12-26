@@ -186,6 +186,8 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 	for one in s.islands:
 		if one.owner == side or _avoid.get(one.id, 0.0) > s.t:
 			continue
+		if side == 1 and one.owner == 0 and _too_soon(s, one):
+			continue
 		var foe := threat(s, one)
 		if tanks < 1 or power < foe.sum * need:
 			continue
@@ -201,6 +203,11 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 	_start = s.t
 	_say(s, "I go to %s." % best.name, best)
 	return true
+
+
+## The enemy leaves the player some time: at the start of the war, and after each island that he takes. A counter-attack comes later.
+static func _too_soon(s: Sim, one: Island) -> bool:
+	return s.t < s.numbers.first or s.t < one.taken + s.numbers.grace
 
 
 func _worth(s: Sim, one: Island) -> float:

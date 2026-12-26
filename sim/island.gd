@@ -17,6 +17,7 @@ var prize := {} ## empty, or a row of Rules.PRIZES
 var owner := -1 ## -1 = nobody
 var known = null ## null = the player has not seen it, or the owner that the player saw last
 var seen_t := -999.0
+var taken := -999.0 ## when this owner took it
 var cap := 0.0 ## 0 to 1 while somebody takes it
 var cap_side := -1
 var contest := false ## tanks are here, but gun towers still stop them

@@ -252,6 +252,7 @@ static func _change_owner(s: Sim, one: Island, side: int) -> void:
 	var old := one.owner
 	var guns := 0
 	one.owner = side
+	one.taken = s.t
 	one.cap = 0.0
 	one.cap_side = -1
 	for b: Ent in one.buildings.duplicate():

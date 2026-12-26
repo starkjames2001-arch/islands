@@ -112,12 +112,13 @@ func test_site_save() -> void:
 
 
 func test_site_computer_digs() -> void:
-	var s := Sim.new("normal", 77, true)
 	var seen := {}
-	while s.over == null and s.t < 1500.0 and seen.size() < 4:
-		s.step()
-		s.events.clear()
-		for b in s.buildings:
-			if b.type in ["trench", "house"]:
-				seen["%s %d" % [b.type, b.side]] = true
+	for number in [77, 154, 231]: # not each war gives both sides time for all of it
+		var s := Sim.new("normal", number, true)
+		while s.over == null and s.t < 1500.0 and seen.size() < 4:
+			s.step()
+			s.events.clear()
+			for b in s.buildings:
+				if b.type in ["trench", "house"]:
+					seen["%s %d" % [b.type, b.side]] = true
 	t.same(seen.size(), 4, "both sides dig trenches and build houses: %s" % [seen.keys()])

@@ -160,4 +160,4 @@ The ways of the crew are the same in all states. Everything of a place stays in 
 ## Screen
 Station 8, "Ship": the ship from the side with its 12 places, the choice with prices and effects before you pay, the queue, and the totals of weight, power (who uses it), people and Fuel. While the pointer is on a choice, the totals show the ship with it.
 
-Names of the places (one name everywhere): Left room, Right room, Back left bay, Back right bay, Front left bay, Front right bay, Engine bed, Front gun, Bow deck, Flight deck side, Bridge roof, Hull sides. Left and right as seen by somebody who looks to the front.
+Names of the places (one name everywhere): Left room, Right room, Back left bay, Back right bay, Front left bay, Front right bay, Engine bed, Deck gun, Bow deck, Flight deck side, Bridge roof, Hull sides. Left and right as seen by somebody who looks to the front.

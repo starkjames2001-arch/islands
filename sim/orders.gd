@@ -415,7 +415,7 @@ static func why_no_build(s: Sim, side: int, at: Island, type: String) -> String:
 	if why != "":
 		return why
 	if s.siege(at, side):
-		return "You cannot build there. Enemies are too near."
+		return "Enemy tanks are too near. Shoot them first."
 	var d := Spec.of(type)
 	if s.sides[side].steel < d.steel:
 		return "You need %d Steel." % d.steel

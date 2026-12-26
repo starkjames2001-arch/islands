@@ -9,6 +9,7 @@ const WIDE := 344.0
 var ui: Ui
 var panel: PanelContainer
 var box: VBoxContainer
+var scroll: ScrollContainer
 var live: Array[Callable] = [] ## each one refreshes a part of the card
 var _key := ""
 var _tip := Callable() ## while the pointer is on a job or a building: gives [text, color] for the line under the jobs
@@ -31,6 +32,18 @@ func place() -> void:
 	panel.offset_left = -T.EDGE
 	panel.offset_top = T.u(T.TOP) + 12
 	panel.offset_bottom = panel.offset_top
+	fit()
+
+
+## The card ends above the stations. With large text its content scrolls.
+func fit() -> void:
+	if ui == null or not is_instance_valid(scroll):
+		return
+	var room := size.y - panel.offset_top - ui.strip.height() - T.EDGE - 40.0
+	var need := box.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = minf(need, maxf(160.0, room))
+	if panel.size.y != panel.get_combined_minimum_size().y:
+		panel.reset_size()
 
 
 func refresh() -> void:
@@ -52,6 +65,7 @@ func refresh() -> void:
 		_fill()
 	for f in live:
 		f.call()
+	fit()
 
 
 func _fill() -> void:
@@ -62,7 +76,8 @@ func _fill() -> void:
 	if _key == "":
 		return
 	box = K.col(10)
-	panel.add_child(box)
+	scroll = K.scroll(box)
+	panel.add_child(scroll)
 	if ui.sel.size():
 		_units()
 	else:

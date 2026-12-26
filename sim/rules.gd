@@ -136,14 +136,14 @@ const PRIZES := {
 }
 
 ## The enemy commander.
-## trickle: free income. pace: seconds between two build orders. grab: when it goes for empty islands.
+## grace: seconds before it attacks an island that the player has just taken. trickle: free income. pace: seconds between two build orders. grab: when it goes for empty islands.
 ## first, wave, need: attacks on islands. max: number of units.
 ## hunt, pack: first attack on the carrier of the player, with this many units. salvo: cruise missiles at one time.
 ## gun: damage of the gun of the enemy carrier.
 const LEVELS := {
-	"easy": {"trickle": 0.5, "wave": 200.0, "first": 540.0, "need": 1.5, "pace": 19.0, "grab": 300.0, "max": 17.0, "hunt": 900.0, "pack": 3, "salvo": 1, "gun": 0.55},
-	"normal": {"trickle": 0.85, "wave": 130.0, "first": 400.0, "need": 1.35, "pace": 11.5, "grab": 180.0, "max": 22.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.75},
-	"hard": {"trickle": 0.9, "wave": 95.0, "first": 280.0, "need": 1.2, "pace": 8.0, "grab": 125.0, "max": 30.0, "hunt": 480.0, "pack": 5, "salvo": 3, "gun": 1.1},
+	"easy": {"grace": 300.0, "trickle": 0.5, "wave": 200.0, "first": 540.0, "need": 1.5, "pace": 19.0, "grab": 300.0, "max": 17.0, "hunt": 900.0, "pack": 3, "salvo": 1, "gun": 0.55},
+	"normal": {"grace": 180.0, "trickle": 0.85, "wave": 130.0, "first": 400.0, "need": 1.35, "pace": 11.5, "grab": 180.0, "max": 22.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.75},
+	"hard": {"grace": 80.0, "trickle": 0.9, "wave": 95.0, "first": 280.0, "need": 1.2, "pace": 8.0, "grab": 125.0, "max": 30.0, "hunt": 480.0, "pack": 5, "salvo": 3, "gun": 1.1},
 }
 ## The deck guns. "" is the gun of the enemy carrier. far, salvo: reach and damage by hand and at a far target (SpotRules).
 const SHIP_GUNS := {

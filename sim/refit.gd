@@ -13,7 +13,7 @@ const SLOTS := {
 	"fore_port": {"name": "Front left bay", "kind": "bay", "place": "main_deck", "part": "guns", "start": ["locked", ""]},
 	"fore_star": {"name": "Front right bay", "kind": "bay", "place": "main_deck", "part": "guns", "start": ["empty", ""]},
 	"engine": {"name": "Engine bed", "kind": "engine", "place": "engine_room", "part": "engine", "start": ["ok", "old_engine"]},
-	"bow_gun": {"name": "Front gun", "kind": "gun", "place": "bow", "part": "guns", "start": ["ok", "light_gun"]},
+	"bow_gun": {"name": "Deck gun", "kind": "gun", "place": "bow", "part": "guns", "start": ["ok", "light_gun"]},
 	"bow_mount": {"name": "Bow deck", "kind": "mount", "place": "bow", "part": "guns", "start": ["empty", ""]},
 	"deck_mount": {"name": "Flight deck side", "kind": "mount", "place": "deck", "part": "guns", "start": ["empty", ""]},
 	"roof_mount": {"name": "Bridge roof", "kind": "mount", "place": "bridge", "part": "radar", "start": ["ok", "flak"]},

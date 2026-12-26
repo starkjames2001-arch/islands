@@ -10,7 +10,7 @@ const DOOR_OUT := 26.0 ## a unit that leaves by a side door is free at this dist
 const DOOR_IN := 9.5 ## a unit that comes in is inside here
 const RAMP_SPEED := 12.0
 const DOCK_REACH := 40.0 ## a unit this near can drive into the carrier
-const NO_GUN := "The ship has no deck gun. Build one at the place Front gun."
+const NO_GUN := "The ship has no deck gun. Build one at the place Deck gun, on the bow."
 const POWER_RATE := {
 	"engine": [0.15, 0.7, 1.0, 1.18, 1.35],
 	"radar": [90.0, 200.0, 300.0, 400.0, 500.0],
