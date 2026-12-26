@@ -2,26 +2,37 @@ class_name ShipBrain
 extends RefCounted
 ## How the computer builds the ship when it plays the side of the player: only for tests, and to see if the prices are right.
 
-## In this order. It waits for the Steel of the first one that is possible. [place, thing] or [place, "mark", upgrade].
+## The equipment, in this order. It waits for the Steel of the first one that is possible.
 const PLANS := {
 	"none": [
 		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["deck_mount", "launcher"], ["star_room", "workshop"], ["hull", "plates"], ["aft_star", "generator"],
-		["bow_gun", "heavy_gun"], ["engine", "big_engine"], ["fore_star", "magazine"], ["aft_port", "stores"], ["fore_port", "bunks"], ["hull", "armour"], # when the plates are gone, see below
+		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["aft_port", "stores"], ["fore_port", "bunks"], ["hull", "armour"], # when the plates are gone, see below
 	],
 	"gun": [
-		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["deck_mount", "launcher"], ["star_room", "workshop"], ["hull", "plates"], ["aft_star", "generator"],
-		["bow_gun", "heavy_gun"], ["bow_gun", "mark", "twin_gun"], ["star_room", "mark", "shell_shop"], ["engine", "big_engine"], ["engine", "mark", "race_engine"],
-		["fore_star", "magazine"], ["fore_port", "bunks"], ["aft_port", "stores"], ["aft_port", "mark", "assembly"], ["hull", "armour"],
+		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["star_room", "workshop"], ["deck_mount", "mast"], ["hull", "plates"], ["aft_star", "generator"],
+		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["fore_port", "bunks"], ["aft_port", "stores"], ["hull", "armour"],
 	],
 	"plane": [
-		["port_room", "sick_bay"], ["aft_port", "stores"], ["deck_mount", "launcher"], ["aft_port", "mark", "flight_store"], ["bow_mount", "mast"], ["star_room", "workshop"], ["hull", "plates"], ["aft_star", "generator"],
-		["bow_mount", "mark", "search_radar"], ["bow_gun", "heavy_gun"], ["bow_gun", "mark", "long_gun"], ["engine", "big_engine"], ["fore_star", "tanks"], ["fore_star", "mark", "plane_tanks"], ["fore_port", "bunks"], ["hull", "armour"],
+		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["aft_port", "stores"], ["deck_mount", "mast"], ["star_room", "workshop"], ["hull", "plates"], ["fore_star", "stores"], ["aft_star", "generator"],
+		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_port", "tanks"], ["hull", "armour"],
 	],
 	"yard": [
-		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["star_room", "workshop"], ["star_room", "mark", "dock_shop"], ["deck_mount", "launcher"], ["aft_port", "stores"], ["aft_port", "mark", "assembly"], ["hull", "plates"], ["aft_star", "generator"],
-		["bow_gun", "heavy_gun"], ["engine", "big_engine"], ["engine", "mark", "tug_engine"], ["fore_star", "tanks"], ["fore_star", "mark", "ship_tanks"], ["fore_port", "bunks"], ["hull", "armour"],
+		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["star_room", "workshop"], ["deck_mount", "launcher"], ["hull", "plates"], ["aft_port", "stores"], ["aft_star", "generator"],
+		["engine", "big_engine"], ["fore_star", "stores"], ["bow_gun", "heavy_gun"], ["fore_port", "bunks"], ["hull", "armour"],
 	],
 }
+## The upgrades of each plan, the best first. It buys them with Steel that it does not need for units.
+const MARKS := {
+	"none": [],
+	"gun": ["shell_shop", "twin_gun", "gun_radar", "race_engine"],
+	"plane": ["flight_store", "search_radar", "plane_tanks", "long_gun"],
+	"yard": ["dock_shop", "assembly", "tug_engine", "ship_tanks"],
+}
+const PLANES := 6 ## attack planes of a plane ship
+const SPARE_STEEL := 14.0 ## stays after an upgrade
+## Who gets the next unit of power, after one for each system.
+const POWER_FIGHT := ["guns", "engine", "guns", "repair", "guns", "repair", "repair", "engine", "radar", "radar", "engine", "radar"]
+const POWER_CALM := ["engine", "repair", "guns", "radar", "repair", "guns", "repair", "radar", "engine", "guns", "radar", "engine"]
 const TEACH := {"gunner": ["soldier", "pilot"], "engineer": ["soldier", "pilot"], "deck": ["soldier"]} ## who learns the job that is short
 const SPARE := {"soldier": 5, "pilot": 3} ## so many stay
 const FAR := 750.0 ## it does not go further for a wreck
@@ -34,18 +45,19 @@ static func think(s: Sim) -> bool:
 	if r == null:
 		return false
 	_teach(s)
+	_power(s)
+	_fire_far(s)
+	_use_role(s)
 	if not r.queue.is_empty(): # the new thing needs Steel as soon as the old one is gone
 		return r.queue[0].do == "clear" and r.queue[0].item != ""
 	var fight := s.t > Rules.LAST_BATTLE - 150.0 or not s.shielded(s.carrier(1)) # no time to change the gun or the engine
 	for id: String in r.slots: # what is lost comes first
 		if r.slots[id].state == "wreck":
 			return _want(s, id, "repair", "")
+	if _upgrade(s, fight):
+		return false
 	for row: Array in PLANS[plan_of(s)]:
 		var one: Dictionary = r.slots[row[0]]
-		if row[1] == "mark":
-			if one.item != RefitRules.MARKS[row[2]].item or one.state != "ok" or one.mark == row[2] or fight and one.item in ["heavy_gun", "big_engine"]:
-				continue
-			return _want(s, row[0], "mark", row[2])
 		if one.state == "ok" and (one.item == row[1] or one.item == "armour"):
 			continue
 		if one.state == "locked":
@@ -55,13 +67,15 @@ static func think(s: Sim) -> bool:
 		var d: Dictionary = RefitRules.ITEMS[row[1]]
 		if d.needs != "" and not s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == d.needs):
 			continue
+		if row[1] == "armour" and RefitRules.stats(s, "hull", "armour").speed < 0.6:
+			continue
 		if one.state == "ok": # something older stands there: it goes when all is ready for the new one
 			if fight:
 				continue
 			if s.sides[0].steel + RefitRules.scrap(one) < d.steel + 1.0 or s.t - s.carrier(0).hurt < 30.0:
 				return false
 			return _want(s, row[0], "clear", "")
-		if row[1] == "plates" and RefitRules.can(s, "hull", "build", "armour") == "":
+		if row[1] == "plates" and RefitRules.stats(s, "hull", "armour").speed >= 0.6 and RefitRules.can(s, "hull", "build", "armour") == "":
 			return _want(s, "hull", "build", "armour")
 		return _want(s, row[0], "build", row[1])
 	return false
@@ -71,6 +85,81 @@ static func think(s: Sim) -> bool:
 static func plan_of(s: Sim) -> String:
 	var plan := s.sides[0].refit.plan
 	return plan if PLANS.has(plan) else RefitRules.ROLES.keys()[absi(hash(s._sky)) % RefitRules.ROLES.size()]
+
+
+## Returns true when the engineers got a new upgrade to do.
+static func _upgrade(s: Sim, fight: bool) -> bool:
+	var slots := s.sides[0].refit.slots
+	for key: String in MARKS[plan_of(s)]:
+		var item: String = RefitRules.MARKS[key].item
+		if fight and item in ["heavy_gun", "big_engine"]:
+			continue
+		for id: String in slots:
+			if slots[id].item != item or slots[id].state != "ok" or slots[id].mark == key:
+				continue
+			if s.sides[0].steel >= RefitRules.price("mark", key, slots[id]).steel + SPARE_STEEL and RefitRules.order(s, id, "mark", key) == "":
+				return true
+	return false
+
+
+## The systems share their power like a careful player does it.
+static func _power(s: Sim) -> void:
+	var c := s.carrier(0)
+	var left: int = c.power_max - c.sys.size()
+	for id: String in RefitRules.SLOTS: # equipment that stopped gets its units back
+		var one: Dictionary = s.sides[0].refit.slots[id]
+		if one.stop == "power" and one.state == "ok":
+			left -= int(RefitRules._num("power", one.item, one.mark))
+	if left < 0:
+		return
+	var now := {}
+	for key: String in c.sys:
+		now[key] = 1
+	for key: String in POWER_FIGHT if s.t - c.hurt < 20.0 or c.aim != 0 or s.last_battle else POWER_CALM:
+		if left > 0 and now[key] < 4:
+			now[key] += 1
+			left -= 1
+	for key: String in c.sys:
+		c.sys[key].power = now[key]
+
+
+## Salvos at far targets that somebody sees, like a player does it on the map.
+static func _fire_far(s: Sim) -> void:
+	var c := s.carrier(0)
+	if c.gun_load > 0.0 or c.aim != 0 or c.gun == "none" or not s.salvo.is_empty():
+		return
+	var best: Ent = null
+	for e in SpotRules.ground_foes(s, 0):
+		if e.type in ["carrier", "tower", "flak", "gunboat", "tank"] and c.dist_to(e) < c.spec.far and not s.shielded(e) and s.seen(0, e) \
+				and (best == null or (e.type == "carrier") > (best.type == "carrier") or best.type != "carrier" and c.dist_to(e) < c.dist_to(best)):
+			best = e
+	if best != null:
+		s.spot_fire(0, best.id)
+
+
+## A plane ship has more attack planes and sends them again as soon as they are ready. A yard ship keeps its queue full.
+static func _use_role(s: Sim) -> void:
+	var c := s.carrier(0)
+	var plan := plan_of(s)
+	var me := s.sides[0]
+	if plan == "yard" and s.sides[0].refit.role == "yard" and c.queue.size() < 2 and me.steel > 20.0 and s.count(0) < SupplyRules.MOST - 8:
+		s.train(c, "gunboat" if s.count(0, "gunboat") * 2 < s.count(0, "tank") else "tank")
+	if plan != "plane" or RefitRules.count(s.sides[0].refit, "stores") == 0:
+		return
+	if s.count(0, "striker") + c.queue.filter(func(q: Dictionary) -> bool: return q.type == "striker").size() < PLANES and c.queue.size() < 2 and me.steel > 16.0:
+		s.train(c, "striker")
+	var ready: Array = s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "striker" and u.deck and u.ph == "" and u.order.t == "idle" and u.ammo >= u.spec.ammo)
+	if ready.size() < 2:
+		return
+	var best: Ent = null
+	for e in SpotRules.ground_foes(s, 0):
+		if c.dist_to(e) < 900.0 and not s.shielded(e) and s.seen(0, e) and (best == null or c.dist_to(e) < c.dist_to(best)):
+			best = e
+	var foe := s.carrier(1)
+	if not s.shielded(foe) and c.dist_to(foe) < 900.0 and s.seen(0, foe):
+		best = foe
+	if best != null:
+		s.order(ready, {"t": "attack", "target": best.id})
 
 
 ## Too few people for the equipment: somebody from another job learns it.

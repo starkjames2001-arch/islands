@@ -647,7 +647,7 @@ func test_refit_damage() -> void:
 func test_refit_explosion() -> void:
 	var s := _wreck()
 	_put(s, "fore_star", "magazine")
-	t.run(s, 60.0)
+	t.run(s, 75.0)
 	var c := s.carrier(0)
 	var hp := c.hp
 	RefitRules.hurt(s, "fore_star", 500.0)
