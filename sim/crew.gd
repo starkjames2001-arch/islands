@@ -15,6 +15,9 @@ const PLACES := {
 	"cabins": {"name": "cabins", "part": ""},
 	"dock": {"name": "dock", "part": "engine"},
 	"barracks": {"name": "barracks", "part": ""},
+	"workshop": {"name": "starboard room", "part": "repair"},
+	"main_deck": {"name": "main deck", "part": "guns"},
+	"bow": {"name": "bow", "part": "guns"},
 }
 const HOME := {"engine": "engine_room", "radar": "radar", "guns": "gun_room", "repair": "hangar"} ## the place of each system
 

@@ -92,6 +92,8 @@ const PLACES := {
 	"dock": {"in": "dock", "posts": [[-21, 4.6, PI / 2, "stand"], [-13.5, 4.6, PI / 2, "work"], [-22, -3.4, -PI / 2, "stand"], [-13, -3.4, -PI / 2, "stand"], [-17.5, -3.4, -PI / 2, "work"], [-9.5, -1.5, PI, "stand"]]},
 	"barracks": {"in": "barracks", "posts": [[14.5, -7.6, 0.0, "lie"], [18.5, -7.6, 0.0, "sit"], [14.5, 7.6, 0.0, "lie"], [18.5, 7.6, 0.0, "sit"], [14.4, -3.4, PI, "work"], [15.4, 3.6, PI, "stand"]]},
 	"mess": {"in": "mess", "posts": [[-39, -8.6, -PI / 2, "work"], [-36.9, -8.6, -PI / 2, "work"], [-40, 4.3, PI / 2, "eat"], [-37, 4.3, PI / 2, "eat"], [-42.2, -1.5, -PI / 2, "eat"], [-40.6, -1.5, -PI / 2, "eat"], [-33.4, -0.8, 0.0, "stand"]]},
+	"main_deck": {"in": "main_mid", "posts": [[-10.0, -3.4, -PI / 2, "stand"], [8.6, -3.0, -PI / 2, "stand"], [-9.0, 3.2, PI / 2, "stand"], [4.0, 3.2, PI / 2, "stand"]]},
+	"bow": {"in": "bow", "posts": [[30.6, 4.5, 0.0, "stand"], [31.4, 5.6, 0.0, "stand"], [28.4, 4.4, 0.0, "look"]]},
 	"captain": {"in": "captain", "posts": [[-34.9, 4.6, PI / 2, "sit"], [-37, 8.9, PI / 2, "look"]]},
 	"workshop": {"in": "workshop", "posts": [[-41, 8.6, PI / 2, "work"], [-36, 8.6, PI / 2, "work"], [-32.6, 5, 0.0, "work"]]},
 }

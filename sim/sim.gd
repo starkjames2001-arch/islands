@@ -621,6 +621,7 @@ func step() -> void:
 	FlightRules.deck_radio(self)
 	IslandRules.step(self)
 	CrewRules.step(self)
+	RefitRules.step(self)
 	if ticks() % 5 == 0:
 		_think()
 	HandRules.ride_deck(self, alpha())

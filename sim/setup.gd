@@ -54,6 +54,7 @@ static func start(s: Sim) -> void:
 		for k in int(Rules.ISLAND_START[s.islands[i].id].aa):
 			s.place("flak", side, s.islands[i], AA_PADS[k], true)
 	CrewRules.start(s)
+	RefitRules.start(s)
 
 
 static func _carrier(s: Sim, side: int, x: float, z: float, a: float) -> Ent:

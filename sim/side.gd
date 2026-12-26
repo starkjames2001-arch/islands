@@ -9,6 +9,7 @@ var lost := 0 ## units
 var built := 0
 var kit := {"tank": "cannon", "gunboat": "cannon", "striker": "rocket", "scout": "camera"} ## weapons for new units
 var crew: ShipCrew ## the people on the ship. null for the enemy
+var refit: ShipRefit ## what is built on the ship. null for the enemy: a normal ship
 var prizes := {} ## key of the prize -> true. See Rules.PRIZES
 
 

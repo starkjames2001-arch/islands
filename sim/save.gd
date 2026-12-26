@@ -64,6 +64,8 @@ static func _make(type: String, sim: Sim) -> Object:
 			return sim
 		"Side":
 			return Side.new()
+		"ShipRefit":
+			return ShipRefit.new()
 		"ShipCrew":
 			return ShipCrew.new()
 		"Person":
@@ -128,6 +130,8 @@ static func _wake(sim: Sim) -> void:
 			u.hand = null
 	if sim.sides[0].crew == null: # a war from before there were people on the ship
 		CrewRules.start(sim)
+	if sim.sides[0].refit == null: # a war from before there was shipbuilding
+		RefitRules.start(sim, true)
 
 
 static func _class_name(o: Object) -> String:
