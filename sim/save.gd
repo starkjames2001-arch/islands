@@ -175,8 +175,28 @@ static func _wake(sim: Sim) -> void:
 		CrewRules.start(sim)
 	if sim.sides[0].refit == null: # a war from before there was shipbuilding
 		RefitRules.start(sim, true)
+	_new_posts(sim)
 	if sim.wrecks.is_empty():
 		SalvageRules.start(sim)
+
+
+## A war from before there were upgrades and posts.
+static func _new_posts(sim: Sim) -> void:
+	for one: Dictionary in sim.sides[0].refit.slots.values():
+		one.get_or_add("mark", "")
+	var crew := sim.sides[0].crew
+	if crew.experts:
+		return
+	crew.experts = true
+	crew.posts = {}
+	for job: String in ["engineer", "gunner", "deck"]:
+		var best: Person = null
+		for p in crew.people:
+			if p.job == job and p.alive() and (best == null or p.skill > best.skill):
+				best = p
+		if best != null:
+			best.skill = maxf(best.skill, CrewRules.EXPERT)
+	RefitRules.refresh(sim)
 
 
 static func _class_name(o: Object) -> String:

@@ -477,19 +477,25 @@ func set_power(side: int, key: String, by: int) -> bool:
 	return CarrierRules.set_power(carrier(side), key, by)
 
 
-## Goes to the next unit in the queue of a carrier or a factory.
+## Goes to the next unit in the queue of a carrier or a factory. A yard ship builds the first two at the same time.
 func produce(maker: Ent) -> void:
-	if maker.queue.is_empty():
-		return
-	var item: Dictionary = maker.queue[0]
+	var refit := sides[maker.side].refit if maker.kind == "unit" else null
+	if refit != null and refit.role == "yard" and maker.queue.size() > 1:
+		_produce_one(maker, 1)
+	if not maker.queue.is_empty():
+		_produce_one(maker, 0)
+
+
+func _produce_one(maker: Ent, i: int) -> void:
+	var item: Dictionary = maker.queue[i]
 	if item.type == "missile" and not RefitRules.stands(self, maker.side, "launcher"): # it was destroyed
-		cancel(maker, 0)
+		cancel(maker, i)
 		return
 	var speed := 2.0 if item.type == "missile" and has_prize(maker.side, "missiles") else 1.0
-	item.left -= DT * speed * Traits.build_speed(maker)
+	item.left -= DT * speed * Traits.build_speed(maker) * maker.ship.get("build", 1.0)
 	if item.left > 0.0:
 		return
-	maker.queue.pop_front()
+	maker.queue.remove_at(i)
 	if item.type == "missile":
 		maker.missiles += 1
 		emit("made", {"id": 0, "side": maker.side, "unit": "missile"})
@@ -590,6 +596,11 @@ func crew_order(what: String, value: String) -> String:
 ## A new person for a dead one of this job.
 func hire(job: String) -> String:
 	return CrewRules.hire(self, job)
+
+
+## This person learns another job. "" or the reason why not.
+func change_job(who: int, job: String) -> String:
+	return CrewRules.change_job(self, who, job)
 
 
 func take_hand(u: Ent) -> String:

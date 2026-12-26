@@ -2,6 +2,7 @@ class_name CrewRules
 extends RefCounted
 ## The people who run the ship of the player: they walk, watch, repair, fight fires, load, get hurt and heal, all without an order.
 ## Only side 0 has people. A full healthy crew works exactly at the normal rates; fewer people work slower, and never at zero.
+## One person, one post: who runs a machine (ShipCrew.posts) does not build, repair or load planes. RefitRules says which posts there are.
 
 ## The places on the ship. `part`: a hit on this system can hurt people here. The ways between them are in ShipWays.
 const PLACES := {
@@ -64,6 +65,12 @@ const HASTE := 2.5 ## and how much faster they work until then
 const LEARN := 1.0 / 480.0 ## skill for each second of real work
 const FLOOR := 0.3 ## the ship still works at this rate when nobody of a job is left
 const TIRED := 0.88 ## people without a bed sleep badly, and all work at this rate
+const EXPERT := 2.5 ## with this skill one person fills two posts
+const RESERVE := 1.0 ## people of each job who can be missing before the work gets slower
+const KEEP := 2 ## this many stay in each job when somebody changes to another one
+const TRAIN_TIME := 60.0
+const TRAIN_MEN := 1.0 ## Manpower
+const SLEEPS := 4 ## who runs a machine sleeps in one of so many shifts. The next one looks after it
 const HELPER := 0.5 ## a soldier who does the work of an engineer
 
 const CLIMB_IN := 2.5 ## seconds until a pilot or a soldier sits in the unit: the last steps, and up
@@ -112,7 +119,10 @@ static func make(new_seed: int) -> ShipCrew:
 	for job: String in JOBS:
 		for i in int(JOBS[job].count):
 			var p := _person(crew, job, first)
+			if i == 0 and job in ["engineer", "gunner", "deck"]:
+				p.skill = EXPERT
 			crew.people.append(p)
+	crew.experts = true
 	return crew
 
 
@@ -153,7 +163,7 @@ static func _person(crew: ShipCrew, job: String, first: int) -> Person:
 
 ## How well one person works. Hurt people in the sick bay do nothing.
 static func _worth(p: Person) -> float:
-	if p.hp < LIMIT or p.task == "heal" or p.task == "carried" or p.unit != 0:
+	if p.hp < LIMIT or p.task == "heal" or p.task == "carried" or p.task == "learn" or p.unit != 0:
 		return 0.0
 	return _skill(p)
 
@@ -162,9 +172,151 @@ static func _skill(p: Person) -> float:
 	return 0.85 + 0.15 * p.skill if p.skill <= 1.0 else 1.0 + 0.1 * (p.skill - 1.0)
 
 
-## One person of each job is a reserve: the others do the work of one who is hurt. From the second one on, the work is slower.
+## One person of each job is a reserve: the others do the work of one who is hurt. From the second one on, the work is slower:
+## 4 of 5 engineers = 86%, 3 = 72%.
 static func _rate(work: float, job: String) -> float:
-	return FLOOR + (1.0 - FLOOR) * minf(1.0, work / (JOBS[job].count - 1.0))
+	return FLOOR + (1.0 - FLOOR) * minf(1.0, work / (JOBS[job].count - RESERVE))
+
+
+# ---------- posts ----------
+
+static func expert(p: Person) -> bool:
+	return p.skill >= EXPERT
+
+
+## Can this person work on the ship now?
+static func fit(p: Person) -> bool:
+	return _worth(p) > 0.0 and p.back == 0.0
+
+
+## Who runs what. seats: {job: [slot, one entry for each post]}. Returns ShipCrew.posts. It changes nothing.
+## Experts take two posts each, then the people with the least skill take one: the others are better at repair. Who has a post keeps it.
+static func share(crew: ShipCrew, seats: Dictionary) -> Dictionary:
+	var out := {}
+	for job: String in seats:
+		var open: Array = seats[job].duplicate()
+		var experts: Array[Person] = []
+		var others: Array[Person] = []
+		var room := 0
+		for p in crew.people:
+			if p.job == job and fit(p):
+				(experts if expert(p) else others).append(p)
+				room += 2 if expert(p) else 1
+		open.resize(mini(open.size(), room))
+		var first := func(a: Person, b: Person) -> bool:
+			var had := crew.posts.has(a.id)
+			if had != crew.posts.has(b.id):
+				return had
+			return a.skill < b.skill or a.skill == b.skill and a.id < b.id
+		experts.sort_custom(first)
+		others.sort_custom(first)
+		var team: Array[Person] = []
+		var left := open.size()
+		while left >= 2 and not experts.is_empty():
+			team.append(experts.pop_front())
+			left -= 2
+		while left > 0:
+			team.append(others.pop_front() if not others.is_empty() else experts.pop_front())
+			left -= 1
+		for p in team: # first the old places
+			out[p.id] = []
+			for slot: String in crew.posts.get(p.id, []):
+				if open.has(slot) and out[p.id].size() < (2 if expert(p) else 1):
+					open.erase(slot)
+					out[p.id].append(slot)
+		for i in 2: # the people without a place come first, then the second places of the experts
+			for p in team:
+				if out[p.id].size() == i and not open.is_empty() and (i == 0 or expert(p)):
+					out[p.id].append(open.pop_front())
+	return out
+
+
+## The place that this person runs, or "".
+static func post_of(s: Sim, p: Person) -> String:
+	var crew := s.sides[0].crew
+	var mine: Array = crew.posts.get(p.id, []) if crew != null else []
+	return mine[0] if not mine.is_empty() else ""
+
+
+## {job: {need: posts at the equipment, filled: posts with somebody, free: people who can work and have no post, people: all who live}}
+static func posts(s: Sim) -> Dictionary:
+	var out := {}
+	for job: String in JOBS:
+		out[job] = {"need": 0, "filled": 0, "free": 0, "people": 0}
+	var crew := s.sides[0].crew
+	if crew == null:
+		return out
+	if s.sides[0].refit != null:
+		var need: Dictionary = RefitRules.stats(s).crew
+		for job: String in need:
+			out[job].need = need[job]
+	for p in crew.people:
+		out[p.job].people += int(p.alive())
+		out[p.job].filled += crew.posts.get(p.id, []).size()
+		out[p.job].free += int(fit(p) and not crew.posts.has(p.id))
+	return out
+
+
+## Ent.hands: how well the people do each work, 1 = normal. All gunners count for the weapons, because their posts are the weapons.
+## For repair and for the deck only the people without a post count.
+static func hands(s: Sim, run: Dictionary, tired: bool) -> Dictionary:
+	var sum := {"engineer": 0.0, "gunner": 0.0, "deck": 0.0}
+	for p in s.sides[0].crew.people:
+		if sum.has(p.job) and fit(p) and (p.job == "gunner" or not run.has(p.id)):
+			sum[p.job] += _skill(p)
+	var k := TIRED if tired else 1.0
+	return {"repair": _rate(sum.engineer, "engineer") * k, "guns": _rate(sum.gunner, "gunner") * k, "deck": _rate(sum.deck, "deck") * k}
+
+
+# ---------- another job ----------
+
+## "" = this person can learn this job now. Else a sentence for the player.
+static func can_change(s: Sim, id: int, job: String) -> String:
+	var crew := s.sides[0].crew
+	var p := _by_id(crew, id)
+	if p == null or not JOBS.has(job):
+		return "This is not possible."
+	if not p.alive():
+		return "%s is dead." % p.name
+	if p.task == "learn":
+		return "%s learns a job now." % p.name
+	if p.job == job:
+		return "%s has this job already." % p.name
+	if p.unit != 0 or p.back > 0.0:
+		return "%s is away. Wait until the unit is back." % p.name
+	if not fit(p):
+		return "%s is hurt. Wait until %s is well." % [p.name, p.name.get_slice(" ", 0)]
+	var stay := crew.people.filter(func(q: Person) -> bool: return q.job == p.job and q != p and q.alive()).size()
+	if stay < KEEP:
+		return "At least %d people must stay in this job." % KEEP
+	if s.sides[0].men < TRAIN_MEN:
+		return "You need 1 Manpower."
+	return ""
+
+
+## This person learns another job on board, and works again after TRAIN_TIME. The skill starts at 0.
+static func change_job(s: Sim, id: int, job: String) -> String:
+	var no := can_change(s, id, job)
+	if no != "":
+		return no
+	var crew := s.sides[0].crew
+	var p := _by_id(crew, id)
+	s.sides[0].men -= TRAIN_MEN
+	p.job = job
+	p.skill = 0.0
+	p.learns = s.t + TRAIN_TIME
+	_send(s, p, "learn", JOBS[job].watch[0][0])
+	if s.sides[0].refit != null:
+		RefitRules.refresh(s)
+	_think(s, crew)
+	return ""
+
+
+static func _by_id(crew: ShipCrew, id: int) -> Person:
+	for p in crew.people if crew != null else []:
+		if p.id == id:
+			return p
+	return null
 
 
 ## Speed of fuel, weapons and repair for this aircraft on the deck. 1 = normal.
@@ -567,6 +719,7 @@ static func _think(s: Sim, crew: ShipCrew) -> void:
 	var free := {}
 	for job: String in JOBS:
 		free[job] = [] as Array[Person]
+	var busy: Array[Person] = [] # they run the equipment
 	var beds := ward(s)
 	for i in crew.people.size():
 		var p := crew.people[i]
@@ -588,15 +741,27 @@ static func _think(s: Sim, crew: ShipCrew) -> void:
 			var badly := p.hp < 20.0 and (p.place != beds or p.to != "")
 			_send(s, p, "carried" if badly else "heal", beds, not badly)
 			continue
+		if p.learns > 0.0:
+			if s.t < p.learns:
+				_send(s, p, "learn", JOBS[p.job].watch[0][0])
+				continue
+			p.learns = 0.0
+			p.task = "watch"
+			s.emit("learned", {"who": p.id, "name": p.name, "job": p.job, "text": "%s is ready for the new job: %s." % [p.name, JOBS[p.job].name.to_lower()]})
 		if p.task in ["repair", "build", "fire", "shoot", "fuel", "arm"] and p.there():
 			p.skill = minf(3.0, p.skill + LEARN * 0.5)
-		free[p.job].append(p)
-	_set_rates(crew, c, free)
+		if crew.posts.has(p.id):
+			busy.append(p)
+		else:
+			free[p.job].append(p)
+	c.hands = hands(s, crew.posts, crew.tired)
 	_man_units(s, crew, c, free)
-	_fight_and_fix(s, crew, c, free)
+	_fight_and_fix(s, crew, c, free, busy)
 	_serve_deck(s, crew, free.deck)
 	for job: String in JOBS:
 		_stand_watch(s, crew, job, free[job])
+	for p in busy:
+		_run_post(s, crew, p)
 
 
 ## The new person arrives at the dock.
@@ -613,23 +778,9 @@ static func _replace(s: Sim, crew: ShipCrew, i: int) -> Person:
 	return p
 
 
-## Ent.hands: how well the people do each work now, 1 = normal. CarrierRules.rate() uses it.
-static func _set_rates(crew: ShipCrew, c: Ent, free: Dictionary) -> void:
-	var sum := {}
-	for job: String in ["engineer", "gunner", "deck"]:
-		sum[job] = 0.0
-		for p: Person in free[job]:
-			sum[job] += _skill(p)
-	var k := TIRED if crew.tired else 1.0
-	c.hands = {
-		"repair": _rate(sum.engineer, "engineer") * k,
-		"guns": _rate(sum.gunner, "gunner") * k,
-		"deck": _rate(sum.deck, "deck") * k,
-	}
-
-
 ## Fires first, then the damaged system, then the building site. Soldiers help when there are not enough engineers, and when they are nearer to the fire.
-static func _fight_and_fix(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> void:
+## The engineers who run the equipment help only against fires.
+static func _fight_and_fix(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary, busy: Array[Person]) -> void:
 	var team: Array[Person] = free.engineer
 	crew.fixing = fix_target(s, c)
 	if crew.fixing == "":
@@ -637,6 +788,10 @@ static func _fight_and_fix(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> 
 	var site := RefitRules.site(s)
 	if crew.fires.is_empty() and crew.fixing == "" and site == "":
 		return
+	if not crew.fires.is_empty():
+		for i in range(busy.size() - 1, -1, -1):
+			if busy[i].job == "engineer":
+				team.append(busy.pop_at(i))
 	var want := 2 + (2 if crew.fires.size() > 0 else 0)
 	while team.size() < want and not free.soldier.is_empty():
 		team.append(free.soldier.pop_back())
@@ -650,6 +805,11 @@ static func _fight_and_fix(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> 
 				_send(s, p, "fire", place, true, crew.fires[place].key)
 			else:
 				free.soldier.append(p)
+	for i in range(team.size() - 1, -1, -1):
+		if crew.posts.has(team[i].id):
+			busy.append(team.pop_at(i))
+	while team.size() < 2 and (crew.fixing != "" or site != "") and not free.soldier.is_empty():
+		team.append(free.soldier.pop_back())
 	if crew.fixing != "":
 		var bad: bool = c.sys[crew.fixing].out or c.sys[crew.fixing].hp < BAD
 		for p in _nearest(team, HOME[crew.fixing], 4 if bad or site == "" else 2):
@@ -733,9 +893,6 @@ static func _stand_watch(s: Sim, crew: ShipCrew, job: String, team: Array[Person
 	if team.is_empty():
 		return
 	var posts: Array = JOBS[job].battle if crew.alarm else JOBS[job].watch
-	var more: Array = crew.posts.get(job, [])
-	if not more.is_empty(): # the equipment first
-		posts = (more + posts).slice(0, maxi(more.size(), posts.size()))
 	var turn := 0 if crew.alarm else floori(s.t / SHIFT)
 	for i in team.size():
 		var p := team[i]
@@ -750,6 +907,24 @@ static func _stand_watch(s: Sim, crew: ShipCrew, job: String, team: Array[Person
 			place = JOBS[job].rest
 			task = "safe"
 		_send(s, p, task, place, crew.alarm)
+
+
+## At the machine, or asleep in a quiet time. An expert goes from one to the other.
+static func _run_post(s: Sim, crew: ShipCrew, p: Person) -> void:
+	var turn := floori(s.t / SHIFT)
+	var mine: Array = crew.posts[p.id]
+	var slot: String = mine[turn % mine.size()]
+	var place: String = RefitRules.SLOTS[slot].place
+	var task := "watch"
+	if crew.fires.has(place):
+		place = JOBS[p.job].rest
+		task = "safe"
+	elif not crew.alarm and turn > 0 and (p.id + turn) % SLEEPS == 0:
+		place = JOBS[p.job].rest
+		task = "rest"
+	elif crew.alarm and crew.fire_rule != "hold" and RefitRules.of(s, 0).slots[slot].item in ["light_gun", "heavy_gun", "flak"]:
+		task = "shoot"
+	_send(s, p, task, place, crew.alarm)
 
 
 static func _send(s: Sim, p: Person, task: String, place: String, run := false, thing := "", target := 0) -> void:

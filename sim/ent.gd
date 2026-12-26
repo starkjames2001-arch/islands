@@ -69,6 +69,7 @@ var plz := 0.0
 var pla := 0.0
 var long_air := false ## it has the large fuel tanks
 var more_air := false ## it was filled from the fuel tanks of the ship (RefitRules)
+var most_air := false ## the same, from plane tanks
 var low := 0.0 ## lifter: seconds that it already hovers over the place for the tank
 var miss := 0.0 ## the landing failed, and it flies around until this time
 var climb := 0.0 ## metres each second up, or down
@@ -98,7 +99,7 @@ var sys := {} ## engine, radar, guns, repair: {hp, power, out}
 var hands := {} ## how well the crew does each work: repair, guns, deck. 1 = normal, no entry = normal
 var power_max := Rules.POWER ## units of power for the four systems. More with a generator, less when equipment takes some
 var gun := "" ## the deck gun: a key of Rules.SHIP_GUNS
-var ship := {} ## what the equipment of the ship does: engine, radar, guns, gun, flak. 1 = normal, no entry = normal. RefitRules writes it
+var ship := {} ## what the equipment of the ship does: engine, radar, repair, guns, gun, flak, planes, build. 1 = normal, no entry = normal. RefitRules writes it
 var rally = null ## null, or a Vector2: new units go there
 var eels := 0 ## torpedoes in the tubes of the carrier
 var pings := 0 ## noisemakers
@@ -176,7 +177,7 @@ func set_kit(new_kit: String) -> void:
 
 func refresh_spec() -> void:
 	base = Spec.of(type, "", false)
-	spec = Spec.of(type, gun if type == "carrier" else kit, long_air, more_air)
+	spec = Spec.of(type, gun if type == "carrier" else kit, long_air, more_air, most_air)
 	if Traits.reach(self) != 1.0:
 		spec = Spec.high(type, Traits.reach(self))
 	cls = base.cls

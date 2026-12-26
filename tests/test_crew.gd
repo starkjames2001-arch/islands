@@ -346,3 +346,99 @@ func test_crew_ways() -> void:
 			t.near(ShipWays.length(a, b), ShipWays.length(b, a), 0.01, "%s - %s" % [a, b])
 			t.check(ShipWays.length(a, b) < 190.0 and (a == b or ShipWays.length(a, b) > 8.0), "%s to %s: %.0f m" % [a, b, ShipWays.length(a, b)])
 			t.check(CrewRules.walk_time(a, b) / CrewRules.HURRY <= CrewRules.CATCH_UP + 2.0, "a short enough run")
+
+
+# ---------- posts and jobs ----------
+
+func test_crew_experts() -> void:
+	var s := Sim.new("normal", 7)
+	for job: String in CrewRules.JOBS:
+		t.same(_of(s, job).filter(CrewRules.expert).size(), 1 if job in ["engineer", "gunner", "deck"] else 0, job)
+
+
+func test_crew_posts() -> void:
+	var s := TestRefit._wreck()
+	var crew := _crew(s)
+	t.same(CrewRules.posts(s).gunner, {"need": 2, "filled": 2, "free": 3, "people": 4}, "the expert runs two guns")
+	t.same(CrewRules.posts(s).engineer, {"need": 0, "filled": 0, "free": 6, "people": 6}, "engineers")
+	t.near(s.carrier(0).hands.repair, 1.0, 0.001, "the start is normal")
+	TestRefit._put(s, "star_room", "workshop")
+	TestRefit._put(s, "deck_mount", "launcher")
+	var one: Person = _of(s, "engineer").filter(func(p: Person) -> bool: return CrewRules.post_of(s, p) == "star_room")[0]
+	t.check(not CrewRules.expert(one), "for one post the expert stays free")
+	for key: String in ["repair", "guns", "deck"]:
+		t.check(s.carrier(0).hands[key] > 0.9, "a usual ship is normal: " + key)
+	# who has a post does not build and does not repair
+	RefitRules.order(s, "bow_mount", "build", "flak")
+	s.carrier(0).sys.guns.hp = 40.0
+	for i in 60:
+		t.run(s, 0.5)
+		for p in crew.people:
+			if crew.posts.has(p.id):
+				t.check(p.task in ["watch", "shoot", "rest", "safe"], "%s has a post: %s" % [p.name, p.task])
+	t.same([one.goal, one.task], ["workshop", "watch"], "at the machine")
+	# but everybody fights fires
+	for p: Person in _of(s, "engineer") + _of(s, "soldier"):
+		if p != one:
+			p.hp = 20.0
+	_burn(s, "repair")
+	t.run(s, 1.0)
+	t.same(one.task, "fire", "a fire comes first")
+	t.until(s, 200.0, func() -> bool: return crew.fires.is_empty())
+	t.run(s, 1.0)
+	t.same([one.task, CrewRules.post_of(s, one)], ["watch", "star_room"], "and then back")
+	# hurt: nobody is left, soldiers do the work
+	for p: Person in _of(s, "soldier"):
+		p.hp = 100.0
+	CrewRules._wound(s, one, 60.0)
+	t.run(s, 1.0)
+	t.same([CrewRules.post_of(s, one), CrewRules.posts(s).engineer.filled], ["", 0], "no post in bed")
+	t.same(s.sides[0].refit.slots.star_room.manned, false, "nobody in the workshop")
+	t.check(_of(s, "soldier").any(func(p: Person) -> bool: return p.task in ["repair", "build"]), "soldiers help")
+
+
+func test_crew_hungry_ship() -> void:
+	var s := TestRefit._wreck()
+	for q: Array in [["aft_star", "generator", ""], ["engine", "big_engine", ""], ["star_room", "workshop", "dock_shop"], ["fore_star", "smelter", ""], ["bow_gun", "heavy_gun", "twin_gun"], ["deck_mount", "launcher", ""], ["bow_mount", "tubes", ""], ["fore_port", "magazine", ""]]:
+		TestRefit._put(s, q[0], q[1], q[2])
+	t.near(s.carrier(0).hands.repair, 0.72, 0.02, "3 engineers are left for repair")
+	var all := CrewRules.posts(s)
+	t.same([all.engineer.need, all.engineer.filled, all.engineer.free], [4, 4, 3], "engineers")
+	t.same([all.gunner.need, all.gunner.filled, all.gunner.free], [7, 5, 0], "gunners")
+	t.same([s.sides[0].refit.slots.bow_mount.manned, s.sides[0].refit.slots.fore_port.manned], [false, false], "two things work at half")
+
+
+func test_crew_change_job() -> void:
+	var s := TestRefit._wreck()
+	var crew := _crew(s)
+	var pilots := _of(s, "pilot")
+	var p: Person = pilots[0]
+	var men := s.sides[0].men
+	t.check(CrewRules.can_change(s, p.id, "pilot") != "", "the same job")
+	t.check(CrewRules.can_change(s, 999, "gunner") != "", "nobody")
+	t.same(CrewRules.can_change(s, p.id, "gunner"), "", "possible")
+	t.near(s.sides[0].men, men, 0.001, "only a question")
+	t.same(s.change_job(p.id, "gunner"), "", "a pilot becomes a gunner")
+	t.near(s.sides[0].men, men - 1.0, 0.001, "1 Manpower")
+	t.same([p.job, p.skill, p.task], ["gunner", 0.0, "learn"], "learns")
+	t.check(CrewRules.can_change(s, p.id, "pilot") != "", "not while learning")
+	t.same(CrewRules.posts(s).gunner.free, 3, "does no work")
+	t.run(s, 55.0)
+	t.same(p.task, "learn", "a minute")
+	t.run(s, 7.0)
+	t.check(p.task != "learn" and CrewRules.fit(p), "ready")
+	t.same(CrewRules.posts(s).gunner.people, 5, "5 gunners")
+	t.same(t.took_events(s, "learned").size(), 1, "one message")
+	t.same(CrewRules.change_job(s, pilots[1].id, "engineer"), "", "the second")
+	t.check(CrewRules.can_change(s, pilots[2].id, "engineer") != "", "2 must stay")
+	var hurt: Person = _of(s, "soldier")[0]
+	CrewRules._wound(s, hurt, 500.0)
+	t.check(CrewRules.can_change(s, hurt.id, "gunner") != "", "hurt")
+	CrewRules._wound(s, hurt, 500.0)
+	t.check(CrewRules.can_change(s, hurt.id, "gunner") != "", "dead")
+	var rider: Person = _of(s, "soldier")[1]
+	CrewRules.assign(s, rider, s.carrier(0).bay[0].id)
+	t.check(CrewRules.can_change(s, rider.id, "gunner") != "", "away with a unit")
+	s.sides[0].men = 0.0
+	t.check(CrewRules.can_change(s, _of(s, "soldier")[2].id, "gunner") != "", "no Manpower")
+	t.same(crew.people.size(), 24, "nobody is lost")

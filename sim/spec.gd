@@ -5,6 +5,7 @@ extends RefCounted
 
 const LONG_AIR := 1.4 ## the prize "Large fuel tanks"
 const TANKS_AIR := 1.3 ## filled from the fuel tanks of the ship
+const PLANE_TANKS_AIR := 1.6 ## with the upgrade "Plane tanks"
 
 var name := ""
 var low_name := "" ## for the middle of a sentence
@@ -34,11 +35,11 @@ static var _known := {}
 
 
 ## kit of a carrier: its deck gun, a key of Rules.SHIP_GUNS.
-static func of(type: String, kit := "", long_air := false, more_air := false) -> Spec:
-	var key := type + "|" + kit + ("|long" if long_air else "") + ("|more" if more_air else "")
+static func of(type: String, kit := "", long_air := false, more_air := false, most_air := false) -> Spec:
+	var key := type + "|" + kit + ("|long" if long_air else "") + ("|more" if more_air else "") + ("|most" if most_air else "")
 	var found: Spec = _known.get(key)
 	if found == null:
-		found = _make(type, kit, long_air, more_air)
+		found = _make(type, kit, long_air, more_air, most_air)
 		_known[key] = found
 	return found
 
@@ -53,7 +54,7 @@ static func high(type: String, k: float) -> Spec:
 	return _known[key]
 
 
-static func _make(type: String, kit: String, long_air: bool, more_air: bool) -> Spec:
+static func _make(type: String, kit: String, long_air: bool, more_air: bool, most_air := false) -> Spec:
 	var out := Spec.new()
 	var building: bool = Rules.BUILDINGS.has(type)
 	var numbers: Dictionary = (Rules.BUILDINGS[type] if building else Rules.UNITS[type]).duplicate()
@@ -75,6 +76,8 @@ static func _make(type: String, kit: String, long_air: bool, more_air: bool) -> 
 		out.air *= LONG_AIR
 	if more_air:
 		out.air *= TANKS_AIR
+	if most_air:
+		out.air *= PLANE_TANKS_AIR
 	out.cls = _class_of(type, out.air)
 	out.big_shot = type in ["carrier", "tower"] or kit in ["missile", "torpedo", "bomb"]
 	if type == "flak":
