@@ -33,6 +33,8 @@ var fx := Fx.new()
 var decks: RefitDecks ## what is built in the places of the ship of the player, outside
 var wrecks: SeaWrecks ## old ships that stick out of the sea
 
+var nature: NatureFx ## eruptions, tides and falling rocks
+
 var _views := {} ## id -> View
 var _hidden := {}
 var _wrecks: Array[View] = []
@@ -185,6 +187,9 @@ func setup(s: Variant) -> void:
 	land = IsleLife.new()
 	_root.add_child(land)
 	land.setup(self)
+	nature = NatureFx.new()
+	_root.add_child(nature)
+	nature.setup(self)
 	sea.setup(isles.values(), _noise)
 	sync(1.0, 0.0)
 
@@ -336,7 +341,9 @@ func sync(alpha: float, dt: float) -> void:
 	_islands(dt)
 	for mark: Landmarks in marks.values():
 		mark.sync(dt, night, cam)
+		_vents(mark, dt, cam)
 	land.sync(dt, cam)
+	nature.sync(dt, cam)
 	_shells()
 	wrecks.sync(dt, sim.get("wrecks"), sea, fx, cam)
 
@@ -878,6 +885,21 @@ func _building(v: View, e: Variant, alpha: float, dt: float) -> void:
 			fx.fire(p - Vector3(0, 1, 0), 1.6)
 
 
+## Smoke, fire and steam of the landmarks.
+func _vents(mark: Landmarks, dt: float, cam: Vector3) -> void:
+	if dt <= 0.0 or cam.distance_squared_to(mark.position) > 640000.0:
+		return
+	for q: Array in mark.vents:
+		if q[1] == "fire":
+			if randf() < dt * 7.0:
+				fx.fire(q[0], q[2])
+		elif randf() < dt * 2.5 * fx.level:
+			fx.smoke(q[0], 0.9 * q[2], 5.0, 0xe4e8e8 if q[1] == "steam" else 0x6f7072)
+	for at in mark.hearths:
+		if randf() < dt * 1.2 * fx.level:
+			fx.smoke(at, 0.4, 4.0, 0xc9cbca)
+
+
 func _islands(dt: float) -> void:
 	for d: Dictionary in _isl_nodes.values():
 		var is_: Variant = d.is
@@ -1042,6 +1064,8 @@ func _middle(v: View) -> Vector3:
 
 func event(e: Dictionary) -> void:
 	match e.type:
+		"nature":
+			nature.event(e)
 		"shot":
 			_shot(e)
 		"shell":

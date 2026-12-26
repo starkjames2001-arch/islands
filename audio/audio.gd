@@ -245,11 +245,26 @@ func event(e: Dictionary) -> void:
 			ui("groan", 4.0)
 		"shield": ui("switch")
 		"last": ui("alarm")
+		"nature": _nature(e)
 		"over": ui("good" if e.get("win", false) else "bad", 3.0)
 		"say": ui("bad" if str(e.get("kind", "")) == "warn" else "radio", -6.0 if str(e.get("kind", "")) == "warn" else 0.0)
 
 
 # ---------- inside ----------
+func _nature(e: Dictionary) -> void:
+	var p := _to(e, 3.0)
+	var falls: bool = e.kind in ["rocks", "avalanche"]
+	match str(e.stage):
+		"warn": at("thunder" if e.kind != "tide" else "splash_big", p, -8.0)
+		"start":
+			if e.kind == "eruption": at("boom_huge", p, 0.0)
+			elif e.kind == "smoke": at("boom_far", p, 0.0)
+		"hit":
+			if e.kind == "eruption": at("boom", p, 0.0)
+			elif falls: at("thunder", p, 0.0)
+		"help": if int(e.get("side", 1)) == 0: ui("good")
+
+
 func _shot(e: Dictionary) -> void:
 	var me = _carrier(0)
 	var from := _from(e, 4.0)

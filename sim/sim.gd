@@ -18,6 +18,7 @@ var torps: Array[Ent] = []
 var noise: Array[Dictionary] = [] ## noisemakers in the water: id, side, x, z, life
 var islands: Array[Island] = []
 var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
+var nature := {} ## what happens on the islands now. See Nature
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
 
@@ -65,6 +66,7 @@ func _init(new_level := "normal", new_seed := 1, autoplay := false) -> void:
 	Setup.islands(self)
 	make_nav()
 	Setup.start(self)
+	Nature.start(self)
 	leaders.append(Leader.new(self, 1))
 	brains.append(Brain.new(self, leaders[0], numbers))
 	if autoplay:
@@ -201,7 +203,10 @@ func visible(e: Ent) -> bool:
 
 
 func _look(side: int, e: Ent) -> bool:
-	var far: float = weather().sight
+	if Traits.lit(self, side, e):
+		return true
+	var hidden := Traits.hidden(self, e)
+	var far: float = weather().sight * hidden
 	for u: Ent in own_units[side]:
 		if u.deck:
 			continue
@@ -209,7 +214,7 @@ func _look(side: int, e: Ent) -> bool:
 		if absf(u.x - e.x) < sight and u.dist_to(e) < sight:
 			return true
 	for b: Ent in own_buildings(side):
-		if b.hp > 0.0 and b.dist_to(e) < b.sight:
+		if b.hp > 0.0 and b.dist_to(e) < b.sight * hidden:
 			return true
 	return false
 
@@ -345,11 +350,11 @@ func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
 	b.side = side
 	b.x = at.pads[pad].x
 	b.z = at.pads[pad].z
-	b.hp_max = d.hp
-	b.hp = d.hp if free else d.hp * 0.2
+	b.hp_max = Traits.strength(at.id, d.hp)
+	b.hp = b.hp_max if free else b.hp_max * 0.2
 	b.prog = 1.0 if free else 0.0
 	b.r = 8.0
-	b.sight = 125.0
+	b.sight = Traits.sight(at.id, 125.0)
 	b.known = side == 0
 	b.island = at.id
 	b.pad = pad
@@ -472,7 +477,7 @@ func produce(maker: Ent) -> void:
 		cancel(maker, 0)
 		return
 	var speed := 2.0 if item.type == "missile" and has_prize(maker.side, "missiles") else 1.0
-	item.left -= DT * speed
+	item.left -= DT * speed * Traits.build_speed(maker)
 	if item.left > 0.0:
 		return
 	maker.queue.pop_front()
@@ -629,6 +634,7 @@ func step() -> void:
 	GroundRules.spread(self)
 	FlightRules.deck_radio(self)
 	IslandRules.step(self)
+	Nature.step(self)
 	CrewRules.step(self)
 	SalvageRules.step(self)
 	RefitRules.step(self)

@@ -141,6 +141,7 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 		dmg *= s.squads.shield(e, from)
 	if e.type == "tank" and s.has_prize(e.side, "armour"):
 		dmg *= 0.8
+	dmg = Traits.damage(s, e, from, dmg)
 	var blow := dmg # without the plates
 	if e.type == "carrier":
 		dmg = RefitRules.armour(s, e, dmg)
