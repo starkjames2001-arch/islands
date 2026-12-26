@@ -108,6 +108,61 @@ const BUILDINGS := {
 
 const ISLANDS := [{"id": "cinder", "name": "Cinder", "x": 440.0, "z": 512.0, "r": 87.0, "res": "fuel", "look": "cinder", "dock": 2.4, "guns": 0.0}, {"id": "saltmarsh", "name": "Saltmarsh", "x": 464.0, "z": 1176.0, "r": 98.0, "res": "food", "look": "saltmarsh", "dock": 3.7, "guns": 0.0}, {"id": "foundry", "name": "Foundry", "x": 744.0, "z": 848.0, "r": 103.0, "res": "parts", "look": "foundry", "dock": 3.1, "guns": 1.0}, {"id": "harrow", "name": "Harrow", "x": 800.0, "z": 280.0, "r": 87.0, "res": "parts", "look": "foundry", "dock": 2.6, "guns": 2.0}, {"id": "tern", "name": "Tern", "x": 896.0, "z": 1360.0, "r": 82.0, "res": "fuel", "look": "cinder", "dock": 3.9, "guns": 1.0}, {"id": "maren", "name": "Maren", "x": 1160.0, "z": 552.0, "r": 98.0, "res": "food", "look": "saltmarsh", "dock": 2.9, "guns": 2.0}, {"id": "anvil", "name": "Anvil", "x": 1232.0, "z": 1024.0, "r": 124.0, "res": "parts", "look": "foundry", "dock": 1.4, "guns": 3.0}, {"id": "skerry", "name": "Skerry", "x": 1544.0, "z": 256.0, "r": 79.0, "res": "fuel", "look": "cinder", "dock": 0.6, "guns": 1.0}, {"id": "lantern", "name": "Lantern", "x": 1616.0, "z": 1376.0, "r": 92.0, "res": "food", "look": "saltmarsh", "dock": 5.6, "guns": 1.0}, {"id": "blacktor", "name": "Black Tor", "x": 1664.0, "z": 768.0, "r": 100.0, "res": "fuel", "look": "kettle", "dock": 0.2, "guns": 2.0, "side": 1.0}, {"id": "redoubt", "name": "Redoubt", "x": 1984.0, "z": 408.0, "r": 98.0, "res": "parts", "look": "kettle", "dock": 1.3, "guns": 1.0, "side": 1.0}, {"id": "kettle", "name": "Kettle", "x": 2064.0, "z": 1104.0, "r": 137.0, "res": "parts", "look": "kettle", "dock": 4.9, "guns": 4.0, "side": 1.0}]
 
+## Who holds which island at the start is in ISLANDS. This is the strength of the island: level (1 to 3) and the anti-air guns.
+const ISLAND_START := {
+	"cinder": {"level": 1, "aa": 0},
+	"saltmarsh": {"level": 1, "aa": 0},
+	"foundry": {"level": 1, "aa": 0},
+	"tern": {"level": 1, "aa": 0},
+	"harrow": {"level": 2, "aa": 1},
+	"maren": {"level": 2, "aa": 1},
+	"skerry": {"level": 2, "aa": 1},
+	"lantern": {"level": 2, "aa": 1},
+	"blacktor": {"level": 2, "aa": 1},
+	"redoubt": {"level": 2, "aa": 1},
+	"anvil": {"level": 3, "aa": 2},
+	"kettle": {"level": 3, "aa": 2},
+}
+
+## The first side that takes one of these islands keeps the prize for the rest of the war.
+const PRIZES := {
+	"harrow": {"key": "robots", "name": "Fast robots", "text": "Your robots walk faster and take islands faster.", "foe": "Enemy robots are faster now."},
+	"tern": {"key": "fuel", "name": "Large fuel tanks", "text": "Your drones fly 40% longer.", "foe": "Enemy drones fly longer now."},
+	"maren": {"key": "guns", "name": "Close-range guns", "text": "The guns that protect your carrier are 50% stronger.", "foe": "The enemy carrier has stronger close-range guns now."},
+	"anvil": {"key": "armour", "name": "Tank armour", "text": "Your tanks take 20% less damage.", "foe": "Enemy tanks have more armour now."},
+	"lantern": {"key": "missiles", "name": "Fast missiles", "text": "Your carrier builds missiles in half the time.", "foe": "The enemy builds missiles faster now."},
+}
+
+## The enemy commander.
+## trickle: free income. pace: seconds between two build orders. grab: when it goes for empty islands.
+## first, wave, need: attacks on islands. max: number of units.
+## hunt, pack: first attack on the carrier of the player, with this many units. salvo: cruise missiles at one time.
+## gun: damage of the gun of the enemy carrier.
+const LEVELS := {
+	"easy": {"trickle": 0.5, "wave": 200.0, "first": 540.0, "need": 1.5, "pace": 19.0, "grab": 300.0, "max": 17.0, "hunt": 900.0, "pack": 3, "salvo": 1, "gun": 0.55},
+	"normal": {"trickle": 0.7, "wave": 140.0, "first": 400.0, "need": 1.35, "pace": 12.0, "grab": 180.0, "max": 22.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.75},
+	"hard": {"trickle": 1.1, "wave": 90.0, "first": 260.0, "need": 1.15, "pace": 6.0, "grab": 90.0, "max": 34.0, "hunt": 420.0, "pack": 5, "salvo": 3, "gun": 1.1},
+}
+const LAST_BATTLE := 1740.0 ## seconds. Then the shield fails and the enemy carrier attacks, so that each war ends
+
+## Damage of the standard weapons against some targets. A kit with its own "vs" does not use this table.
+const VERSUS := {
+	"tank": {"tower": 1.35, "carrier": 0.6, "scout": 0.5, "striker": 0.5},
+	"striker": {"tower": 0.9, "carrier": 0.7},
+	"carrier": {"scout": 0.4, "striker": 0.4},
+	"gunboat": {"barge": 1.3, "carrier": 0.7, "tower": 0.9, "scout": 1.2, "striker": 1.2},
+	"tower": {"tank": 0.9, "robot": 0.8},
+}
+
+## Places for aircraft on the deck: x along the ship, y across the ship. More aircraft wait below the deck.
+const DECK_SPOTS: Array[Vector2] = [Vector2(-20, -11.5), Vector2(-11, -11.5), Vector2(-2, -11.5), Vector2(7, -11.5), Vector2(-23, 8.2), Vector2(-33, 8.2)]
+const DECK_LIFT := Vector2(-28, -6)
+const DECK_LANE := -2.0 ## the middle of the runway
+const DECK_ALT := 12.5 ## height of an aircraft that stands on the deck
+const CRUISE_ALT := 34.0
+const HAND_ALT_MIN := 12.0
+const HAND_ALT_MAX := 120.0
+
 const WEATHER := {
 	"clear": {"name": "Clear", "sight": 1.0, "wind": 0.25, "cover": 0.2, "grey": 0.0, "dark": 0.0, "rain": 0.0, "haze": 1.0, "wave": 0.0, "fog": 12175052.0},
 	"cloud": {"name": "Cloudy", "sight": 1.0, "wind": 0.4, "cover": 0.75, "grey": 0.6, "dark": 0.25, "rain": 0.0, "haze": 0.9, "wave": 0.15, "fog": 10727350.0},

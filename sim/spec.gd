@@ -1,0 +1,79 @@
+class_name Spec
+extends RefCounted
+## The numbers of one type of unit or building, together with its weapon kit.
+## Typed fields are much faster than the dictionaries in Rules, and the war reads them all the time.
+
+const LONG_AIR := 1.4 ## the prize "Large fuel tanks"
+
+var name := ""
+var low_name := "" ## for the middle of a sentence
+var parts := 0.0
+var fuel := 0.0
+var time := 0.0
+var hp := 0.0
+var speed := 0.0
+var water := 0.0
+var range := 0.0
+var dmg := 0.0
+var reload := 1.0
+var r := 0.0
+var sight := 0.0
+var air := 0.0 ## seconds of fuel. More than 0: an aircraft
+var turn := 0.0
+var ammo := 0.0
+var vs := {} ## more or less damage against some targets
+var hits := 0 ## what it can hit: bits of Ent.SHIP, AIR, MISSILE, LAND
+var cls := Ent.LAND ## what it is itself
+var big_shot := false
+
+static var _known := {}
+
+
+static func of(type: String, kit := "", long_air := false) -> Spec:
+	var key := type + "|" + kit + ("|long" if long_air else "")
+	var found: Spec = _known.get(key)
+	if found == null:
+		found = _make(type, kit, long_air)
+		_known[key] = found
+	return found
+
+
+static func _make(type: String, kit: String, long_air: bool) -> Spec:
+	var out := Spec.new()
+	var building: bool = Rules.BUILDINGS.has(type)
+	var numbers: Dictionary = (Rules.BUILDINGS[type] if building else Rules.UNITS[type]).duplicate()
+	out.name = numbers.name
+	out.low_name = out.name.to_lower()
+	out.vs = Rules.VERSUS.get(type, {})
+	var only := ""
+	if Rules.KITS.has(type) and Rules.KITS[type].has(kit):
+		var extra: Dictionary = Rules.KITS[type][kit]
+		numbers.merge(extra, true)
+		out.vs = extra.get("vs", out.vs)
+		only = extra.get("only", "")
+	for key: String in ["parts", "fuel", "time", "hp", "speed", "water", "range", "dmg", "reload", "r", "sight", "air", "turn", "ammo"]:
+		if numbers.has(key):
+			out.set(key, numbers[key])
+	if long_air:
+		out.air *= LONG_AIR
+	out.cls = _class_of(type, out.air)
+	out.big_shot = type in ["carrier", "tower"] or kit in ["missile", "torpedo", "bomb"]
+	if type == "flak":
+		out.hits = Ent.AIR | Ent.MISSILE
+	elif kit == "robots":
+		out.hits = 0
+	elif only == "ship":
+		out.hits = Ent.SHIP
+	elif only == "ground":
+		out.hits = Ent.SHIP | Ent.LAND
+	else:
+		out.hits = Ent.SHIP | Ent.AIR | Ent.MISSILE | Ent.LAND
+	return out
+
+
+static func _class_of(type: String, air_time: float) -> int:
+	if type == "missile":
+		return Ent.MISSILE
+	if type in ["carrier", "gunboat", "barge"]:
+		return Ent.SHIP
+	return Ent.AIR if air_time > 0.0 else Ent.LAND

@@ -1,0 +1,31 @@
+extends SceneTree
+## Lets the computer play both sides and prints who wins.
+## godot --headless --path . --script tests/balance.gd -- <level> <first seed> <count>
+## The seeds are k * 77, like in the browser version. Level "idle" = easy, and the player does nothing.
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var level := args[0] if args.size() > 0 else "normal"
+	var first := int(args[1]) if args.size() > 1 else 1
+	var count := int(args[2]) if args.size() > 2 else 4
+	var wins := 0
+	for k in range(first, first + count):
+		var idle := level == "idle"
+		var s := Sim.new("easy" if idle else level, k * 77, not idle)
+		var began := Time.get_ticks_usec()
+		var steps := 0
+		var most := 0
+		while s.over == null and s.t < 4500.0:
+			s.step()
+			s.events.clear()
+			steps += 1
+			most = maxi(most, s.units.size())
+		var win: bool = s.over != null and s.over.win
+		wins += 1 if win else 0
+		var result := "win " if win else ("loss" if s.over != null else "open")
+		var cost := (Time.get_ticks_usec() - began) / 1000.0 / steps
+		print("%s k %d %s %5.1f min, %.2f ms each step, most units %d, lost %d / %d" % [
+			level, k, result, s.t / 60.0, cost, most, s.sides[0].lost, s.sides[1].lost])
+	print("%s: %d of %d won" % [level, wins, count])
+	quit()
