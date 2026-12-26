@@ -202,7 +202,7 @@ func test_crew_walks_without_jumps() -> void:
 		for p in _crew(s).people:
 			var now := [p.place, p.to, p.walk]
 			var old: Array = was.get(p.id, now)
-			if old[0] != now[0]: # it arrived there, or it turned round
+			if old[0] != now[0] and p.back == 0.0 and p.thing != "sea": # it arrived there, or it turned round
 				t.check(old[1] == now[0], "%s jumps from %s to %s" % [p.name, old[0], now[0]])
 			was[p.id] = now
 
@@ -212,6 +212,7 @@ func test_crew_save() -> void:
 	var c := s.carrier(0)
 	for i in 6:
 		CrewRules.hit(s, c, ["guns", "radar"][i % 2], 45.0)
+	s.launch(0, "robots")
 	s.crew_order("fire", "target")
 	CrewRules._wound(s, _of(s, "deck")[0], 500.0)
 	CrewRules._wound(s, _of(s, "deck")[0], 500.0)
@@ -264,3 +265,85 @@ func test_crew_is_cheap() -> void:
 	var cost := (Time.get_ticks_usec() - began) / 1000.0 / 1000.0
 	print("  %.3f ms for each step" % cost)
 	t.check(cost < 0.15, "too slow: %.3f ms" % cost)
+
+
+static func _pilots_in(s: Sim, id: int) -> Array:
+	return _of(s, "pilot").filter(func(p: Person) -> bool: return p.unit == id)
+
+
+func test_crew_pilot_flies() -> void:
+	var s: Sim = t.quiet()
+	t.run(s, 2.0)
+	var scout: Ent = s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "scout")[0]
+	s.order([scout], {"t": "move", "x": 500.0, "z": 830.0})
+	t.run(s, 1.0)
+	t.same(_pilots_in(s, scout.id).size(), 1, "a pilot goes to it")
+	t.check(scout.deck and scout.ph == "", "the plane waits for the pilot")
+	var time: float = t.until(s, 40.0, func() -> bool: return not scout.deck)
+	t.check(time > 0.0 and time < 25.0, "it starts after %.0f s" % time)
+	var p: Person = _pilots_in(s, scout.id)[0]
+	t.check(CrewRules.away(s, p), "the pilot is away")
+	for i in 60:
+		CrewRules.hit(s, s.carrier(0), "guns", 45.0)
+	t.same(p.hp, 100.0, "a hit on the ship does not hurt the pilot")
+	s.order([scout], {"t": "idle"})
+	t.check(t.until(s, 150.0, func() -> bool: return p.unit == 0) > 0.0, "climbs out")
+	t.check(scout.deck and scout.ph == "", "after the landing")
+
+
+func test_crew_no_pilot() -> void:
+	var s: Sim = t.quiet()
+	for p: Person in _of(s, "pilot"):
+		p.hp = 0.0
+		p.task = "dead"
+	var scout: Ent = s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "scout")[0]
+	s.order([scout], {"t": "move", "x": 500.0, "z": 830.0})
+	t.run(s, 15.0)
+	t.check(scout.deck, "it waits")
+	var said: Array = t.took_events(s, "say").filter(func(e: Dictionary) -> bool: return e.text.contains("no pilot"))
+	t.same(said.size(), 1, "one message")
+	t.check(t.until(s, 40.0, func() -> bool: return not scout.deck) > 0.0, "then it flies alone")
+
+
+func test_crew_lost_with_the_plane() -> void:
+	for near: bool in [false, true]:
+		var s: Sim = t.quiet()
+		var scout := s.add_unit("scout", 0, 900.0, 830.0, 0.0)
+		scout.alt = 30.0
+		scout.order = {"t": "move", "x": 900.0, "z": 830.0}
+		var p: Person = _of(s, "pilot")[0]
+		CrewRules.assign(s, p, scout.id)
+		t.run(s, 0.5)
+		if near:
+			s.add_unit("gunboat", 0, 1000.0, 830.0, 0.0)
+		s.events.clear()
+		Combat.kill(s, scout)
+		if not near:
+			t.same([p.hp, p.task], [0.0, "dead"], "lost")
+			t.same(t.took_events(s, "crew_dead").size(), 1, "message")
+			continue
+		t.same(t.took_events(s, "crew_saved").size(), 1, "saved")
+		t.run(s, 10.0)
+		t.check(CrewRules.away(s, p), "still in the boat")
+		t.run(s, CrewRules.SAVE_TIME)
+		t.check(p.back == 0.0 and p.alive() and p.goal == "sick_bay", "back on the ship, to the sick bay")
+
+
+func test_crew_soldiers_ride() -> void:
+	var s: Sim = t.quiet()
+	t.same(s.launch(0, "robots"), 1, "a tank with robots")
+	var tank: Ent = s.carrier(0).out[0]
+	t.check(t.until(s, 20.0, func() -> bool: return not tank.aboard) > CrewRules.CLIMB_IN, "it waits for the soldiers")
+	var riders := _of(s, "soldier").filter(func(p: Person) -> bool: return p.unit == tank.id)
+	t.same(riders.size(), CrewRules.RIDERS, "soldiers in the tank")
+	t.check(CarrierRules.to_bay(s, tank), "it comes back")
+	t.run(s, 1.0)
+	t.check(riders.all(func(p: Person) -> bool: return p.unit == 0 and p.alive()), "they climb out")
+
+
+func test_crew_ways() -> void:
+	for a: String in CrewRules.PLACES:
+		for b: String in CrewRules.PLACES:
+			t.near(ShipWays.length(a, b), ShipWays.length(b, a), 0.01, "%s - %s" % [a, b])
+			t.check(ShipWays.length(a, b) < 150.0 and (a == b or ShipWays.length(a, b) > 8.0), "%s to %s: %.0f m" % [a, b, ShipWays.length(a, b)])
+			t.check(CrewRules.walk_time(a, b) / CrewRules.HURRY <= CrewRules.CATCH_UP + 2.0, "a short enough run")

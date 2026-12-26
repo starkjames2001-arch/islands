@@ -3,38 +3,37 @@ extends RefCounted
 ## The people who run the ship of the player: they walk, watch, repair, fight fires, load, get hurt and heal, all without an order.
 ## Only side 0 has people. A full healthy crew works exactly at the normal rates; fewer people work slower, and never at zero.
 
-## The places on the ship. `way`: seconds from there to the middle of the ship, so a walk takes the two ways together.
-## `part`: a hit on this system can hurt people here. This table is all that the rules know about the shape of the ship.
+## The places on the ship. `part`: a hit on this system can hurt people here. The ways between them are in ShipWays.
 const PLACES := {
-	"bridge": {"name": "bridge", "way": 5.0, "part": "radar"},
-	"engine_room": {"name": "engine room", "way": 6.0, "part": "engine"},
-	"gun_room": {"name": "gun room", "way": 6.0, "part": "guns"},
-	"radar": {"name": "radar room", "way": 6.0, "part": "radar"},
-	"hangar": {"name": "hangar", "way": 3.0, "part": "repair"},
-	"deck": {"name": "deck", "way": 4.0, "part": "guns"},
-	"sick_bay": {"name": "sick bay", "way": 3.0, "part": ""},
-	"cabins": {"name": "cabins", "way": 4.0, "part": ""},
-	"dock": {"name": "dock", "way": 5.0, "part": "engine"},
-	"barracks": {"name": "barracks", "way": 4.0, "part": ""},
+	"bridge": {"name": "bridge", "part": "radar"},
+	"engine_room": {"name": "engine room", "part": "engine"},
+	"gun_room": {"name": "gun room", "part": "guns"},
+	"radar": {"name": "radar room", "part": "radar"},
+	"hangar": {"name": "hangar", "part": "repair"},
+	"deck": {"name": "deck", "part": "guns"},
+	"sick_bay": {"name": "sick bay", "part": ""},
+	"cabins": {"name": "cabins", "part": ""},
+	"dock": {"name": "dock", "part": "engine"},
+	"barracks": {"name": "barracks", "part": ""},
 }
 const HOME := {"engine": "engine_room", "radar": "radar", "guns": "gun_room", "repair": "hangar"} ## the place of each system
 
 ## watch: [place, task] for the people who are not resting. More people than places = the others rest, in turns.
-## battle: the same during an alarm.
+## battle: the same during an alarm. rest: where they sleep.
 const JOBS := {
-	"engineer": {"name": "Engineer", "count": 6,
+	"engineer": {"name": "Engineer", "count": 6, "rest": "cabins",
 		"watch": [["engine_room", "watch"], ["engine_room", "watch"], ["radar", "watch"], ["radar", "watch"]],
 		"battle": [["engine_room", "watch"], ["engine_room", "watch"], ["engine_room", "watch"], ["radar", "watch"], ["radar", "watch"], ["hangar", "watch"]]},
-	"gunner": {"name": "Gunner", "count": 4,
+	"gunner": {"name": "Gunner", "count": 4, "rest": "barracks",
 		"watch": [["gun_room", "watch"], ["deck", "watch"]],
 		"battle": [["gun_room", "shoot"], ["gun_room", "shoot"], ["deck", "shoot"], ["deck", "shoot"]]},
-	"pilot": {"name": "Pilot", "count": 4,
-		"watch": [["hangar", "ready"], ["hangar", "ready"]],
-		"battle": [["hangar", "ready"], ["hangar", "ready"], ["hangar", "ready"], ["hangar", "ready"]]},
-	"soldier": {"name": "Soldier", "count": 6,
+	"pilot": {"name": "Pilot", "count": 4, "rest": "cabins",
+		"watch": [["deck", "ready"], ["deck", "ready"]],
+		"battle": [["deck", "ready"], ["deck", "ready"], ["deck", "ready"], ["deck", "ready"]]},
+	"soldier": {"name": "Soldier", "count": 6, "rest": "barracks",
 		"watch": [["barracks", "drill"], ["barracks", "drill"], ["dock", "guard"], ["dock", "guard"]],
 		"battle": [["barracks", "ready"], ["barracks", "ready"], ["barracks", "ready"], ["barracks", "ready"], ["dock", "guard"], ["dock", "guard"]]},
-	"deck": {"name": "Deck crew", "count": 4,
+	"deck": {"name": "Deck crew", "count": 4, "rest": "cabins",
 		"watch": [["deck", "watch"], ["hangar", "watch"], ["hangar", "watch"]],
 		"battle": [["deck", "watch"], ["deck", "watch"], ["hangar", "watch"], ["hangar", "watch"]]},
 }
@@ -47,7 +46,7 @@ const NAMES: Array[String] = [
 	"Rania Saleh", "Felix Brandt", "Isla Munro", "Dawit Tesfaye", "Joana Pinto", "Arjun Mehta", "Klara Jansen", "Diego Paredes",
 ]
 
-const SHIFT := 120.0 ## seconds until some people change between work and rest
+const SHIFT := 300.0 ## seconds until some people change between work and rest
 const ALARM := 20.0 ## seconds after a hit
 const LIMIT := 45.0 ## below this health a person must go to the sick bay
 const WELL := 90.0 ## with this health a person leaves the sick bay
@@ -56,10 +55,20 @@ const HEAL := 0.05 ## and at work
 const SAFE := 70.0 ## one hit never kills a person with this health or more
 const WEAK := 1.8 ## a hit is this much worse for people with less health than that
 const LAST := 5.0 ## this much is left then
-const HURRY := 1.6 ## running
+const HURRY := ShipWays.RUN / ShipWays.WALK ## running
+const CATCH_UP := 32.0 ## seconds: the longest way that the engineers run, see fix_speed()
 const LEARN := 1.0 / 480.0 ## skill for each second of real work
 const FLOOR := 0.3 ## the ship still works at this rate when nobody of a job is left
 const HELPER := 0.5 ## a soldier who does the work of an engineer
+
+const CLIMB_IN := 3.0 ## seconds until a pilot or a soldier sits in the unit
+const NO_PILOT := 12.0 ## an aircraft waits this long for a pilot. Then it flies without one
+const RIDERS := 2 ## soldiers for each tank with robots
+const RIDERS_WAIT := 12.0 ## the tank waits this long for them
+const GUARDS := 2 ## this many soldiers always stay on the ship
+const SAVE_NEAR := 250.0 ## a lifter, a gunboat or the ship itself saves people of a lost unit from this distance
+const SAVE_TIME := 45.0 ## seconds until they are on board again
+const SAVE_HP := 40.0
 
 const FIRES := 2 ## never more at one time
 const FIRE_START := 0.4
@@ -182,7 +191,7 @@ static func fix_speed(s: Sim, c: Ent) -> float:
 				crew.late -= Sim.DT
 				return 2.0
 			return 1.0
-	crew.late = minf(15.0, crew.late + Sim.DT)
+	crew.late = minf(CATCH_UP, crew.late + Sim.DT)
 	return 0.0
 
 
@@ -256,8 +265,8 @@ static func eats(s: Sim, side: int) -> int:
 	return s.sides[side].crew.meals.size() if s.sides[side].crew != null else 0
 
 
-## For a later step: a pilot or a soldier goes with this unit. 0 = back to the normal work.
-## The person walks to the hangar or the dock, and has the task "unit" there.
+## A pilot or a soldier goes with this unit. 0 = back to the normal work.
+## The person walks to the deck or the dock, and has the task "unit" there and in the unit.
 static func assign(s: Sim, p: Person, unit_id: int) -> String:
 	if unit_id != 0:
 		if p.job != "pilot" and p.job != "soldier":
@@ -273,10 +282,148 @@ static func assign(s: Sim, p: Person, unit_id: int) -> String:
 
 static func _unit(s: Sim, id: int) -> Ent:
 	var c := s.carrier(0)
-	for u: Ent in c.bay + c.out:
-		if u.id == id:
-			return u
-	return s.ent(id)
+	var u := s.ent(id)
+	if u != null:
+		return u
+	for list: Array[Ent] in [c.bay, c.out]:
+		for one in list:
+			if one.id == id:
+				return one
+	for one: Ent in s.own_units[0]:
+		if one.slung != null and one.slung.id == id:
+			return one.slung
+	return null
+
+
+# ---------- pilots and soldiers in their units ----------
+
+## This person sits in the unit, on the ship or out there.
+static func aboard(s: Sim, p: Person) -> bool:
+	return p.unit != 0 and p.there() and s.t - p.since >= CLIMB_IN
+
+
+## This person is not on the ship now.
+static func away(s: Sim, p: Person) -> bool:
+	if p.back > 0.0:
+		return true
+	var u := _unit(s, p.unit) if p.unit != 0 else null
+	return u != null and not u.deck and not u.aboard
+
+
+## May this aircraft start? It waits for its pilot, but not for ever.
+static func pilot_in(s: Sim, u: Ent) -> bool:
+	return _manned(s, u, NO_PILOT)
+
+
+## The same for a tank with robots and its soldiers.
+static func riders_in(s: Sim, u: Ent) -> bool:
+	return u.kit != "robots" or _manned(s, u, RIDERS_WAIT)
+
+
+static func _manned(s: Sim, u: Ent, limit: float) -> bool:
+	var crew := s.sides[u.side].crew
+	if crew == null:
+		return true
+	var n := 0
+	var ready := true
+	for p in crew.people:
+		if p.unit == u.id:
+			n += 1
+			ready = ready and aboard(s, p)
+	if n > 0 and ready:
+		crew.calls.erase(u.id)
+		return true
+	if not crew.calls.has(u.id):
+		crew.calls[u.id] = s.t
+	if s.t - crew.calls[u.id] < limit:
+		return false
+	crew.calls.erase(u.id)
+	for p in crew.people: # too late
+		if p.unit == u.id:
+			p.unit = 0
+	return true
+
+
+static func _has_people(crew: ShipCrew, id: int) -> bool:
+	for p in crew.people:
+		if p.unit == id:
+			return true
+	return false
+
+
+static func _leaves_soon(c: Ent, u: Ent) -> bool:
+	if not u.flies or not u.deck or u.ph != "" or c.hold:
+		return false
+	return u.hand != null or not FlightRules._stays_home(u)
+
+
+static func _board(s: Sim, p: Person, u: Ent) -> void:
+	p.unit = u.id
+	_send(s, p, "unit", "deck" if u.flies else "dock", true)
+
+
+## Sends pilots to the aircraft that go soon, and soldiers to the tanks with robots.
+static func _man_units(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> void:
+	var short: Ent = null
+	for u: Ent in s.own_units[0]:
+		if not _leaves_soon(c, u) or _has_people(crew, u.id):
+			continue
+		if u.air < u.spec.air * 0.95 - 80.0 or u.ammo < u.spec.ammo * 0.4: # it needs a longer time for fuel and weapons
+			continue
+		if free.pilot.is_empty():
+			short = u if short == null and needs(u) == "" else short
+			continue
+		_board(s, _nearest(free.pilot, "deck", 1)[0], u)
+	if short != null:
+		FlightRules.radio(s, 0, "pilot", "Deck: no pilot is free. The %s waits %d seconds, then it flies on autopilot." % [short.base.low_name, int(NO_PILOT)], 60.0, true)
+	for u in c.out:
+		if u.kit == "robots" and not _has_people(crew, u.id) and free.soldier.size() >= RIDERS + GUARDS:
+			for p in _nearest(free.soldier, "dock", RIDERS):
+				_board(s, p, u)
+	for id: int in crew.calls.keys(): # it does not wait any more
+		var u := _unit(s, id)
+		if u == null or u.flies and not _leaves_soon(c, u) or not u.flies and not c.out.has(u):
+			crew.calls.erase(id)
+
+
+## The unit is in the bay again: its people climb out.
+static func unit_back(s: Sim, u: Ent) -> void:
+	var crew := s.sides[u.side].crew
+	if crew == null:
+		return
+	for p in crew.people:
+		if p.unit == u.id:
+			p.unit = 0
+
+
+## A unit is lost, and its people with it. A lifter, a gunboat or the ship saves them when it is near.
+static func unit_lost(s: Sim, u: Ent, at: Ent) -> void:
+	var crew := s.sides[u.side].crew if u.side < s.sides.size() else null
+	if crew == null:
+		return
+	for p in crew.people:
+		if p.unit != u.id:
+			continue
+		p.unit = 0
+		if at.deck or at.aboard:
+			continue
+		var by := ""
+		for o: Ent in s.own_units[u.side]:
+			if o != at and o.hp > 0.0 and not o.deck and o.type in ["lifter", "gunboat", "carrier"] and o.dist_to(at) < SAVE_NEAR:
+				by = o.type
+				break
+		p.place = "dock"
+		p.goal = "dock"
+		p.to = ""
+		if by == "":
+			p.hp = 0.0
+			_task(s, p, "dead", "sea")
+			s.emit("crew_dead", {"who": p.id, "name": p.name, "job": p.job, "place": p.place})
+		else:
+			p.hp = minf(p.hp, SAVE_HP)
+			p.back = s.t + SAVE_TIME
+			_task(s, p, "saved")
+			s.emit("crew_saved", {"who": p.id, "name": p.name, "job": p.job, "by": by})
 
 
 # ---------- hits ----------
@@ -291,6 +438,8 @@ static func hit(s: Sim, c: Ent, key: String, n: float) -> void:
 	var home: String = HOME[key]
 	for p in crew.people:
 		if p.walk > 0.5 or not p.alive() or PLACES[p.place].part != key: # on the way out they are still near
+			continue
+		if p.unit != 0 and away(s, p) or p.back > 0.0:
 			continue
 		if s.rnd() < (0.35 if p.place == home else 0.15):
 			_wound(s, p, (12.0 + s.rnd() * 22.0 + minf(force, 300.0) * 0.06) * (1.0 if p.hp >= SAFE else WEAK))
@@ -323,7 +472,7 @@ static func step(s: Sim) -> void:
 	var c := s.carrier(0)
 	for p in crew.people:
 		if p.to != "":
-			_walk(p)
+			_walk(s, p)
 		if p.hp < 100.0 and p.hp > 0.0:
 			p.hp = minf(100.0, p.hp + (HEAL_BED if p.place == "sick_bay" and p.to == "" else HEAL) * Sim.DT)
 	if not crew.fires.is_empty():
@@ -335,16 +484,18 @@ static func step(s: Sim) -> void:
 
 
 static func walk_time(from: String, to: String) -> float:
-	return PLACES[from].way + PLACES[to].way
+	return ShipWays.length(from, to) / ShipWays.WALK
 
 
-static func _walk(p: Person) -> void:
+static func _walk(s: Sim, p: Person) -> void:
 	var time := walk_time(p.place, p.to) / (HURRY if p.run else 1.0)
 	p.walk += Sim.DT / time
 	if p.walk >= 1.0:
 		p.place = p.to
 		p.walk = 0.0
 		p.to = p.goal if p.goal != p.place else ""
+		if p.task == "unit" and p.to == "":
+			p.since = s.t # now they climb in
 
 
 static func _burn(s: Sim, crew: ShipCrew, c: Ent) -> void:
@@ -396,20 +547,24 @@ static func _think(s: Sim, crew: ShipCrew) -> void:
 				p = _replace(s, crew, i)
 			else:
 				continue
+		if p.back > s.t:
+			continue
+		p.back = 0.0
+		if p.unit != 0:
+			var u := _unit(s, p.unit)
+			if u != null and p.hp >= LIMIT and not (u.deck and not _leaves_soon(c, u) and u.ph == ""):
+				_board(s, p, u)
+				continue
+			p.unit = 0
 		if p.hp < LIMIT or p.hp < WELL and (p.task == "heal" or p.task == "carried"):
 			var badly := p.hp < 20.0 and (p.place != "sick_bay" or p.to != "")
 			_send(s, p, "carried" if badly else "heal", "sick_bay", not badly)
 			continue
-		if p.unit != 0:
-			var u := _unit(s, p.unit)
-			if u != null:
-				_send(s, p, "unit", "hangar" if u.flies else "dock", true)
-				continue
-			p.unit = 0
 		if p.task in ["repair", "fire", "shoot", "fuel", "arm"] and p.there():
 			p.skill = minf(3.0, p.skill + LEARN * 0.5)
 		free[p.job].append(p)
 	_set_rates(crew, c, free)
+	_man_units(s, crew, c, free)
 	_fight_and_fix(s, crew, c, free)
 	_serve_deck(s, crew, free.deck)
 	for job: String in JOBS:
@@ -444,7 +599,7 @@ static func _set_rates(crew: ShipCrew, c: Ent, free: Dictionary) -> void:
 	}
 
 
-## Fires first, then the damaged system. Soldiers help when there are not enough engineers.
+## Fires first, then the damaged system. Soldiers help when there are not enough engineers, and when they are nearer to the fire.
 static func _fight_and_fix(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> void:
 	var team: Array[Person] = free.engineer
 	crew.fixing = fix_target(s, c)
@@ -456,8 +611,15 @@ static func _fight_and_fix(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> 
 	while team.size() < want and not free.soldier.is_empty():
 		team.append(free.soldier.pop_back())
 	for place: String in crew.fires:
+		var far := 0.0
 		for p in _nearest(team, place, FIRE_CREW):
+			far = maxf(far, _time_to(p, place))
 			_send(s, p, "fire", place, true, crew.fires[place].key)
+		for p in _nearest(free.soldier, place, 2):
+			if _time_to(p, place) < far * 0.5 or p.task == "fire" and p.there():
+				_send(s, p, "fire", place, true, crew.fires[place].key)
+			else:
+				free.soldier.append(p)
 	if crew.fixing != "":
 		for p in _nearest(team, HOME[crew.fixing], 4):
 			_send(s, p, "repair", HOME[crew.fixing], true, crew.fixing)
@@ -475,17 +637,20 @@ static func _nearest(team: Array[Person], place: String, n: int) -> Array[Person
 		var best := 0
 		var least := INF
 		for i in team.size():
-			var p := team[i]
-			var time := 0.0 if p.place == place and p.to == "" else walk_time(p.place, place)
-			if p.to != "":
-				var left := (1.0 - p.walk) * walk_time(p.place, p.to)
-				time = left if p.to == place else left + walk_time(p.to, place)
+			var time := _time_to(team[i], place)
 			if time < least:
 				least = time
 				best = i
 		out.append(team[best])
 		team.remove_at(best)
 	return out
+
+
+static func _time_to(p: Person, place: String) -> float:
+	if p.to == "":
+		return 0.0 if p.place == place else walk_time(p.place, place)
+	var left := (1.0 - p.walk) * walk_time(p.place, p.to)
+	return left if p.to == place else left + walk_time(p.to, place)
 
 
 ## Fuel and weapons for the aircraft on the deck, two people for each.
@@ -515,12 +680,12 @@ static func _stand_watch(s: Sim, crew: ShipCrew, job: String, team: Array[Person
 	for i in team.size():
 		var p := team[i]
 		var n := (i + turn) % team.size()
-		var place: String = posts[n][0] if n < posts.size() else "cabins"
+		var place: String = posts[n][0] if n < posts.size() else JOBS[job].rest
 		var task: String = posts[n][1] if n < posts.size() else "rest"
 		if task == "shoot" and crew.fire_rule == "hold":
 			task = "watch"
 		if crew.fires.has(place):
-			place = "cabins"
+			place = JOBS[job].rest
 			task = "safe"
 		_send(s, p, task, place, crew.alarm)
 
@@ -536,6 +701,8 @@ static func _send(s: Sim, p: Person, task: String, place: String, run := false, 
 		if p.place != place:
 			p.to = place
 			p.walk = 0.0
+	elif p.to != place and p.place == place and p.walk == 0.0: # not one step yet
+		p.to = ""
 	elif p.to != place and p.place == place: # turn round
 		p.place = p.to
 		p.to = place

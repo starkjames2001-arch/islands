@@ -203,6 +203,7 @@ static func to_bay(s: Sim, u: Ent) -> bool:
 		return false
 	s.leave(u)
 	stow(c, u)
+	CrewRules.unit_back(s, u)
 	return true
 
 
@@ -251,8 +252,13 @@ static func step_bay(s: Sim, c: Ent) -> void:
 	c.out_t -= Sim.DT
 	if c.out.is_empty() or c.out_t > 0.0:
 		return
+	var first := 0
+	while first < c.out.size() and not CrewRules.riders_in(s, c.out[first]):
+		first += 1
+	if first == c.out.size():
+		return
 	c.out_t = EXIT_GAP
-	var u: Ent = c.out.pop_front()
+	var u: Ent = c.out.pop_at(first)
 	var side := -1 if c.out_side == 0 else -c.out_side # left and right by turns
 	c.out_side = side
 	var ca := cos(c.a)

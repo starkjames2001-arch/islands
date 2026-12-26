@@ -166,7 +166,10 @@ static func kill(s: Sim, e: Ent) -> void:
 		s.missiles.erase(e)
 		s.emit("burst", {"id": e.id, "x": e.x, "z": e.z, "alt": e.alt, "side": e.side})
 		return
+	if e.kind == "unit" and e.type != "robot":
+		CrewRules.unit_lost(s, e, e)
 	if e.slung != null:
+		CrewRules.unit_lost(s, e.slung, e)
 		s.sides[e.side].lost += 1
 		e.slung = null
 	if e.side < 2 and s.carrier(e.side).busy == e.id:
