@@ -54,7 +54,7 @@ func _init() -> void:
 			"wait": func(u: Ui) -> bool: return u.wrecks().is_empty()},
 		{"id": "next", "text": "Build one more thing on your ship: press {to_ship}", "ship": "Click a free place and choose what to build", "why": "An empty place does nothing. More guns, plates or a better radar: you choose",
 			"done": func(u: Ui) -> bool: return _own(u, "foundry") or u.refit() == null or _built(u) >= 2},
-		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "hangar": "Click Tank to build 2 more tanks", "why": "Foundry has a gun tower. A larger group wins the fight",
+		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "hangar": "On the card Tank, click Build: you need 2 more tanks", "why": "Foundry has a gun tower. A larger group wins the fight",
 			"done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
 		{"id": "scout", "text": "Open the map (key {to_map}) and scout Foundry", "map": "Click Foundry, then click Scout it", "why": "The scout plane shows you the guns before your tanks go", "isle": "foundry",
 			"done": func(u: Ui) -> bool: return u.sim.island("foundry").known != null or _own(u, "foundry")},

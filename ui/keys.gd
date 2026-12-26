@@ -35,7 +35,7 @@ const PAGES := {
 	"vehicles": ["Vehicles", [[WALK, "drive"], ["Click", "fire"], ["Right mouse", "zoom"], ["{next}", "next vehicle"], ["{home}", "bring it home"], ["{missile}", "missile at the enemy in view"]]],
 	"plane": ["Planes", [["Mouse", "fly there"], ["{forward} {back}", "faster, slower"], ["Click", "fire"], ["Right click", "camera under the plane"], ["{missile}", "missile at the enemy in view"], ["{next}", "next vehicle"], ["{home}", "bring it home"]]],
 	"camera": ["Camera under a plane", [["Click", "deck gun, on a target"], ["{missile}", "cruise missile"], ["Pinch, wheel", "zoom"], ["Right click", "camera off"], ["{home}", "bring it home"]]],
-	"hangar": ["Hangar", [["Click a card", "build"], ["Click a weapon", "for the next unit"], ["{to_map}", "map, to send units"]]],
+	"hangar": ["Hangar", [["Click Build", "a new unit"], ["Click a weapon", "for the next unit"], ["{to_map}", "map, to send units"]]],
 	"engine": ["Power", [["Click, drag", "set the power"]]],
 	"crew": ["Crew", [["Click", "give an order or hire"]]],
 	"ship": ["Ship", [["Click", "a place, then what to build"], [WALK, "from place to place"], ["Enter", "into the list, build it"]]],

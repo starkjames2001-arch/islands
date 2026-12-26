@@ -115,5 +115,5 @@ class Mark:
 		var r := 9.0 * maxf(1.0, T.k)
 		var c := Vector2(size.x - r * 0.5, r * 0.3)
 		draw_circle(c, r + 1.5, T.BG, true, -1, true)
-		draw_circle(c, r, T.ENEMY, true, -1, true)
+		draw_circle(c, r, T.COUNT, true, -1, true)
 		UiDraw.text(self, c, str(count), 16, Color.WHITE, "num", 0.5)

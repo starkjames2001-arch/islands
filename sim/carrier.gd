@@ -48,25 +48,49 @@ static func bay_size(s: Sim, side: int) -> int:
 	return Rules.BAY if r == null else r.bay
 
 
+## The system that gives one unit of power to another when all is in use: first a broken one, it does nothing with it. Then the one that has most.
+static func giver(c: Ent, key: String, power: Dictionary) -> String:
+	var best := ""
+	for name: String in c.sys:
+		if name == key or power[name] <= 0:
+			continue
+		if best == "" or c.sys[name].out and not c.sys[best].out or c.sys[name].out == c.sys[best].out and power[name] > power[best]:
+			best = name
+	return best
+
+
+## {system: power} as it would be when the player gives `want` units to a system. The screen Power shows it before the click.
+static func power_after(c: Ent, key: String, want: int) -> Dictionary:
+	var out := {}
+	var used := 0
+	for name: String in c.sys:
+		out[name] = int(c.sys[name].power)
+		used += out[name]
+	while out[key] < clampi(want, 0, 4):
+		if used >= c.power_max:
+			var from := giver(c, key, out)
+			if from == "":
+				break
+			out[from] -= 1
+			used -= 1
+		out[key] += 1
+		used += 1
+	out[key] = mini(out[key], maxi(0, want))
+	return out
+
+
 static func set_power(c: Ent, key: String, by: int) -> bool:
 	if not c.sys.has(key):
 		return false
 	var part: Dictionary = c.sys[key]
 	if by > 0 and part.power >= 4 or by <= 0 and part.power <= 0:
 		return false
-	var used := 0
-	for other: Dictionary in c.sys.values():
-		used += other.power
-	if by > 0 and used >= c.power_max:
-		var rich := {}
-		for name: String in c.sys:
-			var other: Dictionary = c.sys[name]
-			if name != key and other.power > 0 and (rich.is_empty() or other.power > rich.power):
-				rich = other
-		if rich.is_empty():
-			return false
-		rich.power -= 1
-	part.power += 1 if by > 0 else -1
+	var now: int = part.power
+	var after := power_after(c, key, now + (1 if by > 0 else -1))
+	if after[key] == now:
+		return false
+	for name: String in after:
+		c.sys[name].power = after[name]
 	return true
 
 

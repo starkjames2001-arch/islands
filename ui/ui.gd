@@ -128,7 +128,10 @@ func _build() -> void:
 	engine = UiEngine.new()
 	crew = UiCrew.new()
 	ship = UiShip.new()
+	var old := toasts
 	toasts = UiToasts.new()
+	if old:
+		toasts.log = old.log
 	strip = UiStrip.new()
 	top = UiTop.new()
 	menu = UiMenu.new()
@@ -254,6 +257,9 @@ func back() -> bool:
 		return true
 	if supplies.open:
 		supplies.toggle()
+		return true
+	if toasts.page.panel.visible:
+		toasts.page.close()
 		return true
 	if mode == "ship" and ship.back():
 		return true
@@ -644,25 +650,25 @@ func event(e: Dictionary) -> void:
 			if e.get("side", 1) == 0 and e.get("unit", "") not in ["carrier", "robot", "missile"]:
 				var u: String = e.get("unit", "")
 				var n: String = Rules.UNITS.get(u, Rules.BUILDINGS.get(u, {"name": u})).name
-				toast("%s lost." % n, "danger", e if e.has("x") else null)
+				toasts.several(n, "lost.", "danger", place_of(e if e.has("x") else null))
 			hud.event(e)
 		"hit":
 			hud.event(e)
 		"made":
 			if e.get("side", 1) == 0:
 				var n: String = Rules.UNITS.get(e.get("unit", "tank"), {"name": "Unit"}).name
-				toast("%s ready." % n, "good", thing if thing and not thing.deck else null)
+				toasts.several(n, "ready.", "good", place_of(thing if thing and not thing.deck else null))
 		"built":
 			if e.get("side", 1) == 0 and thing:
-				toast("%s ready on %s." % [name, sim.island(thing.island).name], "good", thing)
+				toasts.several(name, "ready on %s." % sim.island(thing.island).name, "good", place_of(thing))
 		"capture":
 			var i: Object = sim.island(e.island)
 			if e.side == 0:
 				toast("You took %s." % i.name, "good", i)
 			elif e.get("old", -1) == 0:
-				toast("The enemy took %s." % i.name, "danger", i)
+				toasts.add("The enemy took %s." % i.name, "danger", place_of(i), true)
 			elif i.known != null:
-				toast("The enemy took %s." % i.name, "warn", i)
+				toasts.add("The enemy took %s." % i.name, "warn", place_of(i), true)
 		"found":
 			if sim.t > 3:
 				var i: Object = sim.island(e.island)
@@ -687,7 +693,7 @@ func event(e: Dictionary) -> void:
 				toast(Keys.fill("The carrier touches the ground. Press {back} to go back."), "danger")
 		"aboard":
 			if e.get("side", 1) == 0 and e.has("unit"):
-				toast("%s on board." % Rules.UNITS[e.unit].name, "info")
+				toasts.several(Rules.UNITS[e.unit].name, "on board.", "info")
 		"dropped":
 			if e.get("side", 1) == 0:
 				toast("The lifter put a tank down.", "info", thing)
