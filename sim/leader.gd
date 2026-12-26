@@ -3,6 +3,11 @@ extends RefCounted
 ## The leader of the ground units of a computer side. She takes islands with the units that the Brain gives her.
 ## A side that a person commands has no leader.
 
+const WORTH := {"steel": 1.5, "men": 1.0, "fuel": 0.4} ## how much she wants an island with this good
+const FUEL_MORE := 1.6 ## more for a Fuel island when the side has no Fuel
+const FUEL_LOW := 30.0 ## below this, Fuel is worth more
+const PORT_MORE := 0.6 ## a port that she has seen
+
 var side := 1
 var alone := true ## she may choose islands herself
 var need := 1.2 ## she attacks when her power is this many times the power of the enemy
@@ -13,6 +18,7 @@ var _wait := 0.0
 var _start := 0.0
 var _avoid := {} ## id of an island -> time. Do not try it again before
 var _told := 0
+var _ports := {} ## ids of islands where she has seen a port
 var _refresh := false
 var _rally := Vector2.ZERO
 var _rally_for := ""
@@ -59,7 +65,7 @@ func threat(s: Sim, at: Island) -> Dictionary:
 	for b in at.buildings:
 		if b.side != side and b.type == "trench" and b.prog >= 1.0 and (side == 1 or b.known):
 			force += 0.5
-		if b.side != side and b.type == "tower" and b.prog >= 1.0 and (side == 1 or b.known):
+		if b.side != side and b.type == "tower" and b.prog >= 1.0 and not at.silent.has(b.id) and (side == 1 or b.known):
 			towers += 1
 	for u: Ent in s.foe_units(side):
 		if u.base.dmg <= 0.0 or u.deck or at.dist_to(u) >= at.r + 60.0 or not s.seen(side, u) or s.shielded(u):
@@ -168,6 +174,7 @@ func _defend(s: Sim, fit: Array[Ent]) -> void:
 func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: float) -> bool:
 	if not alone or s.t < _wait:
 		return false
+	_look_for_port(s)
 	var x := 0.0
 	var z := 0.0
 	for u in all:
@@ -181,7 +188,7 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 		var foe := threat(s, one)
 		if tanks < 1 or power < foe.sum * need:
 			continue
-		var value: float = one.dist_xz(x, z) * 0.005 + foe.sum - (1.5 if one.res == "steel" else 1.0 if one.res == "men" else 0.0)
+		var value: float = one.dist_xz(x, z) * 0.005 + foe.sum - _worth(s, one)
 		if value < score:
 			score = value
 			best = one
@@ -193,6 +200,21 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 	_start = s.t
 	_say(s, "I go to %s." % best.name, best)
 	return true
+
+
+func _worth(s: Sim, one: Island) -> float:
+	var value: float = WORTH[one.res]
+	if one.res == "fuel":
+		value += FUEL_MORE * clampf(1.0 - s.sides[side].fuel / FUEL_LOW, 0.0, 1.0)
+	return value + (PORT_MORE if _ports.has(one.id) else 0.0)
+
+
+func _look_for_port(s: Sim) -> void:
+	for one in s.islands:
+		if one.owner != 1 - side or one.job != "port":
+			_ports.erase(one.id)
+		elif not _ports.has(one.id) and one.buildings.any(func(b: Ent) -> bool: return s.seen(side, b)):
+			_ports[one.id] = true
 
 
 ## Every island is ours: go for the enemy carrier.

@@ -28,7 +28,7 @@ func _init() -> void:
 	if part.size() == 2:
 		filter = ""
 	var n := 0
-	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestLift.new(), TestIsles.new(), TestSite.new(), TestGoals.new()]:
+	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestLift.new(), TestIsles.new(), TestSite.new(), TestRoles.new(), TestGoals.new()]:
 		suite.set("t", self)
 		for method in suite.get_method_list():
 			var name: String = method.name

@@ -62,6 +62,7 @@ static func start(s: Sim) -> void:
 		var side := int(Rules.ISLANDS[i].get("side", 2.0))
 		for k in int(Rules.ISLAND_START[s.islands[i].id].aa):
 			s.place("flak", side, s.islands[i], AA_PADS[k], true)
+	IsleRoles.start(s)
 	CrewRules.start(s)
 	RefitRules.start(s)
 	SalvageRules.start(s)

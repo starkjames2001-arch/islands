@@ -22,6 +22,7 @@ var nature := {} ## what happens on the islands now. See Nature
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
 
+var has_jobs := false ## the islands of this war have jobs. False only in an old save
 var last_battle := false ## the shield is gone for good
 var duel := {"away": false, "fled": false, "until": 0.0, "found": false, "broke": false} ## the enemy carrier runs away one time
 var marks := {} ## id -> time. The camera of a plane sees these enemies
@@ -541,6 +542,11 @@ func why_no_build(side: int, at: Island, type: String) -> String:
 	return Orders.why_no_build(self, side, at, type)
 
 
+## The job of an island: supply, hold or port. Returns "" or the reason why not.
+func set_job(side: int, at: Island, job: String) -> String:
+	return IsleRoles.set_job(self, side, at, job)
+
+
 ## The good place next to this point: [x, z, a, why not]. a: null = to the sea. reach: how many metres it may move.
 func fit_place(at: Island, type: String, x: float, z: float, a, reach: float) -> Array:
 	return SiteRules.near(at, type, x, z, a, reach)
@@ -692,6 +698,7 @@ func _scout() -> void:
 				b.known = true
 			emit("found", {"island": one.id})
 		one.known = one.owner
+		one.known_job = IsleRoles.active(self, one) if one.owner >= 0 else ""
 		one.seen_t = t
 
 

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Lets the computer play both sides and prints who wins.
 ## godot --headless --path . --script tests/balance.gd -- <level> <first seed> <count>
+## A fourth argument "supply" or "hold": the computer in the place of the player gives this job to all its islands. "mix" = like the enemy.
 ## Level "bare_normal" (easy, hard): the computer in the place of the player does not build the ship.
 ## The seeds are k * 77, like in the browser version. Level "idle" = easy, and the player does nothing.
 
@@ -15,6 +16,8 @@ func _init() -> void:
 		var idle := level == "idle"
 		var bare := level.begins_with("bare_")
 		var s := Sim.new("easy" if idle else level.trim_prefix("bare_"), k * 77, not idle)
+		if args.size() > 3 and not idle:
+			s.brains[1].jobs = args[3]
 		if bare:
 			s.brains[1].ship_too = false
 		var began := Time.get_ticks_usec()

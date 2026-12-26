@@ -175,6 +175,8 @@ static func _wake(sim: Sim) -> void:
 		CrewRules.start(sim)
 	if sim.sides[0].refit == null: # a war from before there was shipbuilding
 		RefitRules.start(sim, true)
+	if not sim.has_jobs: # a war from before the islands had jobs
+		IsleRoles.start(sim)
 	if sim.wrecks.is_empty():
 		SalvageRules.start(sim)
 

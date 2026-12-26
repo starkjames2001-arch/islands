@@ -28,6 +28,25 @@ A warning comes 20 s before the start. A hit takes at most 25% of the full stren
 
 `Nature.begin(sim, kind, island)` starts an event at once, for tests and pictures.
 
+## Jobs
+Rules: `sim/roles.gd` (`IsleRoles`). State: `Island.job`, `job_t` (seconds until a change is done), `silent` (ids of guns that do not work), `known_job` (what the player saw last).
+Order: `Sim.set_job(side, island, job)`. It returns "" or the reason why not. Each own island with a finished supply depot has one job.
+
+| Job | Price | Goods | Guns that work | More |
+|---|---|---|---|---|
+| `supply` Supply | free | all | 3 | the job at first, and after a change of owner |
+| `hold` Stronghold | free | half | 6 | buildings and trenches take 25% less damage, the capture takes 2 times as long |
+| `port` Port, one for each side | 10 Steel | all, at once, without a boat | 3 | boats of other islands unload here when it is nearer than the ship. Who takes it gets up to 20 Steel and 20 Fuel of the old owner |
+
+- A change takes 45 s. Until then the island makes nothing and has no job (3 guns work). It cannot start while enemies are at the island (`Sim.siege`).
+- No working depot = no job: 3 guns work. So the depot of a stronghold is a good target for planes. The chosen job comes back with a new depot.
+- Guns = gun towers and anti-air guns. Above the limit the newest are silent: they do not shoot and do not stop a capture. An island of nobody has no limit.
+- At the start of a war, and in a save from before the jobs, an enemy island with more than 3 guns is a stronghold (Kettle).
+- **The computer** (`Brain._give_jobs`, both sides): the island nearest to the other side becomes a stronghold with 4 or more islands. With 5 or more, the island that saves
+  the boats the most (at least 4 goods each minute) becomes the port, never the front island. At most one change in 120 s. It builds no gun above the limit.
+- **The leader** (`Leader.WORTH`) likes a port that she has seen (+0.6), and wants Fuel more when her side has less than 30.
+- Tests: `tests/test_roles.gd`. Pictures: `map_jobs*` of `ui/dev/shots.tscn`.
+
 ## Add an island
 Add a row to `Rules.ISLANDS` (each x must be different) and `Rules.ISLAND_START`, a row to `Land.SPEC`, and a row to `Traits.OF`. A new landscape needs a row in `IslandMesh.LOOK` and `SHAPE`.
 
@@ -40,7 +59,7 @@ stay: the computer and `Orders.best_pad` use them. A place is taken when any bui
 | Trench | 3 | 2 | Soldiers shoot at tanks and robots up to 40 m. An own tank in it takes 45% less damage, and the trench takes a part. Planes hit the tank fully. Enemy tanks and robots cross it at 45% speed |
 | House | 5 | 0 | 1 Manpower each minute, by supply boat |
 
-- At most 6 guns (gun towers and anti-air guns together), 4 trenches, 4 houses, 1 pump and 1 factory on an island.
+- At most 6 guns (gun towers and anti-air guns together; how many of them work depends on the job), 4 trenches, 4 houses, 1 pump and 1 factory on an island.
 - The enemy can hit all of it: shells, bombs, missiles and eruptions. Tanks shoot at a house only with an order, so they do not stop for it.
 - Who takes the island gets the buildings that are left.
 - Trenches and houses are turned (`Ent.a`), other buildings stand straight. `AimRules.turn_of` and `World._stand` know this.
