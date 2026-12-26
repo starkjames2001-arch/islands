@@ -295,7 +295,7 @@ func _upgrades() -> void:
 	var place: UiPlace = ui.ship.place_ui
 	check("two upgrades, switch off and remove", place.rows.size() == 4 and place.rows[0].mark == "shell_shop" and place.have == null)
 	await click(centre(place.rows[0].card))
-	check("a click orders the upgrade", r.queue.size() == 1 and r.queue[0].do == "mark" and s.sides[0].steel == 80.0)
+	check("a click orders the upgrade", r.queue.size() == 1 and r.queue[0].do == "mark" and s.sides[0].steel == 85.0)
 	check("a lamp shows that it comes", ui.ship.lamps[0].how == "work")
 	r.queue[0].done = 0.9999
 	for i in 40:

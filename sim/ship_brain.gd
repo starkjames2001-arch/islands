@@ -99,7 +99,7 @@ static func _upgrade(s: Sim, fight: bool) -> bool:
 		for id: String in slots:
 			if slots[id].item != item or slots[id].state != "ok" or slots[id].mark == key:
 				continue
-			if s.sides[0].steel >= RefitRules.price("mark", key, slots[id]).steel + SPARE_STEEL and RefitRules.order(s, id, "mark", key) == "":
+			if s.sides[0].steel >= RefitRules.price("mark", key, slots[id], RefitRules.marks(s)).steel + SPARE_STEEL and RefitRules.order(s, id, "mark", key) == "":
 				return true
 	return false
 

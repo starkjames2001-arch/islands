@@ -50,31 +50,34 @@ const OLD_WAR := {"port_room": "sick_bay", "star_room": "workshop", "engine": "b
 ## more: is added to the numbers in ITEMS (crew: more people). The other effects are in _does(), or in Rules.SHIP_GUNS for the guns.
 const MARKS := {
 	"shell_shop": {"item": "workshop", "name": "Shell workshop", "role": "gun", "good": "All weapons of the ship load 15% faster.", "bad": "Building and repair are only 20% faster, not 50%."},
-	"dock_shop": {"item": "workshop", "name": "Dock workshop", "role": "yard", "good": "Building and repair are 125% faster, not 50%.", "bad": "It needs 1 more engineer.", "more": {"crew": {"engineer": 1}}},
+	"dock_shop": {"item": "workshop", "name": "Dock workshop", "role": "yard", "good": "Building and repair are 150% faster, not 50%.", "bad": "It needs 1 more engineer.", "more": {"crew": {"engineer": 1}}},
 	"race_engine": {"item": "big_engine", "name": "Race engine", "role": "gun", "good": "The ship is 20% faster.", "bad": "It burns 5 Fuel a minute, not 3.", "more": {"fuel": 2.0}},
 	"tug_engine": {"item": "big_engine", "name": "Tug engine", "role": "yard", "good": "It pushes 440 t at full speed, not 340 t.", "bad": "The ship is 10% slower."},
 	"twin_gun": {"item": "heavy_gun", "name": "Twin barrel", "role": "gun", "good": "The heavy gun fires 35% more often.", "bad": "It is 30 t heavier and needs 1 more gunner.", "more": {"weight": 30.0, "crew": {"gunner": 1}}},
 	"long_gun": {"item": "heavy_gun", "name": "Long barrel", "role": "plane", "good": "Far shots reach 820 m, not 640 m, and hit harder.", "bad": "The heavy gun fires 10% less often."},
 	"gun_radar": {"item": "mast", "name": "Gun radar", "role": "gun", "good": "Anti-air guns are 40% stronger.", "bad": "The ship sees only 15% further, not 35%."},
-	"search_radar": {"item": "mast", "name": "Search radar", "role": "plane", "good": "The ship sees 60% further, not 35%.", "bad": "It needs 1 more power.", "more": {"power": 1}},
-	"flight_store": {"item": "stores", "name": "Flight store", "role": "plane", "good": "Planes are ready 60% faster, not 25%.", "bad": "It gives no room for more units."},
-	"assembly": {"item": "stores", "name": "Assembly line", "role": "yard", "good": "The hangar builds 60% faster.", "bad": "It does not help the planes."},
+	"search_radar": {"item": "mast", "name": "Search radar", "role": "plane", "good": "The ship sees 60% further, not 35%.", "bad": "Anti-air guns are 20% weaker."},
+	"flight_store": {"item": "stores", "name": "Flight store", "role": "plane", "good": "Attack planes hit 25% harder. All planes are ready 60% faster, not 25%.", "bad": "It gives no room for more units."},
+	"assembly": {"item": "stores", "name": "Assembly line", "role": "yard", "good": "The hangar builds 35% faster.", "bad": "It does not help the planes."},
 	"plane_tanks": {"item": "tanks", "name": "Plane tanks", "role": "plane", "good": "Planes fly 60% longer, not 30%.", "bad": "They are 20 t heavier.", "more": {"weight": 20.0}},
 	"ship_tanks": {"item": "tanks", "name": "Ship tanks", "role": "yard", "good": "Equipment burns 40% less Fuel.", "bad": "They do not help the planes."},
 }
 const MARKS_MAX := 4 ## for the whole ship
-const MARK := {"steel": 20.0, "time": 40.0}
-const MARK_SWAP := {"steel": 10.0, "time": 20.0} ## from one upgrade to the other of the same thing
+const MARK := {"steel": 15.0, "men": 3.0, "time": 40.0} ## the first one
+const MARK_MORE := {"steel": 10.0, "men": 3.0} ## each one that the ship has makes the next one dearer: 15, 25, 35, 45 Steel and 3, 6, 9, 12 Manpower
+const MARK_SWAP := {"steel": 10.0, "men": 0.0, "time": 20.0} ## from one upgrade to the other of the same thing
 
 ## What the ship becomes with ROLE_AT upgrades of one kind.
 const ROLES := {
 	"gun": {"name": "Gun ship", "text": "All weapons of the ship load 25% faster."},
-	"plane": {"name": "Plane ship", "text": "Planes on the deck are ready in half the time."},
-	"yard": {"name": "Yard ship", "text": "The hangar builds two units at the same time."},
+	"plane": {"name": "Plane ship", "text": "Attack planes hit 50% harder, and planes on the deck are ready in half the time."},
+	"yard": {"name": "Yard ship", "text": "The hangar builds two units at the same time, 40% more in total."},
 }
 const ROLE_AT := 3
 const ROLE_GUNS := 1.25
 const ROLE_PLANES := 2.0
+const ROLE_HIT := 1.5
+const ROLE_YARD := 1.4 ## both units together
 
 const NO_ENGINE := 45.0 ## tonnes: the small engines of the ship alone
 const LIFT := {"old_engine": 170.0, "big_engine": 340.0, "tug_engine": 440.0} ## tonnes of equipment that an engine pushes at full speed. Each tonne more: slower
@@ -100,14 +103,15 @@ const BEDS := 24 ## without bunks
 const BUNKS := ["engineer", "gunner", "pilot", "soldier"]
 
 # what the things do
-const WORKSHOP := {"": 0.5, "shell_shop": 0.2, "dock_shop": 1.25} ## by upgrade
+const WORKSHOP := {"": 0.5, "shell_shop": 0.2, "dock_shop": 1.5} ## by upgrade
 const SHELLS := 0.15
 const MAGAZINE := 0.25
 const MAST := {"": 0.35, "gun_radar": 0.15, "search_radar": 0.6}
-const GUN_RADAR := 0.4
+const GUN_RADAR := {"": 0.0, "gun_radar": 0.4, "search_radar": -0.2} ## for the anti-air guns
 const TOP := {"race_engine": 1.2, "tug_engine": 0.9} ## speed of the ship
 const THRIFT := 0.4 ## Fuel that the ship tanks save
-const ASSEMBLY := 0.6
+const ASSEMBLY := 0.35
+const FLIGHT_HIT := 0.25 ## damage of attack planes with the flight store
 const STORES_BAY := 4
 const STORES_RATE := {"": 0.25, "flight_store": 0.6, "assembly": 0.0}
 const BAY := 8 ## units inside the ship without a vehicle store
@@ -314,15 +318,17 @@ static func _gives(s: Sim, id: String) -> int:
 
 
 ## slot_dict: what stands there (ShipRefit.slots[id]). A second upgrade in the place of the first one costs less.
-static func price(do: String, item: String, slot_dict := {}) -> Dictionary:
+## have: how many upgrades the ship has, see marks(). Each one makes the next one dearer.
+static func price(do: String, item: String, slot_dict := {}, have := 0) -> Dictionary:
 	match do:
 		"build":
 			return {"steel": ITEMS[item].steel, "men": ITEMS[item].get("men", 0.0), "time": ITEMS[item].time}
 		"repair":
 			return {"men": 0.0, "steel": ceilf(ITEMS[item].steel * REPAIR), "time": ITEMS[item].time * REPAIR}
 		"mark":
-			var cost: Dictionary = MARK_SWAP if slot_dict.get("mark", "") != "" else MARK
-			return {"men": 0.0, "steel": cost.steel, "time": cost.time}
+			if slot_dict.get("mark", "") != "":
+				return MARK_SWAP.duplicate()
+			return {"men": MARK.men + MARK_MORE.men * have, "steel": MARK.steel + MARK_MORE.steel * have, "time": MARK.time}
 		"clear":
 			return {"men": 0.0, "steel": 0.0, "time": CLEAR.time}
 	return {"men": 0.0, "steel": 0.0, "time": OPEN.time}
@@ -387,7 +393,7 @@ static func blocks(s: Sim, slot: String, do: String, item := "") -> PackedString
 			if d.needs != "" and not s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == d.needs):
 				var near := example(s, d.needs)
 				out.append("Needs a %s island%s" % [SupplyRules.NAMES[d.needs], ", for example " + near if near != "" else ""])
-	var cost := price(do, item, one)
+	var cost := price(do, item, one, marks(s))
 	for good: String in ["steel", "men"]:
 		var few := short(s, good, cost[good])
 		if few != "":
@@ -444,7 +450,7 @@ static func order(s: Sim, slot: String, do: String, item := "") -> String:
 	var one: Dictionary = r.slots[slot]
 	if do == "repair":
 		item = one.item
-	var cost := price(do, item, one)
+	var cost := price(do, item, one, marks(s))
 	s.sides[0].steel -= cost.steel
 	s.sides[0].men -= cost.men
 	if do == "build":
@@ -586,15 +592,14 @@ static func _tired(crew: ShipCrew, parts: Array) -> bool:
 
 ## What the equipment does for the ship: Ent.ship. parts: [{item, mark, k: how well it works}]. load: speed that the weight leaves.
 static func _does(parts: Array, load: float, now: String) -> Dictionary:
-	var out := {"engine": load, "radar": 1.0, "repair": 1.0, "guns": 1.0, "flak": 0.0, "gun": 0.0, "planes": 1.0, "build": 1.0, "air": 0, "bay": BAY}
+	var out := {"engine": load, "radar": 1.0, "repair": 1.0, "guns": 1.0, "flak": 0.0, "gun": 0.0, "planes": 1.0, "hit": 1.0, "build": 1.0, "air": 0, "bay": BAY}
 	var radar := 1.0
 	for one: Dictionary in parts:
 		var k: float = one.k
 		match one.item:
 			"mast":
 				out.radar += MAST[one.mark] * k
-				if one.mark == "gun_radar":
-					radar += GUN_RADAR * k
+				radar += GUN_RADAR[one.mark] * k
 			"workshop":
 				out.repair += WORKSHOP[one.mark] * k
 				if one.mark == "shell_shop":
@@ -612,6 +617,8 @@ static func _does(parts: Array, load: float, now: String) -> Dictionary:
 				out.planes += STORES_RATE[one.mark] * k
 				if one.mark == "assembly":
 					out.build += ASSEMBLY * k
+				elif one.mark == "flight_store":
+					out.hit += FLIGHT_HIT * k
 				if k > 0.0 and one.mark != "flight_store":
 					out.bay += STORES_BAY
 			"tanks":
@@ -622,6 +629,7 @@ static func _does(parts: Array, load: float, now: String) -> Dictionary:
 		out.guns *= ROLE_GUNS
 	elif now == "plane":
 		out.planes *= ROLE_PLANES
+		out.hit *= ROLE_HIT
 	return out
 
 

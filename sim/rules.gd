@@ -145,13 +145,13 @@ const LEVELS := {
 	"normal": {"grace": 180.0, "trickle": 0.85, "wave": 130.0, "first": 400.0, "need": 1.35, "pace": 11.5, "grab": 180.0, "max": 22.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.75},
 	"hard": {"grace": 80.0, "trickle": 0.9, "wave": 95.0, "first": 280.0, "need": 1.2, "pace": 8.0, "grab": 125.0, "max": 30.0, "hunt": 480.0, "pack": 5, "salvo": 3, "gun": 1.1},
 }
-## The deck guns. "" is the gun of the enemy carrier. far, salvo: reach and damage by hand and at a far target (SpotRules).
+## The deck guns. "" is the gun of the enemy carrier. far, salvo: reach and damage by hand and at a far target (SpotRules). load: seconds between two salvos.
 const SHIP_GUNS := {
 	"": {"range": 130.0, "dmg": 26.0, "reload": 0.9, "far": 520.0, "salvo": 30.0},
 	"light_gun": {"range": 115.0, "dmg": 19.0, "reload": 0.95, "far": 420.0, "salvo": 21.0},
 	"heavy_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.35, "far": 640.0, "salvo": 50.0},
-	"twin_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.0, "far": 640.0, "salvo": 50.0},
-	"long_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.5, "far": 820.0, "salvo": 70.0},
+	"twin_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.0, "far": 640.0, "salvo": 50.0, "load": 14.8},
+	"long_gun": {"range": 170.0, "dmg": 54.0, "reload": 1.5, "far": 820.0, "salvo": 70.0, "load": 22.2},
 	"none": {"range": 100.0, "dmg": 0.0, "reload": 1.0, "far": 0.0, "salvo": 0.0},
 }
 

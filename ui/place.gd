@@ -115,7 +115,7 @@ func refresh() -> void:
 		return
 	var one: Dictionary = r.slots[slot]
 	var j := job(r, slot)
-	var key := "%s %s %s %s %s %s %s" % [slot, one.state, one.item, one.get("mark", ""), j.get("do", ""), one.on, _full(r, one)]
+	var key := "%s %s %s %s %s %s %s %d" % [slot, one.state, one.item, one.get("mark", ""), j.get("do", ""), one.on, _full(r, one), RefitRules.marks(ui.sim)]
 	if key != _key:
 		_key = key
 		_fill(one, j)
@@ -511,6 +511,8 @@ static func changes(ui: Ui, id: String, item: String, hp := 100.0, off := false,
 	# planes and the hangar
 	if a.ship.planes != b.ship.planes:
 		out.append(["striker", "Planes ready: %d%% → %d%%" % [roundi(a.ship.planes * 100.0), roundi(b.ship.planes * 100.0)], AMBER if b.ship.planes < a.ship.planes else T.GOOD])
+	if a.ship.get("hit", 1.0) != b.ship.get("hit", 1.0):
+		out.append(["striker", "Attack planes hit: %d%% → %d%%" % [roundi(a.ship.get("hit", 1.0) * 100.0), roundi(b.ship.get("hit", 1.0) * 100.0)], AMBER if b.ship.get("hit", 1.0) < a.ship.get("hit", 1.0) else T.GOOD])
 	if a.ship.build != b.ship.build:
 		out.append(["hangar", "Hangar builds: %d%% → %d%%" % [roundi(a.ship.build * 100.0), roundi(b.ship.build * 100.0)], AMBER if b.ship.build < a.ship.build else T.GOOD])
 	if a.ship.bay != b.ship.bay:
@@ -565,7 +567,7 @@ class Choice:
 			top.add_child(K.icon("check", 15, T.TEAL))
 			top.add_child(K.label("Chosen", 17, T.TEAL, "bold"))
 		elif do in ["build", "repair", "clear", "open", "mark"] and not small:
-			var p := RefitRules.price(do, item if mark == "" else mark, own.ui.refit().slots[own.slot])
+			var p := RefitRules.price(do, item if mark == "" else mark, own.ui.refit().slots[own.slot], RefitRules.marks(own.ui.sim))
 			for g: Array in [["steel", T.ORANGE_HI, p.steel], ["men", T.GOOD, p.men], ["time", T.MUTED, p.time]]:
 				if g[2] <= 0.0:
 					continue
@@ -640,7 +642,7 @@ class Choice:
 		if n > 0 and do in ["build", "repair", "clear", "open", "mark"]:
 			var what := item if mark == "" else mark
 			no = RefitRules.blocks(ui.sim, own.slot, do, what)
-			var p := RefitRules.price(do, what, one)
+			var p := RefitRules.price(do, what, one, RefitRules.marks(ui.sim))
 			if cost.has("steel"):
 				K.tint(cost.steel, T.TEXT if ui.me().steel >= p.steel else T.DANGER)
 			if cost.has("men"):

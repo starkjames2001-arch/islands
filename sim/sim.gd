@@ -481,19 +481,21 @@ func set_power(side: int, key: String, by: int) -> bool:
 ## Goes to the next unit in the queue of a carrier or a factory. A yard ship builds the first two at the same time.
 func produce(maker: Ent) -> void:
 	var refit := sides[maker.side].refit if maker.kind == "unit" else null
+	var k := 1.0
 	if refit != null and refit.role == "yard" and maker.queue.size() > 1:
-		_produce_one(maker, 1)
+		k = RefitRules.ROLE_YARD / 2.0
+		_produce_one(maker, 1, k)
 	if not maker.queue.is_empty():
-		_produce_one(maker, 0)
+		_produce_one(maker, 0, k)
 
 
-func _produce_one(maker: Ent, i: int) -> void:
+func _produce_one(maker: Ent, i: int, k: float) -> void:
 	var item: Dictionary = maker.queue[i]
 	if item.type == "missile" and not RefitRules.stands(self, maker.side, "launcher"): # it was destroyed
 		cancel(maker, i)
 		return
 	var speed := 2.0 if item.type == "missile" and has_prize(maker.side, "missiles") else 1.0
-	item.left -= DT * speed * Traits.build_speed(maker) * maker.ship.get("build", 1.0)
+	item.left -= DT * speed * Traits.build_speed(maker) * maker.ship.get("build", 1.0) * k
 	if item.left > 0.0:
 		return
 	maker.queue.remove_at(i)

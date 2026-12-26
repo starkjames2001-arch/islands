@@ -5,7 +5,7 @@ extends RefCounted
 ## So a far island gives less, or it unloads at the port of its side (IsleRoles). The enemy can sink the boat: the load is lost, and the island builds a new one.
 
 const NAMES := {"steel": "Steel", "men": "Manpower", "fuel": "Fuel"}
-const ON_BOARD := {"steel": 12.0, "men": 2.0, "fuel": 4.8} ## each minute: what comes without an island
+const ON_BOARD := {"steel": 12.0, "men": 2.0, "fuel": 6.0} ## each minute: what comes without an island
 const PUMP := {"steel": 16.8, "men": 6.0, "fuel": 16.8} ## each minute: one island with a pump
 const STORE := 60.0 ## goods that a dock can hold
 const MOST := 40 ## units of one side

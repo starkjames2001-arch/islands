@@ -139,6 +139,8 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 	var from := s.ent(from_id)
 	if e.squad != "":
 		dmg *= s.squads.shield(e, from)
+	if from != null and from.type == "striker":
+		dmg *= s.carrier(from.side).ship.get("hit", 1.0)
 	if e.type == "tank" and s.has_prize(e.side, "armour"):
 		dmg *= 0.8
 	dmg = SiteRules.cover(s, e, from, Traits.damage(s, e, from, dmg)) * IsleRoles.damage(s, e)

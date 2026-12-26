@@ -5,7 +5,7 @@ extends RefCounted
 const RANGE := 520.0 ## of the normal gun. For a real ship: c.spec.far
 const SHELLS := 5
 const GAP := 0.45 ## seconds between two shells
-const LOAD := 20.0 ## seconds between two salvos
+const LOAD := 20.0 ## seconds between two salvos. For some guns: Rules.SHIP_GUNS.load
 const BLAST := 13.0
 const MARK := 10.0 ## seconds that a marked enemy stays on the map
 const CAMERA := {"scout": 520.0, "striker": 340.0} ## how far the camera of each plane sees
@@ -46,7 +46,7 @@ static func fire(s: Sim, side: int, id: int) -> String:
 		return MissileRules.SHIELD
 	if c.dist_to(e) > c.spec.far:
 		return "Too far. The deck gun reaches %d m." % c.spec.far
-	c.gun_load = LOAD
+	c.gun_load = Rules.SHIP_GUNS[c.gun].get("load", LOAD)
 	c.cd = maxf(c.cd, SHELLS * GAP + 1.5)
 	s.salvo = {"side": side, "target": id, "x": e.x, "z": e.z, "left": SHELLS, "at": s.t + 0.6}
 	return ""

@@ -737,18 +737,23 @@ func test_refit_mark_order() -> void:
 	t.check(RefitRules.can(s, "star_room", "mark", "dock_shop") != "", "nothing stands there")
 	_put(s, "star_room", "workshop")
 	t.check(RefitRules.can(s, "star_room", "mark", "race_engine") != "", "for another thing")
-	t.same(RefitRules.price("mark", "dock_shop"), {"men": 0.0, "steel": 20.0, "time": 40.0}, "price")
+	for n in 4: # each one that the ship has makes the next one dearer
+		t.same(RefitRules.price("mark", "dock_shop", {}, n), {"men": 3.0 + 3.0 * n, "steel": 15.0 + 10.0 * n, "time": 40.0}, "price of upgrade %d" % (n + 1))
+	s.sides[0].men = 2.0
+	t.check("Manpower" in RefitRules.can(s, "star_room", "mark", "dock_shop"), "it needs people")
+	s.sides[0].men = 10.0
 	var c := s.carrier(0)
 	var steel := s.sides[0].steel
 	t.same(RefitRules.order(s, "star_room", "mark", "dock_shop"), "", "order")
-	t.near(steel - s.sides[0].steel, 20.0, 0.001, "20 Steel")
+	t.near(steel - s.sides[0].steel, 15.0, 0.001, "15 Steel")
+	t.near(s.sides[0].men, 7.0, 0.001, "3 Manpower")
 	t.same([RefitRules.works(s, "star_room"), c.ship.repair], [0.0, 1.0], "it stands still")
 	t.check(RefitRules.trouble(s, "star_room").begins_with("In work"), "and says why")
 	t.same(RefitRules.marks(s), 1, "the job counts")
 	t.check(RefitRules.can(s, "star_room", "mark", "shell_shop") != "", "one job")
 	var time: float = t.until(s, 200.0, _done.bind(s))
 	t.check(time > 20.0 and time < 75.0, "it takes %.0f s" % time)
-	t.same([_slot(s, "star_room").mark, c.ship.repair], ["dock_shop", 2.25], "it works")
+	t.same([_slot(s, "star_room").mark, c.ship.repair], ["dock_shop", 2.5], "it works")
 	var news: Array = t.took_events(s, "refit")
 	t.check(news.size() == 1 and news[0].do == "mark" and news[0].item == "dock_shop" and news[0].text.begins_with("Dock workshop ready."), "one message")
 	t.check(RefitRules.can(s, "star_room", "mark", "dock_shop") != "", "it has it already")
@@ -758,7 +763,7 @@ func test_refit_mark_order() -> void:
 	RefitRules.order(s, "star_room", "mark", "shell_shop")
 	t.near(steel - s.sides[0].steel, 10.0, 0.001, "10 Steel")
 	RefitRules.cancel(s, "star_room")
-	t.same([_slot(s, "star_room").mark, s.sides[0].steel, c.ship.repair], ["dock_shop", steel, 2.25], "cancel: the old one stays")
+	t.same([_slot(s, "star_room").mark, s.sides[0].steel, c.ship.repair], ["dock_shop", steel, 2.5], "cancel: the old one stays")
 	RefitRules.order(s, "star_room", "mark", "shell_shop")
 	t.until(s, 200.0, _done.bind(s))
 	t.same(_slot(s, "star_room").mark, "shell_shop", "changed")
@@ -773,11 +778,15 @@ func test_refit_mark_limit() -> void:
 	_put(s, "aft_port", "stores")
 	_put(s, "aft_star", "stores")
 	t.same(RefitRules.marks(s), 3, "three")
+	var steel := s.sides[0].steel
+	s.sides[0].men = 50.0
 	t.same(RefitRules.order(s, "aft_port", "mark", "assembly"), "", "the fourth waits in the queue")
+	t.same([steel - s.sides[0].steel, s.sides[0].men], [45.0, 38.0], "it costs most")
 	t.same(RefitRules.marks(s), RefitRules.MARKS_MAX, "it counts")
 	t.same(RefitRules.can(s, "aft_star", "mark", "flight_store"), "The ship can carry only 4 upgrades.", "no fifth")
 	t.same(RefitRules.can(s, "engine", "mark", "tug_engine"), "", "a change is possible")
 	RefitRules.cancel(s, "aft_port")
+	t.same([s.sides[0].steel, s.sides[0].men], [steel, 50.0], "all goods come back")
 	t.same(RefitRules.can(s, "aft_star", "mark", "flight_store"), "", "free again")
 	RefitRules.order(s, "bow_gun", "clear")
 	t.until(s, 200.0, _done.bind(s))
@@ -842,7 +851,7 @@ func test_refit_mark_effects() -> void:
 	t.near(c.ship.repair, 1.2, 0.001, "shell workshop: repair")
 	t.near(RefitRules.work_speed(s, "hull"), RefitRules.ALONE * 1.2, 0.001, "shell workshop: building")
 	_put(s, "star_room", "workshop", "dock_shop")
-	t.near(c.ship.repair, 2.25, 0.001, "dock workshop")
+	t.near(c.ship.repair, 2.5, 0.001, "dock workshop")
 	t.same(CrewRules.posts(s).engineer.need, 2, "dock workshop: people")
 	_put(s, "star_room", "workshop")
 	_put(s, "engine", "big_engine", "race_engine")
@@ -859,6 +868,8 @@ func test_refit_mark_effects() -> void:
 	var weight: float = RefitRules.stats(s, "bow_gun", "heavy_gun").weight
 	_put(s, "bow_gun", "heavy_gun", "twin_gun")
 	t.near(c.spec.reload, 1.0, 0.001, "twin barrel")
+	t.near(SpotRules.LOAD / Rules.SHIP_GUNS.twin_gun.load, 1.35, 0.005, "twin barrel: far salvos too")
+	t.near(Rules.SHIP_GUNS.long_gun.load / SpotRules.LOAD, 1.5 / 1.35, 0.005, "long barrel: far salvos too")
 	t.same([CrewRules.posts(s).gunner.need, RefitRules.stats(s).weight - weight], [4, 30.0], "twin barrel: people and weight")
 	_put(s, "bow_gun", "heavy_gun", "long_gun")
 	t.same([c.spec.far, c.spec.salvo, c.spec.reload], [820.0, 70.0, 1.5], "long barrel")
@@ -869,18 +880,19 @@ func test_refit_mark_effects() -> void:
 	var used: int = RefitRules.stats(s).used
 	_put(s, "bow_mount", "mast", "search_radar")
 	t.near(c.ship.radar, 1.6, 0.001, "search radar")
-	t.near(c.ship.flak, RefitRules.FLAK, 0.001, "search radar: no help for guns")
-	t.same(RefitRules.stats(s).used, used + 1, "search radar: power")
+	t.near(c.ship.flak, RefitRules.FLAK * 0.8, 0.001, "search radar: anti-air")
+	t.same(RefitRules.stats(s).used, used, "search radar: no more power")
 	_put(s, "aft_port", "stores", "flight_store")
 	t.near(c.ship.planes, 1.6, 0.001, "flight store")
+	t.near(c.ship.hit, 1.25, 0.001, "flight store: damage")
 	t.same(CarrierRules.bay_size(s, 0), RefitRules.BAY, "flight store: no room")
 	_put(s, "aft_port", "stores", "assembly")
-	t.near(c.ship.planes, 1.0, 0.001, "assembly line: no help for planes")
+	t.same([c.ship.planes, c.ship.hit], [1.0, 1.0], "assembly line: no help for planes")
 	t.same(CarrierRules.bay_size(s, 0), RefitRules.BAY + 4, "assembly line: room")
 	s.train(c, "tank")
 	var left: float = c.queue[0].left
 	s.produce(c)
-	t.near(left - c.queue[0].left, Sim.DT * 1.6, 0.0001, "assembly line: builds faster")
+	t.near(left - c.queue[0].left, Sim.DT * 1.35, 0.0001, "assembly line: builds faster")
 	var burnt: float = RefitRules.stats(s).fuel
 	weight = RefitRules.stats(s).weight
 	_put(s, "fore_star", "tanks", "ship_tanks")
@@ -919,6 +931,17 @@ func test_refit_role_effects() -> void:
 	scout.air = 10.0
 	t.run(s, 1.0)
 	t.near(scout.air - 10.0, 8.0 * 1.6 * 2.0, 0.1, "a plane ship")
+	var foe: Ent = s.island("kettle").buildings[0]
+	for type: String in ["striker", "tank"]:
+		var u := s.add_unit(type, 0, 900.0, 700.0, 0.0)
+		foe.hp = 5000.0
+		Combat.hit(s, foe, 100.0, u.id)
+		var with_it := 5000.0 - foe.hp
+		c.ship.hit = 1.0
+		foe.hp = 5000.0
+		Combat.hit(s, foe, 100.0, u.id)
+		t.near(with_it / (5000.0 - foe.hp), 1.25 * 1.5 if type == "striker" else 1.0, 0.001, "damage of a %s" % type)
+		RefitRules.refresh(s)
 	# yard
 	s = _wreck()
 	c = s.carrier(0)
@@ -934,7 +957,7 @@ func test_refit_role_effects() -> void:
 	left = c.queue.map(func(q: Dictionary) -> float: return q.left)
 	s.step()
 	for i in 3:
-		t.near(left[i] - c.queue[i].left, Sim.DT * 1.6 if i < 2 else 0.0, 0.0001, "yard ship, %d" % i)
+		t.near(left[i] - c.queue[i].left, Sim.DT * 1.35 * 0.7 if i < 2 else 0.0, 0.0001, "yard ship, %d" % i)
 	var n := s.count(0)
 	c.queue[0].left = 0.05
 	c.queue[1].left = 0.05
