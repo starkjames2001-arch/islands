@@ -2,6 +2,7 @@ extends Node3D
 ## Saves pictures of the rooms at the height of the eyes, and prints what each picture costs.
 ## gshot . res://ship/dev/shots.tscn -- <folder> [names, or all] [fire, alarm, open, care0, care1, care2]
 ## A name can carry the look of its place, see ShipFit: "sick_bay:ok bunks", "engine_room:build big_engine 2", "workshop:wreck workshop".
+## "work:bow_gun": people build at this place, "fetch" and "carry": they bring the steel.
 
 const SHOTS := { ## name: [feet, place to look at (height over the floor), angle]
 	"engine_room": [Vector3(-43.2, -2, 1.2), Vector3(-34, 0.6, -2.2), 72],
@@ -95,13 +96,14 @@ func _ready() -> void:
 	for care in 3:
 		if "care%d" % care in extra:
 			var full := 0
-			for one: Dictionary in sim.sides[0].refit.slots.values():
+			for id: String in sim.sides[0].refit.slots:
+				var one: Dictionary = sim.sides[0].refit.slots[id]
 				full += 1
 				if full > [3, 6, 12][care]: one.merge({"state": "empty", "item": ""}, true)
-				else: one.merge({"state": "ok", "hp": 100.0, "item": one.item if one.item != "" else "mast"}, true)
+				else: one.merge({"state": "ok", "hp": 100.0, "item": one.item if one.item != "" else fitting(id)}, true)
 	for name: String in names:
 		var n := name.get_slice(":", 0)
-		var s: Array = SHOTS[n]
+		var s: Array = work(name) if n in ["work", "fetch", "carry"] else SHOTS[n]
 		var feet: Vector3
 		var xf: Transform3D
 		if s[0] is String:
@@ -112,7 +114,7 @@ func _ready() -> void:
 			var eye := feet + Vector3(0, Bridge.EYE, 0)
 			xf = Bridge.view(eye, Vector3(s[1].x, feet.y + s[1].y, s[1].z))
 		cam.fov = s[2] if s.size() > 2 else 62.0
-		if ":" in name: look({"sick_bay": "port_room", "workshop": "star_room", "passage_port": "port_room", "passage_star": "star_room"}.get(n.trim_suffix("2"), "engine"), name.get_slice(":", 1))
+		if ":" in name and n != "work": look({"sick_bay": "port_room", "workshop": "star_room", "passage_port": "port_room", "passage_star": "star_room"}.get(n.trim_suffix("2"), "engine"), name.get_slice(":", 1))
 		n = name.replace(":", "_").replace(" ", "_")
 		ShipFit.update(sim)
 		for i in 200: # the new models
@@ -148,6 +150,45 @@ func _ready() -> void:
 				for i in m.mesh.get_surface_count(): tris += (m.mesh.surface_get_array_index_len(i) if m.mesh.surface_get_array_index_len(i) else m.mesh.surface_get_array_len(i)) / 3
 		print("%-30s draw calls %4d  triangles %7d  | the room: %d meshes, %d triangles | %s%s" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), own.size(), tris, ",".join(inside.seen), "" if inside.sees_out else "  (nothing outside)"])
 	get_tree().quit()
+
+
+func fitting(slot: String) -> String:
+	return RefitRules.ITEMS.keys().filter(func(i: String) -> bool: return RefitRules.SLOTS[slot].kind in RefitRules.ITEMS[i].fits)[-1]
+
+
+## Four people build at a place. Returns a place for the camera in front of them.
+func work(name: String) -> Array:
+	var slot := name.get_slice(":", 1) if ":" in name else "port_room"
+	var item := fitting(slot)
+	look(slot, "build %s 2" % item)
+	ShipFit.update(sim)
+	var team: Array = sim.sides[0].crew.people.filter(func(p: Person) -> bool: return p.job in ["engineer", "soldier"]).slice(0, 4)
+	for p: Person in team:
+		p.hp = 100.0
+		p.task = "build"
+		p.thing = slot
+		p.to = ""
+		p.target = 1 if name in ["fetch", "carry"] else 0
+		p.place = "dock" if p.target else RefitRules.SLOTS[slot].place
+		people._put_at(people._walker(p), "dock" if p.target else ShipSites.door_of(slot))
+		people._walker(p).goal = ""
+	for i in 700: people.sync(0.05, Transform3D())
+	if name == "carry":
+		for p: Person in team:
+			p.target = 0
+			p.place = RefitRules.SLOTS[slot].place
+		for i in 60: people.sync(0.05, Transform3D())
+	var w := people._walker(team[0])
+	var best := INF
+	var feet := w.at
+	for i in 90: # a free place with a view of the faces from the side
+		var a := w.a + PI + (i % 18 - 9) * 0.17 if name != "carry" else w.a + (i % 18 - 9) * 0.1
+		var p := w.at + Vector3(cos(a), 0, sin(a)) * (2.0 + i / 18 * 0.5)
+		var cost := absf(absf(i % 18 - 9) * 0.17 - 1.0) + absf(i / 18 - 2) * 0.2
+		if cost < best and ShipWalk.line_free(w.at, p):
+			best = cost
+			feet = p
+	return [feet, Vector3(w.at.x + cos(w.a) * 0.4, 1.0, w.at.z + sin(w.a) * 0.4), 66]
 
 
 ## Puts a place of the ship in this state: a text of ShipFit
