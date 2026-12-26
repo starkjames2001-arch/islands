@@ -262,6 +262,39 @@ func _ship() -> void:
 	await frames(3) # the camera is back on the bridge
 
 
+## The first minute: a gunboat comes, and the player fires the deck gun at it.
+func _raid() -> void:
+	var s := g.sim
+	var c := s.carrier(0)
+	want(s.ent(s.raid) != null and g.ui.goals.id == "raid", "a gunboat comes: " + g.ui.goals.text)
+	await tap(KEY_4)
+	await settle("weapons")
+	await war(5)
+	var by_hand := false
+	for n in 400:
+		var u := s.ent(s.raid)
+		if u == null:
+			break
+		var d := AimRules.lead(s, c, u) - g.cam.global_position
+		g.yaw = atan2(d.z, d.x)
+		g.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		button(MOUSE_BUTTON_LEFT, true)
+		await war(0.2)
+		by_hand = by_hand or not s.shells.is_empty() or s.shots.any(func(q: Dictionary) -> bool: return q.has("k"))
+		if n == 5:
+			await shot("raid")
+	button(MOUSE_BUTTON_LEFT, false)
+	want(s.ent(s.raid) == null and by_hand, "he sinks it at %d s" % s.t)
+	want(c.hp > c.hp_max * 0.95, "the hull is good: %d" % c.hp)
+	await tap(KEY_E)
+	await settle("bridge")
+	g.feet = Game.START
+	g.yaw = g.room_yaw
+	g.pitch = -0.08
+	await frames(3)
+	want(g.ui.goals.id == "room", "then the scrap: " + g.ui.goals.text)
+
+
 func _aboard() -> void:
 	want(await walk("st_bridge"), "through the door of the bridge")
 	want(g.inside.here == "stairs", "in the stairs: " + g.inside.here)
@@ -513,6 +546,7 @@ func _play() -> void:
 	await frames(20)
 	want(not g.ui.opening.visible and g.sim.t > t0, "Enter closes it, and the war begins")
 	await shot("bridge")
+	await _raid()
 	if parts == ["ship"]:
 		await shot("ship_goal")
 		await _ship()
@@ -734,11 +768,15 @@ func _play() -> void:
 	want(absf(g.sim.t - t) < 1.0, "loaded the same war")
 	want(g.feet.distance_to(ShipPlan.POINTS.hangar) < 0.1, "stands in the hangar again")
 	want(not g.ui.opening.visible, "no opening card in a loaded war")
+	want(g.ui.goals.id not in ["raid", "room"] and g.ui.used.has("map"), "the goals go on: " + g.ui.goals.text)
 	await _feel()
 	# the end
-	g.sim.over = {"win": true, "t": g.sim.t}
+	WarLog.hurt(g.sim, g.sim.carrier(1), 100.0)
+	g.sim.over = {"win": false, "t": g.sim.t}
 	await frames(4)
 	want(g.mode == "over", "the end begins")
 	g._over_for = 10
 	await settle("end")
+	var log := " ".join(g.ui.menu.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	want("Cruise missiles sank your ship" in log and "You took Cinder, your first island" in log, "the end tells the reason and the war")
 	await shot("end")

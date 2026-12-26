@@ -153,10 +153,10 @@ const SHIP_GUNS := {
 	"none": {"range": 100.0, "dmg": 0.0, "reload": 1.0, "far": 0.0, "salvo": 0.0},
 }
 
-## Wrecks at sea. They lie away from the short way to the enemy. The ship takes the goods, see SalvageRules.
+## Wrecks at sea. They lie away from the short way to the enemy. The trawler is near the way to Cinder, so that a new player sees it. The ship takes the goods, see SalvageRules.
 const WRECKS := [
 	{"id": "ferry", "name": "Old ferry", "x": 215.0, "z": 1330.0, "steel": 16.0},
-	{"id": "trawler", "name": "Trawler", "x": 225.0, "z": 235.0, "steel": 16.0},
+	{"id": "trawler", "name": "Trawler", "x": 235.0, "z": 440.0, "steel": 16.0},
 	{"id": "tanker", "name": "Tanker", "x": 1090.0, "z": 170.0, "steel": 21.0},
 	{"id": "coaster", "name": "Coaster", "x": 1010.0, "z": 1185.0, "steel": 20.0},
 	{"id": "frigate", "name": "Frigate", "x": 1430.0, "z": 610.0, "steel": 28.0},

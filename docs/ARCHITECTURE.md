@@ -61,6 +61,9 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 ### Shipbuilding
 `sides[0].refit: ShipRefit` (null for the enemy), `Sim.wrecks`. Rules: `sim/refit.gd`, `sim/salvage.gd`. All of it: `docs/REFIT.md`.
 
+### What the war remembers
+`Sim.story` (large moments), `harm` (who hurt the ship in the last attack), `notes` (the step of the goals, written by the UI), `raid` (id of the gunboat of the first minute). All optional in a save. Code: `sim/war_log.gd`.
+
 ### Events
 Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
 flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},

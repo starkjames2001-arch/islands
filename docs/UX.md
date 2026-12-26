@@ -55,10 +55,15 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
 
 ## The start and the goals
-- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim, the first job. The time stands still until a click or Enter.
+- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim with the clock of the shield (`Rules.LAST_BATTLE`), the first job. The time stands still until a click or Enter.
 - **Goals** (`ui/goals.gd`): each step has `text` and `why`. A step can have other words for a station (`"ship": ...`), at the place (`near`) and in its panel (`panel`),
   so the goal never names a key that does something else there. A step with `wait` stands aside while it makes no sense (the engineers still work, no wreck is known),
-  comes back later, and goes away after 3 minutes.
+  comes back later, and goes away after 3 minutes. A step with `most` goes away after so many seconds: the gun tower on Foundry, one more ship part, driving a tank.
+- **The first minute:** one enemy gunboat comes at the ship (`Setup.raid`, only in a new war with a player). The ship alone sinks it, so nobody can fail.
+- **The goal line never asks for something impossible.** A lost island: "Take Foundry back" with the way to do it. Tanks on their way: "Your tanks swim to Foundry". Autopilot: "Your ship sails to Cinder".
+  No tanks: build some. An enemy who stops the building: who it is, and what to send. In the last 5 minutes of the shield the line counts down. Code: `UiGoals._tell()`.
+- **Save:** `Sim.notes` keeps the step and `used`. A war without it finds the step from the islands that were taken.
+- **End screen:** who sank the ship, how the islands stood, one piece of advice, up to 7 moments of the war and the names of the dead. Data: `sim/war_log.gd`.
 - **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).
   A small orange bar on Ship = the engineers have no job, and there is something that they can do (`Ui.idle_engineers()`).
 - **Helm:** a ship with too much weight shows its top speed next to the speed.

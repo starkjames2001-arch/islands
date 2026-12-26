@@ -5,6 +5,7 @@ extends RefCounted
 ## The rules are in the other files of this folder. They are static functions that get the Sim as `s`.
 
 const DT := Rules.DT
+const STORY := ["capture", "prize", "dead", "refit", "flee"] ## events that WarLog hears
 
 var level := "normal"
 var numbers: Dictionary ## the row of Rules.LEVELS
@@ -28,6 +29,13 @@ var marks := {} ## id -> time. The camera of a plane sees these enemies
 var salvo := {} ## the deck gun fires at a far target: side, target, x, z, left, at
 var shells: Array[Dictionary] = [] ## in the air: at, x, z, side
 var shots: Array[Dictionary] = [] ## in the air: at, target, dmg, from, side
+
+var story: Array[Dictionary] = [] ## the large moments: {t, do, isle and so on}. See WarLog
+var harm := {} ## who hurt the ship of the player in the last attack: type -> damage
+var harm_t := -999.0 ## time of the last hit on it
+var clock_said := INF ## the last message about the end of the shield: seconds before it
+var raid := 0 ## id of the gunboat that opens a war with a player
+var notes := {} ## for the UI: the step of the goals. The rules do not read it
 
 var leaders: Array[Leader] = [] ## one for each side that a computer commands
 var brains: Array[Brain] = []
@@ -104,6 +112,8 @@ func emit(type: String, data := {}) -> void:
 	data.type = type
 	data.t = t
 	events.append(data)
+	if data.type in STORY:
+		WarLog.hear(self, data)
 
 
 ## A text for the player. at: null, or a thing with x and z.
@@ -243,11 +253,22 @@ func has_pump(place: Island) -> bool:
 ## Enemies with guns are near. Nobody can build in a battle.
 func siege(place: Island, side: int) -> bool:
 	for u in units:
-		if u.side == side or u.base.dmg <= 0.0 or u.flies or u.type == "carrier":
-			continue
-		if place.dist_to(u) < place.r + 25.0:
+		if _besieges(u, place, side):
 			return true
 	return false
+
+
+## The nearest of these enemies, or null.
+func besieger(place: Island, side: int) -> Ent:
+	var best: Ent = null
+	for u in units:
+		if _besieges(u, place, side) and (best == null or place.dist_to(u) < place.dist_to(best)):
+			best = u
+	return best
+
+
+static func _besieges(u: Ent, place: Island, side: int) -> bool:
+	return u.side != side and u.base.dmg > 0.0 and not u.flies and u.type != "carrier" and place.dist_to(u) < place.r + 25.0
 
 
 ## Number of units, also those on board. type "robots" = only tanks with robots.
@@ -676,6 +697,7 @@ func _think() -> void:
 	for brain in brains:
 		brain.think()
 	squads.step()
+	WarLog.step(self)
 
 
 ## Remember what the player has seen.
