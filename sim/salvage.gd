@@ -6,8 +6,8 @@ extends RefCounted
 const REACH := 70.0 ## metres from the ship to the wreck
 const SLOW := 5.0 ## metres each second: faster, and nobody can work there
 const TIME := 12.0 ## seconds until a wreck is empty
-const ISLAND := [0.0, 7.0, 11.0, 16.0] ## steel of an island by its level, the first time that the player takes it
-const PUMP := 1.0 ## steel each minute from each island with Parts and a pump
+const ISLAND := [0.0, 5.0, 8.0, 12.0] ## steel of an island by its level, the first time that the player takes it
+const PUMP := 0.6 ## steel each minute from each island with Parts and a pump
 const SUNK := {"gunboat": 2.0, "barge": 1.0} ## an enemy boat that sinks near the ship
 const SUNK_NEAR := 230.0
 

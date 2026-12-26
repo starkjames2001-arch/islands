@@ -25,23 +25,23 @@ const SLOTS := {
 ## fuel: used each minute. max: how many on the ship.
 const ITEMS := {
 	"sick_bay": {"name": "Sick bay", "fits": ["room"], "steel": 8.0, "parts": 4.0, "time": 30.0, "weight": 10.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "Hurt people get well 6 times faster. Without it they lie in their cabins."},
-	"workshop": {"name": "Workshop", "fits": ["room", "bay"], "steel": 12.0, "parts": 6.0, "time": 40.0, "weight": 20.0, "power": 1, "crew": {"engineer": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "Engineers build and repair 50% faster."},
-	"bunks": {"name": "Bunks", "fits": ["room", "bay"], "steel": 14.0, "parts": 4.0, "time": 35.0, "weight": 12.0, "power": 0, "crew": {}, "needs": "food", "fuel": 0.0, "max": 1, "text": "4 more people: an engineer, a gunner, a pilot and a soldier."},
-	"generator": {"name": "Generator", "fits": ["bay"], "steel": 14.0, "parts": 6.0, "time": 40.0, "weight": 35.0, "power": -3, "crew": {}, "needs": "fuel", "fuel": 1.5, "max": 2, "text": "3 more units of power. It burns Fuel."},
+	"workshop": {"name": "Workshop", "fits": ["room", "bay"], "steel": 14.0, "parts": 6.0, "time": 40.0, "weight": 20.0, "power": 1, "crew": {"engineer": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "Engineers build and repair 50% faster."},
+	"bunks": {"name": "Bunks", "fits": ["room", "bay"], "steel": 16.0, "parts": 4.0, "time": 35.0, "weight": 12.0, "power": 0, "crew": {}, "needs": "food", "fuel": 0.0, "max": 1, "text": "4 more people: an engineer, a gunner, a pilot and a soldier."},
+	"generator": {"name": "Generator", "fits": ["bay"], "steel": 16.0, "parts": 6.0, "time": 40.0, "weight": 35.0, "power": -3, "crew": {}, "needs": "fuel", "fuel": 1.5, "max": 2, "text": "3 more units of power. It burns Fuel."},
 	"tanks": {"name": "Fuel tanks", "fits": ["bay"], "steel": 10.0, "parts": 2.0, "time": 30.0, "weight": 40.0, "power": 0, "crew": {}, "needs": "fuel", "fuel": 0.0, "max": 1, "text": "Planes fly 30% longer. The tanks burn when they are hit."},
-	"magazine": {"name": "Magazine", "fits": ["bay"], "steel": 12.0, "parts": 6.0, "time": 35.0, "weight": 40.0, "power": 0, "crew": {"gunner": 1}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "All guns load 25% faster. It explodes when it is destroyed."},
-	"stores": {"name": "Vehicle store", "fits": ["bay"], "steel": 12.0, "parts": 4.0, "time": 35.0, "weight": 30.0, "power": 0, "crew": {"deck": 1}, "needs": "", "fuel": 0.0, "max": 2, "text": "Room for 4 more units on board, and planes are ready faster."},
+	"magazine": {"name": "Magazine", "fits": ["bay"], "steel": 16.0, "parts": 6.0, "time": 35.0, "weight": 40.0, "power": 0, "crew": {"gunner": 1}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "All guns load 25% faster. It explodes when it is destroyed."},
+	"stores": {"name": "Vehicle store", "fits": ["bay"], "steel": 14.0, "parts": 4.0, "time": 35.0, "weight": 30.0, "power": 0, "crew": {"deck": 1}, "needs": "", "fuel": 0.0, "max": 2, "text": "Room for 4 more units on board, and planes are ready faster."},
 	"smelter": {"name": "Smelter", "fits": ["bay"], "steel": 10.0, "parts": 8.0, "time": 45.0, "weight": 45.0, "power": 2, "crew": {"engineer": 1}, "needs": "parts", "fuel": 1.0, "max": 1, "text": "Makes 4 Steel each minute from scrap. It burns Fuel."},
 	"old_engine": {"name": "Old engine", "fits": ["engine"], "steel": 10.0, "parts": 6.0, "time": 40.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "It runs. That is all that anybody can say about it."},
-	"big_engine": {"name": "Large engine", "fits": ["engine"], "steel": 34.0, "parts": 16.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"engineer": 1}, "needs": "fuel", "fuel": 3.0, "max": 1, "text": "Pushes much more weight. It burns a lot of Fuel."},
+	"big_engine": {"name": "Large engine", "fits": ["engine"], "steel": 38.0, "parts": 16.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"engineer": 1}, "needs": "fuel", "fuel": 3.0, "max": 1, "text": "Pushes much more weight. It burns a lot of Fuel."},
 	"light_gun": {"name": "Light gun", "fits": ["gun"], "steel": 12.0, "parts": 6.0, "time": 45.0, "weight": 30.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "An old deck gun. It hits less hard than the gun of the enemy carrier."},
-	"heavy_gun": {"name": "Heavy gun", "fits": ["gun"], "steel": 34.0, "parts": 14.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"gunner": 2}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "Large shells with a long range. Very heavy."},
+	"heavy_gun": {"name": "Heavy gun", "fits": ["gun"], "steel": 42.0, "parts": 16.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"gunner": 2}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "Large shells with a long range. Very heavy."},
 	"flak": {"name": "Anti-air gun", "fits": ["mount"], "steel": 10.0, "parts": 5.0, "time": 30.0, "weight": 12.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 3, "text": "Shoots down missiles and planes near the ship."},
-	"launcher": {"name": "Missile launcher", "fits": ["mount"], "steel": 20.0, "parts": 10.0, "time": 50.0, "weight": 25.0, "power": 1, "crew": {}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "Lets the ship build and fire cruise missiles."},
+	"launcher": {"name": "Missile launcher", "fits": ["mount"], "steel": 22.0, "parts": 12.0, "time": 50.0, "weight": 25.0, "power": 1, "crew": {}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "Lets the ship build and fire cruise missiles."},
 	"tubes": {"name": "Torpedo tubes", "fits": ["mount"], "steel": 16.0, "parts": 8.0, "time": 45.0, "weight": 22.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "Lets the ship fire torpedoes."},
 	"mast": {"name": "Radar mast", "fits": ["mount"], "steel": 14.0, "parts": 8.0, "time": 40.0, "weight": 8.0, "power": 1, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship sees 35% further."},
-	"plates": {"name": "Steel plates", "fits": ["hull"], "steel": 18.0, "parts": 0.0, "time": 60.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship takes 20% less damage."},
-	"armour": {"name": "Heavy armour", "fits": ["hull"], "steel": 40.0, "parts": 6.0, "time": 110.0, "weight": 150.0, "power": 0, "crew": {}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "The ship takes 40% less damage. It makes a weak engine very slow."},
+	"plates": {"name": "Steel plates", "fits": ["hull"], "steel": 20.0, "parts": 0.0, "time": 60.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship takes 20% less damage."},
+	"armour": {"name": "Heavy armour", "fits": ["hull"], "steel": 48.0, "parts": 8.0, "time": 110.0, "weight": 150.0, "power": 0, "crew": {}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "The ship takes 35% less damage. It makes a weak engine very slow."},
 }
 ## The old ship of a war from before there was shipbuilding.
 const OLD_WAR := {"port_room": "sick_bay", "star_room": "workshop", "engine": "big_engine", "bow_gun": "heavy_gun", "deck_mount": "launcher", "bow_mount": "tubes", "roof_mount": "flak", "aft_star": "generator"}
@@ -79,7 +79,7 @@ const STORES_RATE := 0.25
 const BAY := 8 ## units inside the ship without a vehicle store
 const FLAK := 0.8 ## one anti-air gun of the player against the guns of the enemy carrier
 const SMELT := 4.0 ## steel each minute
-const HULL := {"plates": 0.2, "armour": 0.4}
+const HULL := {"plates": 0.2, "armour": 0.35}
 const FUEL_BACK := 2.0 ## Fuel must reach this before a thing that stopped runs again
 const FIRST := ["engine", "bow_gun", "roof_mount", "deck_mount", "bow_mount", "port_room", "star_room", "aft_port", "aft_star", "fore_port", "fore_star", "hull"] ## who gets people first
 

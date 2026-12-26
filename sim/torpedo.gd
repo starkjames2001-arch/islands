@@ -24,7 +24,7 @@ const DEPTH := -1.5 ## height for the picture
 const CREW := {
 	"easy": {"gap": 55.0, "miss": 0.16, "dodge": 0.35},
 	"normal": {"gap": 36.0, "miss": 0.09, "dodge": 0.55},
-	"hard": {"gap": 24.0, "miss": 0.04, "dodge": 0.8},
+	"hard": {"gap": 28.0, "miss": 0.04, "dodge": 0.8},
 }
 const HEARING := 460.0 ## a carrier hears another one from this distance
 const FLEE_POINTS: Array[Vector2] = [Vector2(2280, 800), Vector2(2200, 180), Vector2(2250, 1430), Vector2(1420, 1450), Vector2(1300, 120)]
