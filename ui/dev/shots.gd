@@ -263,7 +263,7 @@ func _run() -> void:
 	for u in sim.units:
 		if u.side == 1 and u.type == "gunboat": foe = u
 	eye(Vector3(foe.x - 130, 22, foe.z + 60), atan2(-60, 130) + 0.03, -0.11, 40)
-	view.aim_target = foe
+	view.aim_target = null # targets need a real war: see main/dev/play.gd
 	view.look_island = null
 	c.cd = 0.4
 	var m := Ent.new()
@@ -286,6 +286,6 @@ func _run() -> void:
 	view.driven = scout
 	eye(Vector3(scout.x - 24, 68, scout.z + 10), -0.5, -0.12, 60)
 	await shot("drone")
-	view.top = {"spot": {"zoom": 4.2, "aim": 0.7, "target": foe, "dist": 312.0}}
+	view.top = {"spot": {"zoom": 4.2, "aim": 0.7, "target": null, "dist": 312.0}}
 	eye(Vector3(foe.x + 110, 60, foe.z - 60), atan2(60, -110), -0.44, 26)
 	await shot("camera")
