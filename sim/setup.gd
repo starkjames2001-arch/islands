@@ -33,7 +33,8 @@ static func islands(s: Sim) -> void:
 static func start(s: Sim) -> void:
 	for i in 2:
 		var side := Side.new()
-		side.parts = 30.0 if i == 1 else 40.0
+		side.steel = 30.0 if i == 1 else 40.0
+		side.men = 12.0 if i == 1 else 14.0
 		side.fuel = 18.0 if i == 1 else 24.0
 		s.sides.append(side)
 	s.sides[0].carrier = _carrier(s, 0, 150.0, 830.0, -0.5)
@@ -45,7 +46,6 @@ static func start(s: Sim) -> void:
 		CarrierRules.to_bay(s, s.add_unit(type, 1, 0.0, 0.0, 0.0))
 	FlightRules.to_deck(s, s.add_unit("scout", 0, 0.0, 0.0, 0.0))
 	FlightRules.to_deck(s, s.add_unit("scout", 1, 0.0, 0.0, 0.0))
-	s.add_unit("barge", 0, 110.0, 930.0, 0.0)
 	for i in s.islands.size():
 		_garrison(s, s.islands[i], Rules.ISLANDS[i])
 	_base(s, s.island("kettle"))
@@ -81,7 +81,7 @@ static func _garrison(s: Sim, one: Island, row: Dictionary) -> void:
 	if side == 1:
 		s.place("pump", 1, one, 1, true)
 		s.add_unit("tank", 1, one.x + 8.0, one.z, 0.0)
-		s.add_unit("barge", 1, one.dock_at.x, one.dock_at.y, 0.0)
+		SupplyRules.new_boat(s, one)
 
 
 ## The base of the enemy has a factory, and units that always stay there.

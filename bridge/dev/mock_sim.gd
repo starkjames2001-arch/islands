@@ -2,7 +2,7 @@ extends RefCounted
 ## A small war that does not move, with the fields of docs/ARCHITECTURE.md. Only for pictures and tests of the bridge.
 
 class Side:
-	var parts := 42.0
+	var steel := 42.0
 	var fuel := 27.0
 	var carrier: Ent
 class Island:

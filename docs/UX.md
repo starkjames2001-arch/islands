@@ -5,7 +5,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 
 ## Rules
 1. **One screen, one job.** Each station shows only its own things. Never more than one side panel at a time.
-   The only thing that is always there is a thin top line: Parts, Fuel, Units, time, speed, danger.
+   The only thing that is always there is a thin top line: Steel, Manpower, Fuel, Hull, the goal, weather, time, speed.
+   C, or a click on the goods, opens the list Supplies: where each good comes from, and where the boats are.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
    Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
    1 to 8 = stations. Tab = next vehicle. Space = pause. B = bring it home. R = missile. H = show the keys of the station.

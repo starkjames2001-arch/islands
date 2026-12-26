@@ -10,8 +10,7 @@ extends RefCounted
 ## stop: why a thing that is on does nothing now: "" | "power" | "fuel". manned: false = people are missing, it works at half.
 ## since: time when it was switched on. When there is too little power, the newest thing stops first.
 var slots := {}
-var queue: Array[Dictionary] = [] ## the first one is in work: {slot, do: build repair clear open, item, done: 0 to 1, time: seconds for 2 engineers, steel, parts: what was paid}
-var steel := 0.0 ## goods for the ship only: from wrecks at sea, from islands, and from rests on board
+var queue: Array[Dictionary] = [] ## the first one is in work: {slot, do: build repair clear open, item, done: 0 to 1, time: seconds for 2 engineers, steel: what was paid}
 var found := 0 ## wrecks that were emptied
 var mend := "" ## the damaged place that the engineers repair now, without an order and without a price
 var bay := 12 ## how many units travel inside the ship now

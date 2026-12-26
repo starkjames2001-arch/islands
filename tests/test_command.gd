@@ -209,8 +209,8 @@ func test_build() -> void:
 	t.check(towers[0].dist_xz(at.dock_at.x, at.dock_at.y) < at.buildings[0].dist_xz(at.dock_at.x, at.dock_at.y), "towers stand at the front")
 	t.run(s, 9.0)
 	t.near(at.buildings[0].prog, 1.0, 0.001, "ready")
-	s.sides[0].parts = 2.0
-	t.same(s.build(0, at, "factory"), "You need 12 Parts.", "no parts")
-	s.sides[0].parts = 200.0
+	s.sides[0].steel = 2.0
+	t.same(s.build(0, at, "factory"), "You need 12 Steel.", "no steel")
+	s.sides[0].steel = 200.0
 	s.add_unit("tank", 1, at.x, at.z + 40.0, 0.0)
 	t.same(s.build(0, at, "factory"), "You cannot build there. Enemies are too near.", "battle")

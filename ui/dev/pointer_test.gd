@@ -101,7 +101,7 @@ func _run() -> void:
 
 	ui.mode = "hangar"
 	await tick()
-	sim.sides[0].parts = 40
+	sim.sides[0].steel = 40
 	sim.sides[0].fuel = 40
 	n = c.queue.size()
 	await click(centre(ui.hangar.cards.tank[0]))
@@ -157,8 +157,8 @@ func _run() -> void:
 func _ship_station() -> void:
 	var s := war()
 	var r: ShipRefit = s.sides[0].refit
-	r.steel = RefitRules.ITEMS.mast.steel + 2.0
-	var had := r.steel
+	s.sides[0].steel = RefitRules.ITEMS.mast.steel + 2.0
+	var had := s.sides[0].steel
 	ui.mode = "ship"
 	await tick()
 	await click(centre(ui.ship.cards.deck_mount))
@@ -176,9 +176,9 @@ func _ship_station() -> void:
 	await tick()
 	check("the totals show how it would be", ui.ship.totals.engine[0].text == "9 of 8")
 	await click(centre(ui.ship.place_ui.rows[3].card))
-	check("one click orders", r.queue.size() == 1 and r.queue[0].item == "mast" and r.steel == 2.0)
+	check("one click orders", r.queue.size() == 1 and r.queue[0].item == "mast" and s.sides[0].steel == 2.0)
 	await click(centre(ui.ship.place_ui.rows[-1].card))
-	check("cancel gives the goods back", r.queue.is_empty() and r.steel == had and r.slots.deck_mount.state == "empty")
+	check("cancel gives the goods back", r.queue.is_empty() and s.sides[0].steel == had and r.slots.deck_mount.state == "empty")
 	ui.ship.key(KEY_ENTER)
 	check("Enter goes into the list first", ui.ship.place_ui.focus == 0 and r.queue.is_empty())
 	check("Esc goes out of the list", ui.back() and ui.ship.place_ui.focus == -1)
@@ -220,7 +220,7 @@ func _ship_station() -> void:
 	view.slot_near = ""
 	if "wrecks" in s: # a wreck on the map: one right click sends the ship
 		var c := s.carrier(0)
-		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": c.x + 150.0, "z": c.z + 40.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": c.x + 150.0, "z": c.z + 40.0, "steel": 18.0, "found": 0.4, "known": true}])
 		ui.mode = "map"
 		above(c.x, c.z, 500)
 		await tick()

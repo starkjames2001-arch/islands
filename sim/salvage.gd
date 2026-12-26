@@ -7,7 +7,6 @@ const REACH := 70.0 ## metres from the ship to the wreck
 const SLOW := 5.0 ## metres each second: faster, and nobody can work there
 const TIME := 12.0 ## seconds until a wreck is empty
 const ISLAND := [0.0, 5.0, 8.0, 12.0] ## steel of an island by its level, the first time that the player takes it
-const PUMP := 0.6 ## steel each minute from each island with Parts and a pump
 const SUNK := {"gunboat": 2.0, "barge": 1.0} ## an enemy boat that sinks near the ship
 const SUNK_NEAR := 230.0
 
@@ -26,7 +25,7 @@ static func _refit(s: Sim) -> ShipRefit:
 
 ## Steel comes on board, with a message. more: other fields of the event.
 static func give(s: Sim, amount: float, from: String, text: String, more := {}) -> void:
-	_refit(s).steel += amount
+	s.sides[0].steel += amount
 	more.merge({"amount": amount, "from": from, "text": text})
 	s.emit("steel", more)
 
@@ -52,14 +51,10 @@ static func step(s: Sim) -> void:
 		if one.found >= 1.0:
 			one.known = true
 			r.found += 1
-			s.sides[0].parts += one.parts
-			give(s, one.steel, "wreck", "%s: %d Steel and %d Parts." % [one.name, one.steel, one.parts], {"id": one.id, "parts": one.parts, "x": one.x, "z": one.z})
+			give(s, one.steel, "wreck", "%s: %d Steel." % [one.name, one.steel], {"id": one.id, "x": one.x, "z": one.z})
 	if s.ticks() % 5 != 0:
 		return
 	_look(s)
-	for at in s.islands:
-		if at.owner == 0 and at.res == "parts" and s.has_pump(at):
-			r.steel += PUMP / 60.0 * 0.5
 
 
 ## A wreck comes on the map when something of the player sees it.

@@ -2,7 +2,8 @@ class_name Side
 extends RefCounted
 ## One of the two sides of the war: its goods, its carrier, and what it has reached.
 
-var parts := 0.0
+var steel := 0.0 ## for units, buildings and the ship
+var men := 0.0 ## Manpower: people who wait on board for a unit or for work on the ship
 var fuel := 0.0
 var carrier: Ent
 var lost := 0 ## units

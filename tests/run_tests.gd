@@ -76,8 +76,9 @@ static func quiet(level := "normal", new_seed := 7) -> Sim:
 	c.refresh_spec()
 	c.power_max = Rules.POWER
 	c.eels = TorpedoRules.TUBES
-	s.sides[0].parts = 500.0
+	s.sides[0].steel = 500.0
 	s.sides[0].fuel = 500.0
+	s.sides[0].men = 500.0
 	return s
 
 

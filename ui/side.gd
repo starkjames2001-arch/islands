@@ -232,7 +232,9 @@ func status(u: Ent) -> String:
 		return "You control it"
 	var words := {"move": "Moves", "go": "Moves", "hold": "Holds its place", "attack": "Attacks", "patrol": "Finds islands", "guard": "Guards the ship", "drop": "Carries a tank", "fetch": "Picks up a tank"}
 	if u.type == "barge":
-		return "Carries %s" % u.cargo.capitalize() if u.cargo != "" else "Works alone"
+		return "Brings %d %s, %d s" % [int(u.load), SupplyRules.NAMES[u.cargo], int(SupplyRules.arrives(ui.sim, u))] if u.task == "home" and u.load >= 1.0 else "Loads at %s" % ui.sim.island(u.task_isle).name if u.task_isle != "" else "Works alone"
+	if o == "escort":
+		return "Protects the boat of %s" % ui.sim.island(u.order.island).name
 	return words.get(o, "Waits") if u.squad == "" else "Squad %s" % u.squad
 
 
@@ -251,11 +253,11 @@ func _island() -> void:
 	var who := "Ours" if ours else "Held by the enemy" if i.known == 1 else "Not seen yet" if i.known == null else "Free"
 	var sub := K.label(who, 16, T.side_color(i.known).lightened(0.15) if i.known != null else T.MUTED, "medium")
 	_head(i.res, i.name, sub, T.TEXT)
-	var makes: String = {"fuel": "Makes Fuel", "parts": "Makes Parts", "food": "Makes Food: 6 more units"}[i.res]
+	var makes: String = {"fuel": "Makes Fuel", "steel": "Makes Steel", "men": "People join you here"}[i.res]
 	if ours:
 		var l := K.label("", 16, T.MUTED)
 		box.add_child(l)
-		live.append(func(): K.put(l, "Needs a pump. " + makes if not ui.sim.has_pump(i) else makes if i.res == "food" else "%s. %d wait for a barge" % [makes, int(i.stock)]))
+		live.append(func(): K.put(l, "Needs a pump. " + makes if not ui.sim.has_pump(i) else "%s. %s" % [makes, UiSupplies.boat_words(ui, i)]))
 	else:
 		box.add_child(K.label(makes, 16, T.MUTED))
 		_guns(i)
@@ -330,8 +332,8 @@ func _builds(i: Object) -> void:
 		if once and not work:
 			right = K.row(6, [K.label("Built", 16, T.MUTED), K.icon("check", 16, T.GOOD)])
 		else:
-			cost = K.label("%d" % int(d.parts), 18, T.TEXT, "num")
-			right = K.row(5, [cost, K.icon("parts", 16, T.ON_ORANGE if first else T.ORANGE_HI)])
+			cost = K.label("%d" % int(d.steel), 18, T.TEXT, "num")
+			right = K.row(5, [cost, K.icon("steel", 16, T.ON_ORANGE if first else T.ORANGE_HI)])
 			if l.size() and not once:
 				right.add_child(K.label("%d here" % l.size(), 16, T.MUTED, "cond"))
 				right.move_child(right.get_child(2), 0)
@@ -344,7 +346,7 @@ func _builds(i: Object) -> void:
 			c.off = true
 		else:
 			c.pressed.connect(func(_s): ui.result(ui.sim.build(0, i, t)))
-			live.append(func(): K.tint(cost, (Color("7a1f10") if first else T.DANGER) if ui.me().parts < d.parts else T.ON_ORANGE if first else T.TEXT))
+			live.append(func(): K.tint(cost, (Color("7a1f10") if first else T.DANGER) if ui.me().steel < d.steel else T.ON_ORANGE if first else T.TEXT))
 		list.add_child(c)
 		if work:
 			var b := UiBar.make(5, T.TEAL)
@@ -356,7 +358,7 @@ func _builds(i: Object) -> void:
 
 func _factory(f: Ent) -> Control:
 	var h := K.row(6)
-	for t in ["tank", "gunboat", "barge"]:
+	for t in ["tank", "gunboat"]:
 		var d: Dictionary = Rules.UNITS[t]
 		var n := 0
 		for q in f.queue:
@@ -365,7 +367,7 @@ func _factory(f: Ent) -> Control:
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var top := K.row(4, [K.grow(K.gap()), K.icon(t, 22), K.label("+%d" % n if n else "", 16, T.TEAL, "num"), K.grow(K.gap())])
 		var c: UiCard = K.grow(UiCard.make(K.col(0, [top, name]), func(): ui.result(ui.sim.train(f, t), "click"), Vector2(4, 5)))
-		c.tooltip_text = "%s: %d Parts, %d Fuel" % [d.name, int(d.parts), int(d.fuel)]
+		c.tooltip_text = "%s: %d Steel, %d Manpower, %d Fuel" % [d.name, int(d.steel), int(d.men), int(d.fuel)]
 		h.add_child(c)
 	var box2 := K.col(5, [h])
 	if f.queue.size():

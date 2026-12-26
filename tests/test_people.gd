@@ -44,9 +44,13 @@ func _watch(s: Sim, people: ShipPeople, seconds: float, what: String) -> void:
 			for a in people.walkers:
 				for b in people.walkers:
 					if a.p.id < b.p.id and a.done() and b.done() and a.goal not in ["", "away", "dead", "carried", "waits"] and b.goal not in ["", "away", "dead", "carried", "waits"] and a.at.distance_to(b.at) < 0.45:
-						close["%s / %s (%s, %s)" % [a.goal, b.goal, a.p.name, b.p.name]] = true
+						var pair := "%s / %s (%s, %s)" % [a.goal, b.goal, a.p.name, b.p.name]
+						close[pair] = close.get(pair, 0) + 1
 	t.same(jumps, 0, "%s: no jumps" % what)
 	t.same(wrong.keys(), [], "%s: in the right room" % what)
+	for pair: String in close.keys(): # two people who pass each other in a door for less than 0.2 s are fine
+		if close[pair] < 4:
+			close.erase(pair)
 	t.same(close.keys(), [], "%s: nobody inside another" % what)
 
 

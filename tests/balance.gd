@@ -34,7 +34,7 @@ func _init() -> void:
 			if one.state == "ok":
 				ok.append(one.item)
 		var r := s.sides[0].refit
-		print("%s k %d %s %5.1f min, %.2f ms each step, most units %d, lost %d / %d, ship %d / %d, %d places, %d wrecks, %d steel: %s" % [
-			level, k, result, s.t / 60.0, cost, most, s.sides[0].lost, s.sides[1].lost, s.carrier(0).hp, s.carrier(1).hp, ok.size(), r.found, r.steel, " ".join(ok)])
+		print("%s k %d %s %5.1f min, %.2f ms each step, most units %d, lost %d / %d, ship %d / %d, %d places, %d wrecks, %d steel, %d men: %s" % [
+			level, k, result, s.t / 60.0, cost, most, s.sides[0].lost, s.sides[1].lost, s.carrier(0).hp, s.carrier(1).hp, ok.size(), r.found, s.sides[0].steel, s.sides[0].men, " ".join(ok)])
 	print("%s: %d of %d won" % [level, wins, count])
 	quit()

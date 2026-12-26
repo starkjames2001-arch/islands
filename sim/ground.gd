@@ -1,8 +1,9 @@
 class_name GroundRules
 extends RefCounted
-## Tanks, gunboats and barges: drive, fight, carry goods, and keep out of each other's way.
+## Tanks and gunboats: drive, fight, and keep out of each other's way.
 
 const BIG := 9.0 ## a radius above this is a carrier: small things go around it
+const ESCORT := 24.0 ## a gunboat keeps this distance to the supply boat that it protects
 const BOAT_REACH := 45.0 ## gun towers further from the coast than this are not a target for boats
 
 
@@ -15,7 +16,7 @@ static func step(s: Sim, u: Ent) -> void:
 		return
 	_repair(s, u)
 	if u.type == "barge":
-		_step_barge(s, u)
+		SupplyRules.step_boat(s, u)
 		return
 	if u.order.t == "board":
 		_step_board(s, u)
@@ -89,6 +90,9 @@ static func _fight(s: Sim, u: Ent) -> void:
 		if follow(s, u):
 			u.stand_down()
 		return
+	if kind == "escort":
+		_escort(s, u)
+		return
 	# nobody drives after a plane, except with an order
 	if e != null and (kind == "attack" or not e.flies and e.kind != "missile"):
 		_chase(s, u, e, gap, d.range * (0.8 if u.type == "tank" else 0.9))
@@ -106,6 +110,24 @@ static func _fight(s: Sim, u: Ent) -> void:
 		follow(s, u)
 	else:
 		u.clear_path()
+
+
+## Stays next to the supply boat of an island. While there is none, it waits at the dock for the next one.
+static func _escort(s: Sim, u: Ent) -> void:
+	var one := s.island(u.order.island)
+	if one.owner != u.side:
+		u.clear_path()
+		u.stand_down()
+		return
+	var boat := SupplyRules.boat_of(s, one)
+	var to := one.dock_at if boat == null else Vector2(boat.x, boat.z)
+	if u.dist_xz(to.x, to.y) < ESCORT:
+		u.clear_path()
+		return
+	if u.path.is_empty() or u.repath < s.t:
+		route(s, u, to.x, to.y)
+		u.repath = s.t + 2.0
+	follow(s, u)
 
 
 ## Units that are still on their way go on to the island, but they do not have to take it.
@@ -227,99 +249,6 @@ static func move(u: Ent, speed: float, dt: float) -> void:
 	u.v = absf(speed)
 	u.x = clampf(u.x + cos(u.a) * speed * dt, 2.0, Rules.MAP_W - 2.0)
 	u.z = clampf(u.z + sin(u.a) * speed * dt, 2.0, Rules.MAP_H - 2.0)
-
-
-# ---------- barges ----------
-
-static func _step_barge(s: Sim, u: Ent) -> void:
-	if u.order.t == "idle":
-		_supply(s, u)
-	elif follow(s, u) and u.order.t != "hold":
-		u.order = {"t": "hold"}
-
-
-## Barges work alone: go to the fullest island, load, and bring it home.
-static func _supply(s: Sim, u: Ent) -> void:
-	var c := s.carrier(u.side)
-	if u.task == "":
-		if u.load > 0.0:
-			u.task = "home"
-		else:
-			var best := _best_dock(s, u, c)
-			if best == null:
-				if u.dist_to(c) > 75.0:
-					_go_home(s, u, c)
-				return
-			u.task = "load"
-			u.task_isle = best.id
-			route(s, u, best.dock_at.x, best.dock_at.y)
-	if u.task == "load":
-		_load(s, u)
-	else:
-		_unload(s, u, c)
-
-
-static func _go_home(s: Sim, u: Ent, c: Ent) -> void:
-	if u.path.is_empty() or u.repath < s.t:
-		route(s, u, c.x, c.z)
-		u.repath = s.t + 3.0
-	follow(s, u)
-
-
-static func _best_dock(s: Sim, u: Ent, c: Ent) -> Island:
-	var best: Island = null
-	var score := 2.0
-	for one in s.islands:
-		if one.owner != u.side or one.res == "food" or not s.has_pump(one):
-			continue
-		var taken := 0
-		for o: Ent in s.own_units[u.side]:
-			if o != u and o.type == "barge" and o.task == "load" and o.task_isle == one.id:
-				taken += 1
-		var have: float = s.sides[u.side].get(one.res)
-		var need := 14.0 if have < 12.0 else (-26.0 if have > 60.0 else 0.0)
-		var value := one.stock + 14.0 - taken * 14.0 + need - (one.dist_to(u) + one.dist_to(c)) * 0.008
-		if value > score:
-			score = value
-			best = one
-	return best
-
-
-static func _load(s: Sim, u: Ent) -> void:
-	var at := s.island(u.task_isle)
-	if at.owner != u.side:
-		u.task = ""
-		u.clear_path()
-		return
-	if u.dist_xz(at.dock_at.x, at.dock_at.y) > 13.0:
-		if u.path.is_empty():
-			route(s, u, at.dock_at.x, at.dock_at.y)
-		follow(s, u)
-		return
-	var room: float = Rules.UNITS.barge.cap
-	u.clear_path()
-	u.cargo = at.res
-	var take := minf(minf(6.0 * Sim.DT, at.stock), room - u.load)
-	at.stock -= take
-	u.load += take
-	u.wait += Sim.DT
-	if u.load >= room - 0.01 or u.wait > 14.0 and u.load >= 4.0:
-		u.wait = 0.0
-		u.task = "home"
-
-
-static func _unload(s: Sim, u: Ent, c: Ent) -> void:
-	if u.dist_to(c) > 46.0:
-		_go_home(s, u, c)
-		return
-	u.clear_path()
-	var give := minf(6.0 * Sim.DT, u.load)
-	u.load -= give
-	var side := s.sides[u.side]
-	side.set(u.cargo, side.get(u.cargo) + give)
-	if u.load <= 0.001:
-		u.load = 0.0
-		u.task = ""
 
 
 # ---------- units do not stand inside each other, inside buildings or on the wrong ground ----------

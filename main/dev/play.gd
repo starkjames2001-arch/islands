@@ -160,8 +160,7 @@ func use(i: int, mode: String) -> void:
 ## The Ship station, and the same choice at the place itself.
 func _ship() -> void:
 	var r: ShipRefit = g.sim.sides[0].refit
-	r.steel = 60.0
-	g.sim.sides[0].parts += 20.0
+	g.sim.sides[0].steel = 60.0
 	var look := Vector2(g.yaw, g.pitch)
 	await tap(KEY_8)
 	await settle("ship")
@@ -171,7 +170,7 @@ func _ship() -> void:
 	want(r.queue.size() == 1 and r.queue[0].item == "flak", "Enter orders a gun for the deck mount")
 	await shot("ship")
 	RefitRules.cancel(g.sim, "deck_mount")
-	want(r.queue.is_empty() and r.steel >= 59.0, "cancel gives all back")
+	want(r.queue.is_empty() and g.sim.sides[0].steel >= 59.0, "cancel gives all back")
 	await tap(KEY_D)
 	want(g.ui.ship.slot == "bow_gun" and g.mode == "ship", "D goes to the next place")
 	await tap(KEY_E)

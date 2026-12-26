@@ -7,9 +7,9 @@ const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const WIDE := 400.0
 const GOODS := [
-	["parts", "Parts", "For units and buildings, and some for the ship", T.ORANGE_HI],
-	["fuel", "Fuel", "For new units, missiles and engines", Color("e8c25a")],
-	["steel", "Steel", "Only for the ship", T.TEXT],
+	["steel", "Steel", "Builds everything: units, buildings and your ship", T.ORANGE_HI],
+	["men", "Manpower", "People for units and for your ship", T.GOOD],
+	["fuel", "Fuel", "Runs everything: new units, missiles and engines", Color("e8c25a")],
 ]
 
 var ui: Ui
@@ -56,45 +56,41 @@ func refresh() -> void:
 	panel.reset_size()
 
 
-## [kind, words, number, color]. kind: an icon for the head of a good, "" for a line, "note" for a full sentence.
+## [kind, words, number, color]. kind: an icon for the head of a good, "" for a line, "small" for more about that line, "note" for a full sentence.
 func lines() -> Array:
 	var out := []
-	var barges := SupplyRules.barges(ui.sim)
 	for g: Array in GOODS:
-		if g[0] == "steel" and ui.refit() == null:
-			continue
-		var have: float = ui.refit().steel if g[0] == "steel" else ui.me().get(g[0])
-		out.append([g[0], g[1], str(int(have)), g[3]])
+		out.append([g[0], g[1], str(int(ui.me().get(g[0]))), g[3]])
 		out.append(["note", g[2], "", T.MUTED])
 		var f := SupplyRules.flow(ui.sim, g[0])
 		for one: Dictionary in f["in"]:
-			if one.n <= 0.0:
+			if one.isle == "":
+				out.append(["", one.name, "+%s" % _num(one.n), T.GOOD])
+				continue
+			if not one.pump:
 				out.append(["", one.name, "needs a pump", T.ORANGE_HI])
 				continue
-			var words: String = one.name
-			if one.wait >= 1.0:
-				words += ": %d wait for a barge" % int(one.wait)
-			out.append(["", words, "+%s" % _num(one.n), T.GOOD])
+			out.append(["", one.name, "+%s" % _num(one.n) if one.boat != null else "no boat", T.GOOD if one.boat != null else T.DANGER])
+			out.append(["small", boat_words(ui, ui.sim.island(one.isle)), "", T.MUTED])
 		for one: Dictionary in f.out:
 			out.append(["", one.name, "-%s" % _num(one.n), T.DANGER])
-		if f.sea >= 1.0:
-			out.append(["", "On barges, on the way", str(int(f.sea)), T.TEXT])
-		if barges == 0 and f["in"].any(func(o: Dictionary) -> bool: return o.wait >= 0.0 and o.n > 0.0):
-			out.append(["note", "You have no barge. Build one in the hangar, or the goods stay on the islands.", "", T.DANGER])
-		if g[0] == "steel":
-			out.append(["note", "More: clear scrap on board, take new islands, stop at wrecks at sea.", "", T.MUTED])
-	var most := int(ui.sim.cap(0))
-	out.append(["units", "Units", "%d of %d" % [ui.sim.count(0), most], T.GOOD])
-	out.append(["note", "Food decides how many units you can have", "", T.MUTED])
-	out.append(["", "The ship feeds", str(SupplyRules.BASE), T.TEXT])
-	for i: Object in ui.sim.islands:
-		if i.owner == 0 and i.res == "food":
-			out.append(["", i.name, "+%d" % SupplyRules.FARM if ui.sim.has_pump(i) else "needs a pump", T.GOOD if ui.sim.has_pump(i) else T.ORANGE_HI])
-	var eat: int = ui.me().crew.meals.size() if ui.me().crew != null else 0
-	if eat > 0:
-		out.append(["", "New people in the crew", "-%d" % eat, T.DANGER])
-	out.append(["note", "+ and - are for each minute.   %s closes this list" % Keys.label("supplies"), "", T.FAINT])
+		if g[0] == "steel" and ui.refit() != null:
+			out.append(["note", "More at once: clear scrap on board, take new islands, stop at wrecks at sea.", "", T.MUTED])
+	out.append(["note", "You have %d units. Each unit needs people. They are lost when it is destroyed." % ui.sim.count(0), "", T.MUTED])
+	out.append(["note", "For each minute. A far island brings less.   %s closes this list" % Keys.label("supplies"), "", T.FAINT])
 	return out
+
+
+## What the supply boat of an island does now.
+static func boat_words(own: Ui, i: Object) -> String:
+	var u := SupplyRules.boat_of(own.sim, i)
+	if u == null:
+		return "A new supply boat is ready in %d s" % ceili(maxf(0.0, i.boat_t))
+	if u.task == "home":
+		return "Boat brings %d, here in %d s" % [int(u.load), ceili(SupplyRules.arrives(own.sim, u))]
+	if u.dist_xz(i.dock_at.x, i.dock_at.y) > SupplyRules.AT_DOCK:
+		return "Boat goes back for more. %d wait at the dock" % int(i.stock)
+	return "Boat loads at the dock: %d" % int(u.load)
 
 
 static func _num(v: float) -> String:
@@ -105,7 +101,9 @@ func _row(r: Array) -> Control:
 	if r[0] == "note":
 		var note := K.wrap(r[1], 15, r[3])
 		note.custom_minimum_size.x = T.u(WIDE) - 36.0 # the width first, or the list gets too high
-		return note
+		return note if r[3] != T.FAINT else K.col(0, [K.gap(6), note])
+	if r[0] == "small":
+		return K.row(8, [K.gap(0, 10), K.label(r[1], 15, r[3])])
 	if r[0] == "":
 		return K.row(8, [K.gap(0, 10), K.grow(K.label(r[1], 16, T.TEXT)), K.label(r[2], 17, r[3], "num")])
 	return K.col(0, [K.gap(6), K.row(8, [K.icon(r[0], 20, r[3]), K.grow(K.label(r[1], 19, T.TEXT, "title")), K.label(r[2], 21, T.TEXT, "num")])])

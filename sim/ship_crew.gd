@@ -18,6 +18,5 @@ var late := 0.0 ## seconds of work that they still have to catch up after the wa
 var posts := {} ## job -> places of the equipment that needs these people: [[place, task in a battle]]
 var tired := false ## more people than beds: all work slower
 var calls := {} ## id of a unit that waits for its people -> since when
-var meals: Array = [] ## times until which hired people take a place in the unit limit
 var names := 0 ## how many names are used
 var hull := 0.0 ## health of the ship at the end of the last step

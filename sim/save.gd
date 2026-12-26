@@ -54,8 +54,40 @@ static func unpack(d: Dictionary) -> Sim:
 		_fill(objects[i], rows[i][1], objects)
 	if not sim.level in LEVELS or sim.sides.size() != 2:
 		return null
+	_from_parts(sim, objects, rows)
 	_wake(sim)
 	return sim
+
+
+## A war from before 0.5: Parts and Steel are one good now, Manpower takes the place of Food, and each island has its own supply boat.
+static func _from_parts(sim: Sim, objects: Array[Object], rows: Array) -> void:
+	for i in rows.size():
+		if rows[i][0] == "Side":
+			objects[i].steel += rows[i][1].get("parts", 0.0)
+		elif rows[i][0] == "ShipRefit":
+			sim.sides[0].steel += rows[i][1].get("steel", 0.0)
+	var old := false
+	for one in sim.islands:
+		if one.res in ["parts", "food"]:
+			one.res = "steel" if one.res == "parts" else "men"
+			old = true
+	if not old:
+		return
+	for side in sim.sides:
+		side.men = 20.0
+	for u: Ent in sim.units.duplicate():
+		if u.type == "barge" and (u.task_isle == "" or sim.island(u.task_isle).boat != u.id):
+			sim.sides[u.side].steel += u.load
+			sim.leave(u)
+	for side in sim.sides:
+		for list: Array in [side.carrier.bay, side.carrier.out]:
+			for u: Ent in list.duplicate():
+				if u.type == "barge":
+					list.erase(u)
+	var makers: Array[Ent] = sim.buildings.duplicate()
+	makers.append_array([sim.sides[0].carrier, sim.sides[1].carrier])
+	for m in makers:
+		m.queue = m.queue.filter(func(q: Dictionary) -> bool: return q.type != "barge")
 
 
 static func _make(type: String, sim: Sim) -> Object:

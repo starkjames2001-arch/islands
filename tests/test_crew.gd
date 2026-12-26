@@ -132,20 +132,18 @@ func test_crew_death_and_hire() -> void:
 	t.run(s, 300.0)
 	t.same([p.hp, p.task], [0.0, "dead"], "dead for good")
 	t.same(s.hire("pilot") != "", true, "no pilot is missing")
+	var men := s.sides[0].men
 	t.same(s.hire("gunner"), "", "hire")
 	t.check(s.hire("gunner") != "", "only one")
-	t.same(s.cap(0), 19, "it costs Food")
+	t.check(s.sides[0].men < men, "it costs Manpower")
 	t.run(s, 61.0)
 	t.same(t.took_events(s, "hired").size(), 1, "on board")
 	t.check(not _crew(s).people.has(p) and _of(s, "gunner").size() == 4, "a new gunner")
 	t.same(_crew(s).lost.size(), 1, "the dead one is remembered")
-	t.run(s, 125.0)
-	t.same(s.cap(0), 20, "the Food is back")
-	for i in 14:
-		s.add_unit("tank", 0, 200.0 + i * 9.0, 700.0, 0.0)
+	s.sides[0].men = 0.0
 	CrewRules._wound(s, _of(s, "gunner")[1], 500.0)
 	CrewRules._wound(s, _of(s, "gunner")[1], 500.0)
-	t.check(s.hire("gunner") != "", "no Food left")
+	t.check(s.hire("gunner") != "", "no Manpower left")
 
 
 func test_crew_orders() -> void:

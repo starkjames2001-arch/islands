@@ -39,8 +39,8 @@ static func fire(s: Sim, side: int, a: float) -> String:
 	if CarrierRules.rate(c, "guns") <= 0.0:
 		return MissileRules.BROKEN
 	if c.eels < 1:
-		if s.sides[side].parts < PARTS and c.eel_load == 0.0:
-			return "The tubes are empty. A new torpedo needs %d Parts." % PARTS
+		if s.sides[side].steel < PARTS and c.eel_load == 0.0:
+			return "The tubes are empty. A new torpedo needs %d Steel." % PARTS
 		return "The torpedo tubes are loading."
 	if c.eel_wait > 0.0:
 		return "Wait for the next tube."
@@ -164,8 +164,8 @@ static func _load_tubes(s: Sim, side: Side) -> void:
 	c.eel_wait -= Sim.DT
 	var tubes := RefitRules.has(s, c.side, "tubes")
 	if c.eels < TUBES and tubes > 0.0:
-		if c.eel_load == 0.0 and side.parts >= PARTS:
-			side.parts -= PARTS
+		if c.eel_load == 0.0 and side.steel >= PARTS:
+			side.steel -= PARTS
 			c.eel_load = 0.001
 		if c.eel_load > 0.0:
 			c.eel_load += Sim.DT * CarrierRules.rate(c, "guns") * minf(tubes, 1.0)

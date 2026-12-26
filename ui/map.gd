@@ -392,6 +392,8 @@ func intent() -> Array:
 		if hover.side == 0:
 			if hover.type == "carrier" and not all_ship:
 				return ["Return to carrier", "home", T.TEAL]
+			if hover.type == "barge" and l.any(func(u: Ent) -> bool: return u.type == "gunboat"):
+				return ["Protect this supply boat", "shield", T.TEAL]
 			if lift and hover.type == "tank":
 				return ["Pick up the tank", "lifter", T.TEAL]
 		elif ui.sim.shielded(hover):
@@ -428,6 +430,7 @@ func _draw() -> void:
 		_building(q.b, q.p)
 	for w: Dictionary in ui.wrecks():
 		_wreck(w)
+	_boats()
 	_selected()
 	for i in ui.sim.islands:
 		_label(i)
@@ -676,6 +679,26 @@ func _mark(m: Dictionary) -> void:
 	if hp < 0.98 or on or hot:
 		var y := p.y + s / 2 + 4 if a > 0.5 else p.y - maxf(12, e.r * ppm * 0.9) - 17
 		D.bar(self, Rect2(roundf(p.x - 15), roundf(y), 30, 4), hp, UiKit.hp_color(hp))
+
+
+## The supply boats of the player: a line to the place where they sail, and the load under them.
+func _boats() -> void:
+	for u: Ent in ui.sim.units:
+		if u.type != "barge" or u.side != 0:
+			continue
+		var g := ui.at(u)
+		var p = ui.project(g.x, 1.0, g.y)
+		if p == null:
+			continue
+		var last: Vector2 = p
+		for q in u.path:
+			var to = ui.project(q.x, 0, q.y)
+			if to == null:
+				break
+			draw_dashed_line(last, to, Color(T.ORANGE_HI, 0.55 if u.task == "home" else 0.28), 1.5, 7.0)
+			last = to
+		if u.load >= 1.0:
+			D.text(self, p + Vector2(0, 24 * T.k), "%d %s" % [int(u.load), SupplyRules.NAMES[u.cargo]], 16, T.TEXT, "cond", 0.5, 0.5, true)
 
 
 ## Routes and gun range of the selected units.

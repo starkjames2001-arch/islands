@@ -135,7 +135,7 @@ func refresh() -> void:
 			groups[job].rows[i].put(p, ui.sim.t)
 		K.put(groups[job].count, "%d" % n if n == by[job].size() else "%d of %d" % [n, by[job].size()])
 		K.tint(groups[job].count, T.MUTED if n == by[job].size() else T.DANGER)
-	K.put(fit, "A new person can take the Food of 1 unit for 3 minutes" if gone else "All %d are fit" % crew.people.size() if well == crew.people.size() else "%d of %d are fit" % [well, crew.people.size()])
+	K.put(fit, "A new person costs 1 Manpower" if gone else "All %d are fit" % crew.people.size() if well == crew.people.size() else "%d of %d are fit" % [well, crew.people.size()])
 	_show_alerts(crew)
 	_fit_height()
 	for what in picks:
@@ -275,9 +275,9 @@ class Row:
 		bar = UiBar.make(5)
 		bar.custom_minimum_size.x = 46
 		bar.size_flags_horizontal = SIZE_SHRINK_END
-		btn = K.button("Hire  1", "food", "MainButton", func(): own.hire(job))
-		btn.icon = UiIcons.tex("food", 16 * maxf(1.0, T.k))
-		btn.tooltip_text = "A new person comes in 1 minute. For 3 minutes you can have 1 unit less"
+		btn = K.button("Hire  1", "men", "MainButton", func(): own.hire(job))
+		btn.icon = UiIcons.tex("men", 16 * maxf(1.0, T.k))
+		btn.tooltip_text = "A new person comes in 1 minute. It costs 1 Manpower"
 		add_child(K.row(10, [face, K.grow(K.col(-1, [K.row(8, [K.grow(name_l), bar]), what])), btn]))
 
 	func put(p: Person, t: float) -> void:

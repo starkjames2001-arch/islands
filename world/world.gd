@@ -854,7 +854,7 @@ func _building(v: View, e: Variant, alpha: float, dt: float) -> void:
 		fx.smoke(v.n.transform * Vector3(-5.4 if randf() < 0.5 else -3.5, 12, -4.1), 1.0, 4.0, 0x8b8f92)
 	elif e.type == "pump" and v.n.position.distance_squared_to(camera.global_position if camera else Vector3.ZERO) < 640000.0 and randf() < dt * 2.0:
 		var r := v.m
-		if sim.island(e.island).res == "parts":
+		if sim.island(e.island).res == "steel":
 			fx.smoke(v.n.transform * Vector3(4.2, 11.6, -3.2), 0.9, 4.0, 0x7d7a78)
 		elif sim.island(e.island).res == "fuel":
 			fx.fire(v.n.transform * Vector3(5.8, 12.8, 5.0), 0.7)

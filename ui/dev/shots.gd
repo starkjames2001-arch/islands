@@ -204,8 +204,7 @@ func _ship() -> void:
 	await shot("ship_free")
 	ui.ship.place_ui.leave_list()
 	# work, and a queue
-	r.steel = 90.0
-	s.sides[0].parts = 60.0
+	s.sides[0].steel = 90.0
 	r.slots.port_room = one("empty", "")
 	RefitRules.order(s, "port_room", "build", "sick_bay")
 	RefitRules.order(s, "aft_star", "clear")
@@ -239,7 +238,7 @@ func _ship() -> void:
 		ui.mode = m
 		await shot("ship_" + m)
 	if "wrecks" in s and ui.wrecks().is_empty():
-		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 420.0, "z": 610.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 420.0, "z": 610.0, "steel": 18.0, "found": 0.4, "known": true}])
 	ui.mode = "helm"
 	await shot("ship_helm")
 	ui.mode = "map"
@@ -264,7 +263,7 @@ func war() -> Sim:
 func full(s: Sim) -> void:
 	var r: ShipRefit = s.sides[0].refit
 	r.queue.clear()
-	r.steel = 31.0
+	s.sides[0].steel = 31.0
 	r.slots.port_room = one("ok", "sick_bay")
 	r.slots.star_room = one("ok", "workshop")
 	r.slots.aft_port = one("ok", "generator")

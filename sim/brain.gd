@@ -129,7 +129,7 @@ func _open_island(s: Sim, c: Ent) -> Island:
 # ---------- buildings and units ----------
 
 func _build(s: Sim, at: Island, type: String) -> void:
-	if s.siege(at, side) or s.sides[side].parts < Spec.of(type).parts:
+	if s.siege(at, side) or s.sides[side].steel < Spec.of(type).steel:
 		return
 	for i in at.pads.size():
 		if at.pads[i].b == 0:
@@ -137,7 +137,7 @@ func _build(s: Sim, at: Island, type: String) -> void:
 			return
 
 
-## Returns true when an island still needs a pump. Then all Parts are for the pump.
+## Returns true when an island still needs a pump. Then all Steel is for the pump.
 func _build_pumps(s: Sim, mine: Array[Island]) -> bool:
 	for one in mine:
 		if _count(one, "pump") == 0:
@@ -148,17 +148,17 @@ func _build_pumps(s: Sim, mine: Array[Island]) -> bool:
 
 func _build_bases(s: Sim, mine: Array[Island]) -> void:
 	var me := s.sides[side]
-	if s.count(side, "tank") >= 3 and me.parts > 9.0:
+	if s.count(side, "tank") >= 3 and me.steel > 9.0:
 		for one in mine:
 			if _count(one, "tower") == 0:
 				_build(s, one, "tower")
 				break
-	if me.parts > 26.0:
+	if me.steel > 26.0:
 		for one in mine:
 			if _count(one, "tower") < 3 and one.pads.any(func(p: Dictionary) -> bool: return p.b == 0):
 				_build(s, one, "tower")
 				break
-	if me.parts > 34.0:
+	if me.steel > 34.0:
 		for one in mine:
 			if _count(one, "factory") == 0:
 				_build(s, one, "factory")
@@ -180,23 +180,19 @@ func _build_units(s: Sim, c: Ent, mine: Array[Island]) -> void:
 		return
 	if s.count(side) >= plan.max + (s.t / 120.0 if late else 0.0):
 		return
-	_next_order = s.t + plan.pace * (0.35 if late and s.sides[side].parts > 150.0 else 1.0)
-	s.train(maker, _next_type(s, c, maker, makers, mine))
+	_next_order = s.t + plan.pace * (0.35 if late and s.sides[side].steel > 150.0 else 1.0)
+	s.train(maker, _next_type(s, c, maker))
 
 
-func _next_type(s: Sim, c: Ent, maker: Ent, makers: Array[Ent], mine: Array[Island]) -> String:
-	var pumps := 0
-	for one in mine:
-		pumps += 1 if one.res != "food" and _count(one, "pump") > 0 else 0
+func _next_type(s: Sim, c: Ent, maker: Ent) -> String:
 	var tanks := s.count(side, "tank")
-	var barge_comes := makers.any(func(m: Ent) -> bool: return _has_in_queue(m, "barge"))
-	if s.count(side, "barge") < mini(7, pumps + 2) and not barge_comes:
-		return "barge"
 	if maker == c:
 		if s.t > plan.grab + 60.0 and tanks > 2 and s.count(side, "lifter") == 0 and not _has_in_queue(c, "lifter"):
 			return "lifter"
 		if s.count(side, "striker") < minf(4.0, tanks / 3.0):
 			return "striker"
+	if maker == c and s.sides[side].men < Spec.of("tank").men and s.count(side, "striker") < 6: # a plane needs few people
+		return "striker"
 	return "gunboat" if s.count(side, "gunboat") * 2 < tanks else "tank"
 
 
@@ -249,7 +245,7 @@ func _plan_air(s: Sim, c: Ent) -> void:
 		s.order(strikers, {"t": "attack", "target": target.id})
 
 
-## One gunboat hunts barges.
+## One gunboat hunts the supply boats.
 func _raid_barges(s: Sim, c: Ent) -> void:
 	if s.t <= _next_raid or s.t <= plan.first:
 		return
@@ -317,7 +313,7 @@ func _play_weapons(s: Sim, c: Ent) -> void:
 			s.fire_missile(0, tower.id)
 		elif not s.shielded(s.carrier(1)):
 			s.fire_missile(0, s.carrier(1).id)
-	if c.missiles < (Rules.MISSILES if late else 2) and c.queue.is_empty() and s.sides[0].parts > (12.0 if late else 25.0):
+	if c.missiles < (Rules.MISSILES if late else 2) and c.queue.is_empty() and s.sides[0].steel > (12.0 if late else 25.0):
 		s.train(c, "missile")
 
 

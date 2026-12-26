@@ -6,14 +6,18 @@ var t: Object
 
 
 ## A war without the enemy commander, on the wreck of the start.
-static func _wreck(parts := 200.0, steel := 200.0) -> Sim:
+static func _wreck(steel := 400.0) -> Sim:
 	var s := Sim.new("normal", 7)
 	s.brains.clear()
 	var r := s.sides[0].refit
-	r.steel = steel
-	s.sides[0].parts = parts
+	s.sides[0].steel = steel
 	s.sides[0].fuel = 200.0
 	return s
+
+
+## The Steel without what the ship made alone since the start.
+static func _bought(s: Sim) -> float:
+	return s.sides[0].steel - s.t * SupplyRules.ON_BOARD.steel / 60.0
 
 
 ## All islands that a thing needs.
@@ -265,22 +269,22 @@ func test_refit_weapons() -> void:
 	t.same(s.train(c, "missile"), MissileRules.NO_LAUNCHER, "no launcher, no missiles")
 	t.same(s.steer_missile(0, 600.0, 830.0), MissileRules.NO_LAUNCHER, "none to fire")
 	t.same(s.fire_torp(0, 0.0), TorpedoRules.NO_TUBES, "no torpedoes")
-	var parts := s.sides[0].parts
+	var steel := s.sides[0].steel
 	t.run(s, 50.0)
-	t.check(c.eels == 0 and s.sides[0].parts > parts, "nothing is loaded")
+	t.check(c.eels == 0 and s.sides[0].steel > steel, "nothing is loaded")
 	_put(s, "deck_mount", "launcher")
 	t.same(s.train(c, "missile"), "", "build one")
 	t.same(s.steer_missile(0, 600.0, 830.0), "", "fire one")
 	_put(s, "bow_mount", "tubes")
 	t.check(t.until(s, 60.0, func() -> bool: return c.eels > 0) > 0.0, "a torpedo")
 	t.same(s.fire_torp(0, 0.0), "", "fire it")
-	# the launcher is lost: the Parts come back
+	# the launcher is lost: the Steel comes back
 	c.queue.clear()
 	s.train(c, "missile")
-	parts = s.sides[0].parts
+	steel = s.sides[0].steel
 	RefitRules.hurt(s, "deck_mount", 500.0)
 	s.step()
-	t.check(c.queue.is_empty() and s.sides[0].parts > parts + 1.0, "the Parts come back")
+	t.check(c.queue.is_empty() and s.sides[0].steel > steel + 1.0, "the Steel comes back")
 
 
 func test_refit_other_things() -> void:
@@ -319,9 +323,9 @@ func test_refit_other_things() -> void:
 	c.sys.engine.power = 1
 	c.sys.repair.power = 1
 	RefitRules.refresh(s)
-	var steel := s.sides[0].refit.steel
+	var steel := s.sides[0].steel
 	t.run(s, 60.0)
-	t.near(s.sides[0].refit.steel - steel, 4.0, 0.1, "4 Steel each minute")
+	t.near(s.sides[0].steel - steel - SupplyRules.ON_BOARD.steel, 6.0, 0.1, "6 Steel each minute")
 
 
 func test_refit_tanks() -> void:
@@ -357,7 +361,9 @@ func test_refit_sick_bay_and_bunks() -> void:
 	t.near(times[0] / times[1], 6.0, 0.05, "6 times faster")
 	var s := _wreck()
 	var crew := s.sides[0].crew
-	t.check(RefitRules.can(s, "fore_star", "build", "bunks").contains("Food"), "bunks need a Food island")
+	s.sides[0].men = 3.0
+	t.same(RefitRules.can(s, "fore_star", "build", "bunks"), "Not enough Manpower.", "bunks need people")
+	s.sides[0].men = 4.0
 	_hold(s, ["saltmarsh"])
 	t.same(RefitRules.order(s, "fore_star", "build", "bunks"), "", "bunks")
 	t.check(t.until(s, 200.0, func() -> bool: return s.sides[0].refit.queue.is_empty()) > 0.0, "built")
@@ -378,39 +384,36 @@ func test_refit_sick_bay_and_bunks() -> void:
 
 
 func test_refit_steel() -> void:
-	var s := _wreck(100.0, 0.0)
+	var s := _wreck(0.0)
 	var r := s.sides[0].refit
 	RefitRules.order(s, "star_room", "open")
 	t.until(s, 200.0, func() -> bool: return r.queue.is_empty())
 	t.same(_slot(s, "star_room").state, "junk", "rests behind the door")
 	RefitRules.order(s, "star_room", "clear")
 	t.until(s, 200.0, func() -> bool: return r.queue.is_empty())
-	t.check(r.steel >= 5.0 and _slot(s, "star_room").state == "empty", "steel from the rests")
+	t.check(s.sides[0].steel >= 5.0 and _slot(s, "star_room").state == "empty", "steel from the rests")
 	var finds := {}
 	for i in 40:
 		s._sky = i
 		finds[RefitRules._find(s, "star_room")] = true
 	t.same(finds.size(), RefitRules.FINDS.size() + 1, "all finds, and sometimes nothing")
 	# islands
-	r.steel = 0.0
+	s.sides[0].steel = 0.0
 	s.events.clear()
 	IslandRules._change_owner(s, s.island("harrow"), 0)
-	t.near(r.steel, 8.0, 0.001, "an island of level 2")
+	t.near(s.sides[0].steel, 8.0, 0.001, "an island of level 2")
 	t.same(t.took_events(s, "steel").size(), 1, "one message")
 	IslandRules._change_owner(s, s.island("harrow"), 1)
 	IslandRules._change_owner(s, s.island("harrow"), 0)
-	t.near(r.steel, 8.0, 0.001, "only the first time")
-	s.place("pump", 0, s.island("harrow"), 1, true)
-	t.run(s, 60.0)
-	t.near(r.steel, 8.6, 0.05, "a little from the pump")
+	t.near(s.sides[0].steel, 8.0, 0.001, "only the first time")
 	# a boat that sinks near the ship
 	var boat := s.add_unit("gunboat", 1, s.carrier(0).x + 100.0, s.carrier(0).z, 0.0)
 	Combat.kill(s, boat)
-	t.near(r.steel, 10.6, 0.1, "steel from the boat")
+	t.near(s.sides[0].steel, 10.0, 0.001, "steel from the boat")
 
 
 func test_refit_wrecks_at_sea() -> void:
-	var s := _wreck(0.0, 0.0)
+	var s := _wreck(0.0)
 	var c := s.carrier(0)
 	t.same(s.wrecks.size(), 7, "wrecks")
 	for one in s.wrecks:
@@ -437,10 +440,10 @@ func test_refit_wrecks_at_sea() -> void:
 	c.sp = 0.0
 	t.run(s, 13.0)
 	t.near(one.found, 1.0, 0.001, "empty")
-	t.near(s.sides[0].refit.steel, one.steel, 0.1, "its steel")
+	t.near(_bought(s), one.steel, 0.1, "its steel")
 	t.same(s.sides[0].refit.found, 1, "counted")
 	t.run(s, 20.0)
-	t.near(s.sides[0].refit.steel, one.steel, 0.1, "only one time")
+	t.near(_bought(s), one.steel, 0.1, "only one time")
 
 
 func test_refit_damage() -> void:
@@ -477,9 +480,9 @@ func test_refit_damage() -> void:
 	var news: Array = t.took_events(s, "refit_lost")
 	t.check(news.size() == 1 and news[0].slot == "bow_gun" and news[0].item == "light_gun", "one message")
 	# repair costs half
-	var steel := s.sides[0].refit.steel
+	var steel := s.sides[0].steel
 	t.same(RefitRules.order(s, "bow_gun", "repair"), "", "repair")
-	t.near(steel - s.sides[0].refit.steel, 6.0, 0.001, "half of the price")
+	t.near(steel - s.sides[0].steel, 9.0, 0.001, "half of the price")
 	c.sys.guns.out = false
 	s.sides[0].crew.fires.clear()
 	t.check(t.until(s, 300.0, func() -> bool: return _slot(s, "bow_gun").state == "ok") > 0.0, "it works again")
@@ -499,7 +502,7 @@ func test_refit_explosion() -> void:
 
 
 func test_refit_cancel_and_clear() -> void:
-	var s := _wreck(100.0, 40.0)
+	var s := _wreck(100.0)
 	var r := s.sides[0].refit
 	RefitRules.order(s, "bow_mount", "build", "tubes")
 	RefitRules.order(s, "fore_star", "build", "workshop")
@@ -507,11 +510,11 @@ func test_refit_cancel_and_clear() -> void:
 	t.same(r.queue[0].slot, "fore_star", "first")
 	RefitRules.cancel(s, "fore_star")
 	RefitRules.cancel(s, "bow_mount")
-	t.near(r.steel, 40.0, 0.001, "all back")
+	t.near(s.sides[0].steel, 100.0, 0.001, "all back")
 	t.same(_slot(s, "bow_mount").state, "empty", "free")
 	RefitRules.order(s, "roof_mount", "clear")
 	t.until(s, 200.0, func() -> bool: return r.queue.is_empty())
-	t.near(r.steel, 46.0, 0.001, "some steel back")
+	t.near(_bought(s), 109.0, 0.1, "some steel back")
 	t.near(s.carrier(0).ship.flak, 0.0, 0.001, "no anti-air gun")
 
 
@@ -556,31 +559,23 @@ func test_refit_computer_builds() -> void:
 func test_supply_flow() -> void:
 	var s := _wreck()
 	_hold(s, ["cinder", "saltmarsh"])
-	var most := s.cap(0)
 	var cinder := s.island("cinder")
 	var said := SupplyRules.flow(s, "fuel")
 	t.near(said.net, SupplyRules.ON_BOARD.fuel, 0.001, "an island without a pump gives nothing")
 	t.same(said["in"].size(), 2, "but it is in the list")
 	for id: String in ["cinder", "saltmarsh"]:
-		s.sides[0].parts = 200.0
+		s.sides[0].steel = 200.0
 		t.same(s.build(0, s.island(id), "pump"), "", "pump")
 	for b: Ent in s.buildings:
 		if b.side == 0:
 			b.prog = 1.0
-	t.same(s.cap(0), most + SupplyRules.FARM, "a farm")
-	for u: Ent in s.units.duplicate(): # no barge: the goods stay at the dock
-		if u.side == 0 and u.type == "barge":
-			s.units.erase(u)
-			s.own_units[0].erase(u)
-	t.same(SupplyRules.barges(s), 0, "no barge")
 	_put(s, "aft_star", "generator")
 	s.step()
-	var before := [s.sides[0].fuel, cinder.stock]
-	for i in 300:
-		s.step()
+	t.run(s, 60.0) # the first boat is on its way
+	var before: float = s.sides[0].fuel + cinder.stock
+	t.run(s, 600.0)
 	said = SupplyRules.flow(s, "fuel")
-	t.near(cinder.stock - before[1], SupplyRules.PUMP / 2.0, 0.1, "the pump")
-	t.near(s.sides[0].fuel - before[0], (said.net - SupplyRules.PUMP) / 2.0, 0.1, "the ship")
+	t.near((s.sides[0].fuel + cinder.stock - before) / 10.0, said.net, 3.0, "what the list says comes in")
 	t.same(said.out.size(), 1, "the generator burns Fuel")
 
 
@@ -591,3 +586,54 @@ func test_ship_hides() -> void:
 	t.check(not ShipPlan.blocks(eye, Vector3(0, 12, 500), null), "the open side")
 	t.check(not ShipPlan.blocks(Vector3(-36, ShipPlan.BRIDGE + 1.7, 0), Vector3(500, 12, 0), null), "the windows of the bridge")
 	t.check(ShipPlan.blocks(Vector3(-36, ShipPlan.BRIDGE + 1.7, 0), Vector3(-500, 12, 0), null), "the back wall of the bridge")
+
+
+## The boat of an island: it brings goods, a far ship gets less, the enemy can sink it, and the island builds a new one.
+func test_supply_boat() -> void:
+	var s := _wreck(0.0)
+	var at := s.island("foundry")
+	for b: Ent in at.buildings.duplicate():
+		Combat.kill(s, b)
+	at.owner = 0
+	t.run(s, 10.0)
+	t.check(SupplyRules.boat_of(s, at) == null, "no pump, no boat")
+	s.place("pump", 0, at, 1, true)
+	t.run(s, SupplyRules.FIRST_BOAT + 1.0)
+	var boat := SupplyRules.boat_of(s, at)
+	t.check(boat != null and boat.task_isle == "foundry", "a boat")
+	var units := s.count(0)
+	s.order([boat], {"t": "board"})
+	t.check(boat.task != "", "it takes no orders")
+	var near := SupplyRules.brings(s, at)
+	t.check(t.until(s, 200.0, func() -> bool: return boat.task == "home" and boat.load > 3.0) > 0.0, "it sails")
+	var had := _bought(s)
+	var due := SupplyRules.arrives(s, boat)
+	var took: float = t.until(s, 200.0, func() -> bool: return boat.load < 0.1)
+	t.check(took > 0.0 and absf(took - due) < 12.0, "it arrives: %.0f s, said %.0f s" % [took, due])
+	t.check(_bought(s) > had + 3.0, "Steel")
+	t.same(s.count(0), units, "a boat is not a unit of the limit")
+	s.carrier(0).x = 150.0
+	s.carrier(0).z = 1500.0
+	var far := SupplyRules.brings(s, at)
+	s.carrier(0).x = 600.0
+	s.carrier(0).z = 950.0
+	t.check(far < SupplyRules.brings(s, at) and near > 0.0, "a far ship gets less")
+	# a gunboat protects it, then the enemy sinks it
+	var gun := s.add_unit("gunboat", 0, boat.x + 60.0, boat.z, 0.0)
+	t.same(s.command(0, [gun], boat.x, boat.z, boat), "", "protect")
+	t.same(gun.order.t, "escort", "the order")
+	t.run(s, 30.0)
+	t.check(gun.dist_to(boat) < 70.0, "it stays near: %.0f m" % gun.dist_to(boat))
+	s.events.clear()
+	Combat.kill(s, boat)
+	t.same(t.took_events(s, "boat_lost").size(), 1, "a message")
+	t.run(s, 20.0)
+	t.check(SupplyRules.boat_of(s, at) == null, "it takes time")
+	t.run(s, SupplyRules.NEXT_BOAT)
+	t.check(SupplyRules.boat_of(s, at) != null and gun.order.t == "escort", "a new boat, and the gunboat waits for it")
+	boat = SupplyRules.boat_of(s, at)
+	IslandRules._change_owner(s, at, 1)
+	t.run(s, 1.0)
+	t.run(s, SupplyRules.FIRST_BOAT)
+	t.check(at.boat != boat.id, "the old boat does not work for the enemy")
+	t.check(t.until(s, 300.0, func() -> bool: return not s.units.has(boat)) > 0.0, "it goes to the ship")

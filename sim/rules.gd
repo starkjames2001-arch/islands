@@ -11,14 +11,14 @@ const POWER := 8 ## units of power of a ship without equipment. For a real ship:
 const MISSILES := 6
 
 const UNITS := {
-	"tank": {"name": "Tank", "parts": 6.0, "fuel": 3.0, "time": 9.0, "hp": 110.0, "speed": 14.0, "water": 11.0, "range": 42.0, "dmg": 12.0, "reload": 1.2, "r": 2.6, "sight": 120.0, "text": "Takes and holds islands. It can swim."},
-	"gunboat": {"name": "Gunboat", "parts": 8.0, "fuel": 5.0, "time": 12.0, "hp": 150.0, "speed": 19.0, "range": 60.0, "dmg": 14.0, "reload": 1.1, "r": 4.0, "sight": 140.0, "text": "Protects barges and shells the coast."},
-	"barge": {"name": "Barge", "parts": 4.0, "fuel": 0.0, "time": 7.0, "hp": 100.0, "speed": 19.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 4.0, "cap": 20.0, "sight": 60.0, "text": "Carries goods to your carrier. It works alone."},
-	"scout": {"name": "Scout plane", "parts": 4.0, "fuel": 2.0, "time": 7.0, "hp": 40.0, "speed": 62.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 3.0, "air": 95.0, "turn": 1.6, "sight": 240.0, "text": "Finds islands and enemies. Lands for fuel."},
-	"striker": {"name": "Attack plane", "parts": 7.0, "fuel": 4.0, "time": 11.0, "hp": 65.0, "speed": 56.0, "range": 48.0, "dmg": 30.0, "reload": 0.5, "r": 3.0, "air": 80.0, "turn": 1.8, "ammo": 4.0, "sight": 150.0, "text": "Attacks, then lands to load again."},
-	"lifter": {"name": "Lifter", "parts": 8.0, "fuel": 4.0, "time": 10.0, "hp": 95.0, "speed": 40.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 4.0, "air": 110.0, "turn": 2.6, "sight": 130.0, "text": "Carries a tank by air, and brings it back."},
+	"tank": {"name": "Tank", "steel": 6.0, "men": 3.0, "fuel": 3.0, "time": 9.0, "hp": 110.0, "speed": 14.0, "water": 11.0, "range": 42.0, "dmg": 12.0, "reload": 1.2, "r": 2.6, "sight": 120.0, "text": "Takes and holds islands. It can swim."},
+	"gunboat": {"name": "Gunboat", "steel": 8.0, "men": 4.0, "fuel": 5.0, "time": 12.0, "hp": 150.0, "speed": 19.0, "range": 60.0, "dmg": 14.0, "reload": 1.1, "r": 4.0, "sight": 140.0, "text": "Protects supply boats and shells the coast."},
+	"barge": {"name": "Supply boat", "steel": 0.0, "men": 0.0, "fuel": 0.0, "time": 7.0, "hp": 100.0, "speed": 19.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 4.0, "cap": 20.0, "sight": 60.0, "text": "Carries goods from its island to your ship. It works alone."},
+	"scout": {"name": "Scout plane", "steel": 4.0, "men": 1.0, "fuel": 2.0, "time": 7.0, "hp": 40.0, "speed": 62.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 3.0, "air": 95.0, "turn": 1.6, "sight": 240.0, "text": "Finds islands and enemies. Lands for fuel."},
+	"striker": {"name": "Attack plane", "steel": 7.0, "men": 1.0, "fuel": 4.0, "time": 11.0, "hp": 65.0, "speed": 56.0, "range": 48.0, "dmg": 30.0, "reload": 0.5, "r": 3.0, "air": 80.0, "turn": 1.8, "ammo": 4.0, "sight": 150.0, "text": "Attacks, then lands to load again."},
+	"lifter": {"name": "Lifter", "steel": 8.0, "men": 2.0, "fuel": 4.0, "time": 10.0, "hp": 95.0, "speed": 40.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 4.0, "air": 110.0, "turn": 2.6, "sight": 130.0, "text": "Carries a tank by air, and brings it back."},
 	"carrier": {"name": "Carrier", "hp": 3000.0, "speed": 17.0, "range": 130.0, "dmg": 26.0, "reload": 0.9, "r": 28.0, "sight": 300.0},
-	"missile": {"name": "Cruise missile", "parts": 6.0, "fuel": 4.0, "time": 12.0, "hp": 60.0, "dmg": 320.0, "speed": 75.0, "range": 1300.0, "r": 2.0, "air": 1.0, "text": "One large hit, far away."},
+	"missile": {"name": "Cruise missile", "steel": 6.0, "men": 0.0, "fuel": 4.0, "time": 12.0, "hp": 60.0, "dmg": 320.0, "speed": 75.0, "range": 1300.0, "r": 2.0, "air": 1.0, "text": "One large hit, far away."},
 	"robot": {"name": "Robot", "hp": 60.0, "speed": 7.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 1.3, "sight": 60.0, "text": "Walks to the command building and takes the island."},
 }
 
@@ -100,13 +100,13 @@ const SYSTEMS := {
 }
 
 const BUILDINGS := {
-	"pump": {"name": "Pump", "parts": 8.0, "time": 8.0, "hp": 200.0, "text": "Makes the resource of the island."},
-	"factory": {"name": "Factory", "parts": 12.0, "time": 12.0, "hp": 340.0, "text": "Builds units on the island."},
-	"tower": {"name": "Gun tower", "parts": 5.0, "time": 7.0, "hp": 260.0, "range": 68.0, "dmg": 15.0, "reload": 1.3, "text": "Shoots at enemy ships, tanks and planes."},
-	"flak": {"name": "Anti-air gun", "parts": 5.0, "time": 7.0, "hp": 170.0, "range": 85.0, "dmg": 3.0, "reload": 0.35, "text": "Shoots down missiles and planes. It cannot hit ships or tanks."},
+	"pump": {"name": "Pump", "steel": 8.0, "time": 8.0, "hp": 200.0, "text": "The island works for you, and its supply boat brings the goods to your ship."},
+	"factory": {"name": "Factory", "steel": 12.0, "time": 12.0, "hp": 340.0, "text": "Builds units on the island."},
+	"tower": {"name": "Gun tower", "steel": 5.0, "time": 7.0, "hp": 260.0, "range": 68.0, "dmg": 15.0, "reload": 1.3, "text": "Shoots at enemy ships, tanks and planes."},
+	"flak": {"name": "Anti-air gun", "steel": 5.0, "time": 7.0, "hp": 170.0, "range": 85.0, "dmg": 3.0, "reload": 0.35, "text": "Shoots down missiles and planes. It cannot hit ships or tanks."},
 }
 
-const ISLANDS := [{"id": "cinder", "name": "Cinder", "x": 440.0, "z": 512.0, "r": 87.0, "res": "fuel", "look": "cinder", "dock": 2.4, "guns": 0.0}, {"id": "saltmarsh", "name": "Saltmarsh", "x": 464.0, "z": 1176.0, "r": 98.0, "res": "food", "look": "saltmarsh", "dock": 3.7, "guns": 0.0}, {"id": "foundry", "name": "Foundry", "x": 744.0, "z": 848.0, "r": 103.0, "res": "parts", "look": "foundry", "dock": 3.1, "guns": 1.0}, {"id": "harrow", "name": "Harrow", "x": 800.0, "z": 280.0, "r": 87.0, "res": "parts", "look": "foundry", "dock": 2.6, "guns": 2.0}, {"id": "tern", "name": "Tern", "x": 896.0, "z": 1360.0, "r": 82.0, "res": "fuel", "look": "cinder", "dock": 3.9, "guns": 1.0}, {"id": "maren", "name": "Maren", "x": 1160.0, "z": 552.0, "r": 98.0, "res": "food", "look": "saltmarsh", "dock": 2.9, "guns": 2.0}, {"id": "anvil", "name": "Anvil", "x": 1232.0, "z": 1024.0, "r": 124.0, "res": "parts", "look": "foundry", "dock": 1.4, "guns": 3.0}, {"id": "skerry", "name": "Skerry", "x": 1544.0, "z": 256.0, "r": 79.0, "res": "fuel", "look": "cinder", "dock": 0.6, "guns": 1.0}, {"id": "lantern", "name": "Lantern", "x": 1616.0, "z": 1376.0, "r": 92.0, "res": "food", "look": "saltmarsh", "dock": 5.6, "guns": 1.0}, {"id": "blacktor", "name": "Black Tor", "x": 1664.0, "z": 768.0, "r": 100.0, "res": "fuel", "look": "kettle", "dock": 0.2, "guns": 2.0, "side": 1.0}, {"id": "redoubt", "name": "Redoubt", "x": 1984.0, "z": 408.0, "r": 98.0, "res": "parts", "look": "kettle", "dock": 1.3, "guns": 1.0, "side": 1.0}, {"id": "kettle", "name": "Kettle", "x": 2064.0, "z": 1104.0, "r": 137.0, "res": "parts", "look": "kettle", "dock": 4.9, "guns": 4.0, "side": 1.0}]
+const ISLANDS := [{"id": "cinder", "name": "Cinder", "x": 440.0, "z": 512.0, "r": 87.0, "res": "fuel", "look": "cinder", "dock": 2.4, "guns": 0.0}, {"id": "saltmarsh", "name": "Saltmarsh", "x": 464.0, "z": 1176.0, "r": 98.0, "res": "men", "look": "saltmarsh", "dock": 3.7, "guns": 0.0}, {"id": "foundry", "name": "Foundry", "x": 744.0, "z": 848.0, "r": 103.0, "res": "steel", "look": "foundry", "dock": 3.1, "guns": 1.0}, {"id": "harrow", "name": "Harrow", "x": 800.0, "z": 280.0, "r": 87.0, "res": "steel", "look": "foundry", "dock": 2.6, "guns": 2.0}, {"id": "tern", "name": "Tern", "x": 896.0, "z": 1360.0, "r": 82.0, "res": "fuel", "look": "cinder", "dock": 3.9, "guns": 1.0}, {"id": "maren", "name": "Maren", "x": 1160.0, "z": 552.0, "r": 98.0, "res": "men", "look": "saltmarsh", "dock": 2.9, "guns": 2.0}, {"id": "anvil", "name": "Anvil", "x": 1232.0, "z": 1024.0, "r": 124.0, "res": "steel", "look": "foundry", "dock": 1.4, "guns": 3.0}, {"id": "skerry", "name": "Skerry", "x": 1544.0, "z": 256.0, "r": 79.0, "res": "fuel", "look": "cinder", "dock": 0.6, "guns": 1.0}, {"id": "lantern", "name": "Lantern", "x": 1616.0, "z": 1376.0, "r": 92.0, "res": "men", "look": "saltmarsh", "dock": 5.6, "guns": 1.0}, {"id": "blacktor", "name": "Black Tor", "x": 1664.0, "z": 768.0, "r": 100.0, "res": "fuel", "look": "kettle", "dock": 0.2, "guns": 2.0, "side": 1.0}, {"id": "redoubt", "name": "Redoubt", "x": 1984.0, "z": 408.0, "r": 98.0, "res": "steel", "look": "kettle", "dock": 1.3, "guns": 1.0, "side": 1.0}, {"id": "kettle", "name": "Kettle", "x": 2064.0, "z": 1104.0, "r": 137.0, "res": "steel", "look": "kettle", "dock": 4.9, "guns": 4.0, "side": 1.0}]
 
 ## Who holds which island at the start is in ISLANDS. This is the strength of the island: level (1 to 3) and the anti-air guns.
 const ISLAND_START := {
@@ -153,13 +153,13 @@ const SHIP_GUNS := {
 
 ## Wrecks at sea. They lie away from the short way to the enemy. The ship takes the goods, see SalvageRules.
 const WRECKS := [
-	{"id": "ferry", "name": "Old ferry", "x": 215.0, "z": 1330.0, "steel": 12.0, "parts": 4.0},
-	{"id": "trawler", "name": "Trawler", "x": 225.0, "z": 235.0, "steel": 10.0, "parts": 6.0},
-	{"id": "tanker", "name": "Tanker", "x": 1090.0, "z": 170.0, "steel": 17.0, "parts": 4.0},
-	{"id": "coaster", "name": "Coaster", "x": 1010.0, "z": 1185.0, "steel": 14.0, "parts": 6.0},
-	{"id": "frigate", "name": "Frigate", "x": 1430.0, "z": 610.0, "steel": 18.0, "parts": 10.0},
-	{"id": "freighter", "name": "Freighter", "x": 1390.0, "z": 1330.0, "steel": 17.0, "parts": 6.0},
-	{"id": "cruiser", "name": "Cruiser", "x": 1870.0, "z": 1430.0, "steel": 24.0, "parts": 12.0},
+	{"id": "ferry", "name": "Old ferry", "x": 215.0, "z": 1330.0, "steel": 16.0},
+	{"id": "trawler", "name": "Trawler", "x": 225.0, "z": 235.0, "steel": 16.0},
+	{"id": "tanker", "name": "Tanker", "x": 1090.0, "z": 170.0, "steel": 21.0},
+	{"id": "coaster", "name": "Coaster", "x": 1010.0, "z": 1185.0, "steel": 20.0},
+	{"id": "frigate", "name": "Frigate", "x": 1430.0, "z": 610.0, "steel": 28.0},
+	{"id": "freighter", "name": "Freighter", "x": 1390.0, "z": 1330.0, "steel": 23.0},
+	{"id": "cruiser", "name": "Cruiser", "x": 1870.0, "z": 1430.0, "steel": 36.0},
 ]
 
 const LAST_BATTLE := 1740.0 ## seconds. Then the shield fails and the enemy carrier attacks, so that each war ends

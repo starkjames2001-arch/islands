@@ -20,33 +20,32 @@ const SLOTS := {
 	"hull": {"name": "Hull sides", "kind": "hull", "place": "dock", "part": "", "start": ["empty", ""]},
 }
 
-## fits: kinds of places. steel, parts: the price. time: seconds for 2 engineers. weight: tonnes. power: units of power that it takes
+## fits: kinds of places. steel: the price. time: seconds for 2 engineers. weight: tonnes. power: units of power that it takes
 ## (less than 0: it gives power). crew: {job: people} who must work there. needs: "" or the kind of an island that you must hold.
 ## fuel: used each minute. max: how many on the ship.
 const ITEMS := {
-	"sick_bay": {"name": "Sick bay", "fits": ["room"], "steel": 8.0, "parts": 4.0, "time": 30.0, "weight": 10.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "Hurt people get well 6 times faster. Without it they lie in their cabins."},
-	"workshop": {"name": "Workshop", "fits": ["room", "bay"], "steel": 14.0, "parts": 6.0, "time": 40.0, "weight": 20.0, "power": 1, "crew": {"engineer": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "Engineers build and repair 50% faster."},
-	"bunks": {"name": "Bunks", "fits": ["room", "bay"], "steel": 16.0, "parts": 4.0, "time": 35.0, "weight": 12.0, "power": 0, "crew": {}, "needs": "food", "fuel": 0.0, "max": 1, "text": "4 more people: an engineer, a gunner, a pilot and a soldier."},
-	"generator": {"name": "Generator", "fits": ["bay"], "steel": 16.0, "parts": 6.0, "time": 40.0, "weight": 35.0, "power": -3, "crew": {}, "needs": "fuel", "fuel": 1.5, "max": 2, "text": "3 more units of power. It burns Fuel."},
-	"tanks": {"name": "Fuel tanks", "fits": ["bay"], "steel": 10.0, "parts": 2.0, "time": 30.0, "weight": 40.0, "power": 0, "crew": {}, "needs": "fuel", "fuel": 0.0, "max": 1, "text": "Planes fly 30% longer. The tanks burn when they are hit."},
-	"magazine": {"name": "Magazine", "fits": ["bay"], "steel": 16.0, "parts": 6.0, "time": 35.0, "weight": 40.0, "power": 0, "crew": {"gunner": 1}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "All guns load 25% faster. It explodes when it is destroyed."},
-	"stores": {"name": "Vehicle store", "fits": ["bay"], "steel": 14.0, "parts": 4.0, "time": 35.0, "weight": 30.0, "power": 0, "crew": {"deck": 1}, "needs": "", "fuel": 0.0, "max": 2, "text": "Room for 4 more units on board, and planes are ready faster."},
-	"smelter": {"name": "Smelter", "fits": ["bay"], "steel": 10.0, "parts": 8.0, "time": 45.0, "weight": 45.0, "power": 2, "crew": {"engineer": 1}, "needs": "parts", "fuel": 1.0, "max": 1, "text": "Makes 4 Steel each minute from scrap. It burns Fuel."},
-	"old_engine": {"name": "Old engine", "fits": ["engine"], "steel": 10.0, "parts": 6.0, "time": 40.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "It runs. That is all that anybody can say about it."},
-	"big_engine": {"name": "Large engine", "fits": ["engine"], "steel": 38.0, "parts": 16.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"engineer": 1}, "needs": "fuel", "fuel": 3.0, "max": 1, "text": "Pushes much more weight. It burns a lot of Fuel."},
-	"light_gun": {"name": "Light gun", "fits": ["gun"], "steel": 12.0, "parts": 6.0, "time": 45.0, "weight": 30.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "An old deck gun. It hits less hard than the gun of the enemy carrier."},
-	"heavy_gun": {"name": "Heavy gun", "fits": ["gun"], "steel": 42.0, "parts": 16.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"gunner": 2}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "Large shells with a long range. Very heavy."},
-	"flak": {"name": "Anti-air gun", "fits": ["mount"], "steel": 10.0, "parts": 5.0, "time": 30.0, "weight": 12.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 3, "text": "Shoots down missiles and planes near the ship."},
-	"launcher": {"name": "Missile launcher", "fits": ["mount"], "steel": 22.0, "parts": 12.0, "time": 50.0, "weight": 25.0, "power": 1, "crew": {}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "Lets the ship build and fire cruise missiles."},
-	"tubes": {"name": "Torpedo tubes", "fits": ["mount"], "steel": 16.0, "parts": 8.0, "time": 45.0, "weight": 22.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "Lets the ship fire torpedoes."},
-	"mast": {"name": "Radar mast", "fits": ["mount"], "steel": 14.0, "parts": 8.0, "time": 40.0, "weight": 8.0, "power": 1, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship sees 35% further."},
-	"plates": {"name": "Steel plates", "fits": ["hull"], "steel": 20.0, "parts": 0.0, "time": 60.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship takes 20% less damage."},
-	"armour": {"name": "Heavy armour", "fits": ["hull"], "steel": 48.0, "parts": 8.0, "time": 110.0, "weight": 150.0, "power": 0, "crew": {}, "needs": "parts", "fuel": 0.0, "max": 1, "text": "The ship takes 35% less damage. It makes a weak engine very slow."},
+	"sick_bay": {"name": "Sick bay", "fits": ["room"], "steel": 12.0, "time": 30.0, "weight": 10.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "Hurt people get well 6 times faster. Without it they lie in their cabins."},
+	"workshop": {"name": "Workshop", "fits": ["room", "bay"], "steel": 20.0, "time": 40.0, "weight": 20.0, "power": 1, "crew": {"engineer": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "Engineers build and repair 50% faster."},
+	"bunks": {"name": "Bunks", "fits": ["room", "bay"], "steel": 20.0, "time": 35.0, "weight": 12.0, "power": 0, "crew": {}, "needs": "", "men": 4.0, "fuel": 0.0, "max": 1, "text": "Beds for 4 more people: an engineer, a gunner, a pilot and a soldier."},
+	"generator": {"name": "Generator", "fits": ["bay"], "steel": 22.0, "time": 40.0, "weight": 35.0, "power": -3, "crew": {}, "needs": "fuel", "fuel": 1.5, "max": 2, "text": "3 more units of power. It burns Fuel."},
+	"tanks": {"name": "Fuel tanks", "fits": ["bay"], "steel": 12.0, "time": 30.0, "weight": 40.0, "power": 0, "crew": {}, "needs": "fuel", "fuel": 0.0, "max": 1, "text": "Planes fly 30% longer. The tanks burn when they are hit."},
+	"magazine": {"name": "Magazine", "fits": ["bay"], "steel": 22.0, "time": 35.0, "weight": 40.0, "power": 0, "crew": {"gunner": 1}, "needs": "steel", "fuel": 0.0, "max": 1, "text": "All guns load 25% faster. It explodes when it is destroyed."},
+	"stores": {"name": "Vehicle store", "fits": ["bay"], "steel": 18.0, "time": 35.0, "weight": 30.0, "power": 0, "crew": {"deck": 1}, "needs": "", "fuel": 0.0, "max": 2, "text": "Room for 4 more units on board, and planes are ready faster."},
+	"smelter": {"name": "Smelter", "fits": ["bay"], "steel": 18.0, "time": 45.0, "weight": 45.0, "power": 2, "crew": {"engineer": 1}, "needs": "steel", "fuel": 1.0, "max": 1, "text": "Makes 6 Steel each minute from scrap. It burns Fuel."},
+	"old_engine": {"name": "Old engine", "fits": ["engine"], "steel": 16.0, "time": 40.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "It runs. That is all that anybody can say about it."},
+	"big_engine": {"name": "Large engine", "fits": ["engine"], "steel": 54.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"engineer": 1}, "needs": "fuel", "fuel": 3.0, "max": 1, "text": "Pushes much more weight. It burns a lot of Fuel."},
+	"light_gun": {"name": "Light gun", "fits": ["gun"], "steel": 18.0, "time": 45.0, "weight": 30.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "An old deck gun. It hits less hard than the gun of the enemy carrier."},
+	"heavy_gun": {"name": "Heavy gun", "fits": ["gun"], "steel": 58.0, "time": 90.0, "weight": 90.0, "power": 1, "crew": {"gunner": 2}, "needs": "steel", "fuel": 0.0, "max": 1, "text": "Large shells with a long range. Very heavy."},
+	"flak": {"name": "Anti-air gun", "fits": ["mount"], "steel": 15.0, "time": 30.0, "weight": 12.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 3, "text": "Shoots down missiles and planes near the ship."},
+	"launcher": {"name": "Missile launcher", "fits": ["mount"], "steel": 34.0, "time": 50.0, "weight": 25.0, "power": 1, "crew": {}, "needs": "steel", "fuel": 0.0, "max": 1, "text": "Lets the ship build and fire cruise missiles."},
+	"tubes": {"name": "Torpedo tubes", "fits": ["mount"], "steel": 24.0, "time": 45.0, "weight": 22.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "Lets the ship fire torpedoes."},
+	"mast": {"name": "Radar mast", "fits": ["mount"], "steel": 22.0, "time": 40.0, "weight": 8.0, "power": 1, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship sees 35% further."},
+	"plates": {"name": "Steel plates", "fits": ["hull"], "steel": 20.0, "time": 60.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship takes 20% less damage."},
+	"armour": {"name": "Heavy armour", "fits": ["hull"], "steel": 56.0, "time": 110.0, "weight": 150.0, "power": 0, "crew": {}, "needs": "steel", "fuel": 0.0, "max": 1, "text": "The ship takes 35% less damage. It makes a weak engine very slow."},
 }
 ## The old ship of a war from before there was shipbuilding.
 const OLD_WAR := {"port_room": "sick_bay", "star_room": "workshop", "engine": "big_engine", "bow_gun": "heavy_gun", "deck_mount": "launcher", "bow_mount": "tubes", "roof_mount": "flak", "aft_star": "generator"}
 
-const START_STEEL := 18.0
 const NO_ENGINE := 45.0 ## tonnes: the small engines of the ship alone
 const LIFT := {"old_engine": 170.0, "big_engine": 340.0} ## tonnes of equipment that an engine pushes at full speed. Each tonne more: slower
 const SLOWEST := 0.25
@@ -56,9 +55,9 @@ const REPAIR := 0.5 ## part of the price for the same thing again
 const BACK := 0.6 ## part of the steel that comes back when a thing that works is taken apart. From a wreck: half of it
 ## What can lie behind a stuck door. name: for the player. Then the goods.
 const FINDS := {
-	"tools": {"name": "a stack of steel plates", "steel": 8.0, "parts": 0.0, "fuel": 0.0},
-	"spares": {"name": "crates with spare parts", "steel": 0.0, "parts": 10.0, "fuel": 0.0},
-	"drums": {"name": "full fuel drums", "steel": 0.0, "parts": 0.0, "fuel": 14.0},
+	"tools": {"name": "a stack of steel plates", "steel": 8.0, "fuel": 0.0},
+	"spares": {"name": "crates full of tools", "steel": 10.0, "fuel": 0.0},
+	"drums": {"name": "full fuel drums", "steel": 0.0, "fuel": 14.0},
 }
 
 # people at the building site
@@ -78,7 +77,7 @@ const STORES_BAY := 4
 const STORES_RATE := 0.25
 const BAY := 8 ## units inside the ship without a vehicle store
 const FLAK := 0.8 ## one anti-air gun of the player against the guns of the enemy carrier
-const SMELT := 4.0 ## steel each minute
+const SMELT := 6.0 ## steel each minute
 const HULL := {"plates": 0.2, "armour": 0.35}
 const FUEL_BACK := 2.0 ## Fuel must reach this before a thing that stopped runs again
 const FIRST := ["engine", "bow_gun", "roof_mount", "deck_mount", "bow_mount", "port_room", "star_room", "aft_port", "aft_star", "fore_port", "fore_star", "hull"] ## who gets people first
@@ -93,7 +92,6 @@ const BLAST := 350.0 ## the magazine explodes: damage to the ship. The tanks: a 
 
 static func start(s: Sim, old_war := false) -> void:
 	var r := ShipRefit.new()
-	r.steel = START_STEEL
 	for id: String in SLOTS:
 		var first: Array = SLOTS[id].start
 		if old_war:
@@ -199,12 +197,12 @@ static func _gives(s: Sim, id: String) -> int:
 static func price(do: String, item: String) -> Dictionary:
 	match do:
 		"build":
-			return {"steel": ITEMS[item].steel, "parts": ITEMS[item].parts, "time": ITEMS[item].time}
+			return {"steel": ITEMS[item].steel, "men": ITEMS[item].get("men", 0.0), "time": ITEMS[item].time}
 		"repair":
-			return {"steel": ceilf(ITEMS[item].steel * REPAIR), "parts": ceilf(ITEMS[item].parts * REPAIR), "time": ITEMS[item].time * REPAIR}
+			return {"men": 0.0, "steel": ceilf(ITEMS[item].steel * REPAIR), "time": ITEMS[item].time * REPAIR}
 		"clear":
-			return {"steel": 0.0, "parts": 0.0, "time": CLEAR.time}
-	return {"steel": 0.0, "parts": 0.0, "time": OPEN.time}
+			return {"men": 0.0, "steel": 0.0, "time": CLEAR.time}
+	return {"men": 0.0, "steel": 0.0, "time": OPEN.time}
 
 
 ## Steel that comes back when this place is cleared.
@@ -246,12 +244,12 @@ static func can(s: Sim, slot: String, do: String, item := "") -> String:
 			if count(r, item) >= d.max:
 				return "The ship has it already." if d.max == 1 else "The ship can carry only %d." % d.max
 			if d.needs != "" and not s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == d.needs):
-				return "Take a %s island first." % {"food": "Food", "fuel": "Fuel", "parts": "Parts"}[d.needs]
+				return "Take a %s island first." % {"fuel": "Fuel", "steel": "Steel"}[d.needs]
 	var cost := price(do, item)
-	if r.steel < cost.steel:
+	if s.sides[0].steel < cost.steel:
 		return "Not enough Steel."
-	if s.sides[0].parts < cost.parts:
-		return "Not enough Parts."
+	if s.sides[0].men < cost.men:
+		return "Not enough Manpower."
 	return ""
 
 
@@ -278,13 +276,13 @@ static func order(s: Sim, slot: String, do: String, item := "") -> String:
 	if do == "repair":
 		item = one.item
 	var cost := price(do, item)
-	r.steel -= cost.steel
-	s.sides[0].parts -= cost.parts
+	s.sides[0].steel -= cost.steel
+	s.sides[0].men -= cost.men
 	if do == "build":
 		one.state = "build"
 		one.item = item
 		one.hp = 0.0
-	r.queue.append({"slot": slot, "do": do, "item": one.item, "done": 0.0, "time": cost.time, "steel": cost.steel, "parts": cost.parts})
+	r.queue.append({"slot": slot, "do": do, "item": one.item, "done": 0.0, "time": cost.time, "steel": cost.steel, "men": cost.men})
 	return ""
 
 
@@ -293,8 +291,8 @@ static func cancel(s: Sim, slot: String) -> void:
 	var r := of(s, 0)
 	for job in r.queue:
 		if job.slot == slot:
-			r.steel += floorf(job.steel * (1.0 - job.done))
-			s.sides[0].parts += floorf(job.parts * (1.0 - job.done))
+			s.sides[0].steel += floorf(job.steel * (1.0 - job.done))
+			s.sides[0].men += job.get("men", 0.0) # nobody came yet
 			if job.do == "build":
 				r.slots[slot].state = "junk" if job.done > 0.3 else "empty"
 				r.slots[slot].item = ""
@@ -450,7 +448,7 @@ static func step(s: Sim) -> void:
 	for one: Dictionary in r.slots.values():
 		if one.state == "ok" and one.on and one.stop == "" and ITEMS[one.item].fuel > 0.0:
 			me.fuel = maxf(0.0, me.fuel - ITEMS[one.item].fuel / 60.0 * Sim.DT)
-	r.steel += SMELT / 60.0 * Sim.DT * has(s, 0, "smelter")
+	me.steel += SMELT / 60.0 * Sim.DT * has(s, 0, "smelter")
 	_step_site(s, r)
 
 
@@ -527,7 +525,6 @@ static func _finish(s: Sim, r: ShipRefit, job: Dictionary) -> void:
 			if one.find != "":
 				var goods: Dictionary = FINDS[one.find]
 				steel += goods.steel
-				s.sides[0].parts += goods.parts
 				s.sides[0].fuel += goods.fuel
 				text = "%s: the place is free, and there were %s." % [place, goods.name]
 			one.state = "empty"

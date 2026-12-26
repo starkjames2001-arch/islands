@@ -13,7 +13,7 @@ const DANGER := Color("ff5540")
 const GOOD := Color("7ccf5e")
 const AMBER := Color("f0b13c")
 const DIM := Color("14302e")
-const RES := {"parts": "Parts", "fuel": "Fuel", "food": "Food"}
+const RES := {"steel": "Steel", "fuel": "Fuel", "men": "Manpower"}
 
 var font: Font
 var bold: Font
@@ -198,9 +198,7 @@ func stock(c: Control) -> void:
 	if s.size() == 0: return
 	var W := c.size.x
 	var t: float = v(sim, "t", 0.0)
-	var units: String = "%d" % sim.count(0) if sim.has_method("count") else "-"
-	if sim.has_method("cap"): units += "/%d" % sim.cap(0)
-	var q := [["PARTS", str(floori(v(s[0], "parts", 0.0))), HOT], ["FUEL", str(floori(v(s[0], "fuel", 0.0))), TEXT], ["UNITS", units, TEXT], ["TIME", "%d:%02d" % [int(t) / 60, int(t) % 60], MUTED]]
+	var q := [["STEEL", str(floori(v(s[0], "steel", 0.0))), HOT], ["FUEL", str(floori(v(s[0], "fuel", 0.0))), TEXT], ["PEOPLE", str(floori(v(s[0], "men", 0.0))), TEXT], ["TIME", "%d:%02d" % [int(t) / 60, int(t) % 60], MUTED]]
 	for i in 4:
 		var x := W * (i + 0.5) / 4.0
 		txt(c, q[i][0], x, 27, 42, MUTED, 1)
