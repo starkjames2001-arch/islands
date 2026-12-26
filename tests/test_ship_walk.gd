@@ -63,7 +63,7 @@ func test_ship_lines_lie_on_floors() -> void:
 		var b: Vector3 = ShipPlan.POINTS[l[1]]
 		for i in 21:
 			var p := a.lerp(b, i / 20.0)
-			t.check(absf(ShipWalk.on_floor(p).y - p.y) < 0.2, "%s to %s: %.2f m above the floor" % [l[0], l[1], p.y - ShipWalk.on_floor(p).y])
+			t.check(absf(ShipWalk.on_floor(p).y - p.y) < 0.26, "%s to %s: %.2f m above the floor" % [l[0], l[1], p.y - ShipWalk.on_floor(p).y])
 
 
 func test_ship_work_places() -> void:

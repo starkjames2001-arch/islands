@@ -56,7 +56,7 @@ const POINTS := {
 	"cabins_door": Vector3(-32, FLIGHT, 6.0), "cabins_out": Vector3(-30.2, FLIGHT, 6.0), "flight_back": Vector3(-29.5, FLIGHT, 9.8), "flight_mid": Vector3(0, FLIGHT, 9.8), "flight_front": Vector3(24, FLIGHT, 8.6), "flight_tip": Vector3(30, FLIGHT, 7.5),
 	"passage": Vector3(-38, MAIN, 0), "sick_bay": Vector3(-38, MAIN, -3), "workshop": Vector3(-38, MAIN, 3), "main_back": Vector3(-29.5, MAIN, 0), "main_mid": Vector3(-4, MAIN, 0), "main_front": Vector3(18.0, MAIN, 0), "main_door": Vector3(19.4, MAIN, 2.95),
 	"engine_room": Vector3(-42.5, ENGINE, 2.6), "dock": Vector3(-25.5, HOLD, 2.6), "hangar": Vector3(0, HOLD, 2.6), "hangar_front": Vector3(10.8, HOLD, 0), "barracks": Vector3(16, HOLD, 0), "barracks_door": Vector3(19.4, HOLD, 2.95),
-	"fr_hold": Vector3(21.3, HOLD, 2.45), "up_guns": Vector3(21.3, GUNS, -2.45), "fr_guns": Vector3(23.7, GUNS, -2.45), "up_main": Vector3(23.7, MAIN, 2.45), "fr_main": Vector3(21.3, MAIN, 2.45), "up_bow": Vector3(21.3, BOW, -2.45), "fr_bow": Vector3(23.7, BOW, -2.8),
+	"fr_hold": Vector3(21.3, HOLD, 2.62), "up_guns": Vector3(21.3, GUNS, -2.62), "fr_guns": Vector3(23.7, GUNS, -2.62), "up_main": Vector3(23.7, MAIN, 2.62), "fr_main": Vector3(21.3, MAIN, 2.62), "up_bow": Vector3(21.3, BOW, -2.62), "fr_bow": Vector3(23.7, BOW, -2.62),
 	"gun_door": Vector3(25.9, GUNS, -2.95), "gun_room": Vector3(28, GUNS, 0), "bow_door": Vector3(25.6, BOW, -2.95), "bow": Vector3(28, BOW, 7), "bow_side": Vector3(34.5, BOW, 5.0), "bow_front": Vector3(42, BOW, 3.6),
 	"open_low": Vector3(32.0, BOW, -4.45), "open_top": Vector3(32.0, FLIGHT, -8.75), "fr_flight": Vector3(30, FLIGHT, -9.3), ## the open stairs at the front end of the flight deck
 }
