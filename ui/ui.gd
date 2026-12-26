@@ -14,6 +14,7 @@ signal drive(ent: Ent)
 signal look_at(x: float, z: float)
 signal map_pan(delta_px: Vector2) ## the camera moves by this many pixels over the ground
 signal map_zoom(factor: float, at: Vector2) ## more than 1 = nearer. The point of the ground at `at` stays there
+signal ride(stop: int) ## take the lift to this stop of ShipLift
 signal pointer(free: bool) ## a panel over the 3D view needs the pointer, or needs it no more
 signal setting(key: String, value: Variant)
 signal sound(name: String) ## click order no ready good alarm
@@ -59,6 +60,7 @@ var menu: UiMenu
 var keycard: UiKeyCard
 var talk: UiTalk
 var build: UiBuild
+var lift: UiLift
 var supplies: UiSupplies
 var opening: UiOpening ## the card at the start of a new war
 
@@ -133,6 +135,7 @@ func _build() -> void:
 	keycard = UiKeyCard.new()
 	talk = UiTalk.new()
 	build = UiBuild.new()
+	lift = UiLift.new()
 	var open := supplies != null and supplies.open
 	supplies = UiSupplies.new()
 	supplies.open = open
@@ -141,7 +144,9 @@ func _build() -> void:
 	opening.open = open
 	opening.opened.connect(func(on: bool) -> void: pointer.emit(on))
 	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
-	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
+	lift.opened.connect(func(on: bool) -> void: pointer.emit(on))
+	lift.go.connect(func(stop: int) -> void: ride.emit(stop))
+	for c in [map, hud, talk, engine, crew, ship, strip, build, lift, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -209,6 +214,7 @@ func _set_mode(m: String) -> void:
 	ship.visible = m == "ship"
 	if m != "bridge":
 		build.close()
+		lift.close()
 	strip.visible = not shell
 	top.visible = not shell
 	toasts.visible = not shell
@@ -228,7 +234,7 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build, supplies]:
+	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build, lift, supplies]:
 		c.place()
 
 
@@ -242,6 +248,9 @@ func back() -> bool:
 		return true
 	if build.slot != "":
 		build.close()
+		return true
+	if lift.at >= 0:
+		lift.close()
 		return true
 	if supplies.open:
 		supplies.toggle()
@@ -265,7 +274,7 @@ func back() -> bool:
 
 
 func pointer_free() -> bool:
-	return mode in POINTER or build != null and build.slot != "" or opening != null and opening.visible
+	return mode in POINTER or build != null and build.slot != "" or lift != null and lift.at >= 0 or opening != null and opening.visible
 
 
 func sync(dt: float, new_view: Dictionary) -> void:
@@ -314,6 +323,7 @@ func refresh() -> void:
 	elif mode == "ship":
 		ship.refresh()
 	build.refresh()
+	lift.refresh()
 	supplies.refresh()
 	top.refresh() # after the panels that its plate must not cover
 	keycard.refresh()

@@ -271,7 +271,7 @@ func _compass(yaw: float) -> void:
 
 # ---------- the bridge and the helm ----------
 func _bridge(c: Vector2) -> void:
-	if ui.talk.open() or ui.build.slot != "":
+	if ui.talk.open() or ui.build.slot != "" or ui.lift.at >= 0 or ui.view.get("riding", false):
 		return
 	_way()
 	_dot(c)
@@ -289,6 +289,8 @@ func _bridge(c: Vector2) -> void:
 			if s[0] == id:
 				name = s[1]
 		_keys(c + Vector2(0, 54), [["{use}", name]])
+	elif ui.view.get("lift_near", -1) >= 0 and ui.talk.near == null:
+		_keys(c + Vector2(0, 54), [["{use}", "Lift"]])
 	elif ui.view.get("slot_near", "") != "" and ui.talk.near == null and ui.refit():
 		var at: String = ui.view.slot_near
 		_keys(c + Vector2(0, 54), [["{use}", "%s: %s" % [RefitRules.SLOTS[at].name, _slot_words(at)]]])
@@ -315,7 +317,7 @@ func _way() -> void:
 	var ship: Transform3D = ui.view.get("ship", Transform3D())
 	var q := ship * _way_at
 	var p = ui.project(q.x, q.y, q.z)
-	var words := "%s, %d m" % [RefitRules.SLOTS[ui.goals.slot].name, roundi(w.far)]
+	var words := ("%s: take the lift" if w.get("lift", false) else "%s, %d m" % ["%s", roundi(w.far)]) % RefitRules.SLOTS[ui.goals.slot].name
 	var edge := Rect2(Vector2.ZERO, size).grow_individual(-70, -T.u(T.TOP) - 70, -70, -130)
 	var color := T.ORANGE_HI
 	if p == null or not edge.has_point(p):

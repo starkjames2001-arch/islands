@@ -62,3 +62,7 @@ Pictures without the rooms: `ship/dev/people.tscn` and `ship/dev/figures.tscn`.
 Never change `layers` of a visible model that a lamp shines on: when the lamp is freed later, the game crashes ("indexing did not unpair geometries from light", then signal 11).
 `ShipFigure.light()` hides the body in the renderer for the change. The same goes for `light_cull_mask` of a lamp that is in use (torches in `ship/people.gd`). Headless tests cannot find this fault. After a change to rooms, people or lamps, run:
 `godot --path . --fixed-fps 10 --resolution 320x180 res://main/dev/rooms_test.tscn -- 200`. It must end with "ok: ...".
+
+## The lift
+`ship/lift.gd` (`ShipLift.STOPS`: 11 doors, 7 in the house and 4 at the front stairs), `ui/lift.gd` (the panel: a number, or a click), `Game.ride()`. E at a door opens the panel. A ride takes 1 to 3 seconds, and the player comes out with the view to the room.
+The mark to the place of the goal leads to the lift when that is shorter (`Game.way_to`), and the panel shows the stop of the goal in orange. Only the player uses the lift: the crew takes the stairs, because the walking times of the rules come from them.

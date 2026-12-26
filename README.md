@@ -43,7 +43,8 @@ The game saves the war by itself.
 Run `godot --headless --path . --import` one time after a fresh clone. Then:
 
 ```
-godot --headless --path . --script tests/run_tests.gd            # rules, about 1 minute
+sh tests/all.sh                                                   # all rules, in 4 parts at the same time
+godot --headless --path . --script tests/run_tests.gd -- refit   # only the tests with this word in the name
 godot --headless --path . res://main/dev/play.tscn               # a scripted player goes through all stations
 godot --headless --path . res://ui/dev/pointer_test.tscn         # clicks on the screens
 godot --headless --path . --script tests/balance.gd -- normal 1 4   # computer against computer

@@ -28,7 +28,7 @@ const WALK := "{forward} {left} {back} {right}"
 ## The keys of each station: [keys, words]. For the key H and the Controls page.
 const PAGES := {
 	"all": ["Everywhere", [["{stations}", "open a station"], ["{use}", "use, or leave a station"], ["Esc", "one step back"], ["{pause}", "stop the time"], ["{decoys}", "decoys against missiles"], ["{supplies}", "supplies: what comes in and goes out"], ["{help}", "show the keys"]]],
-	"bridge": ["Bridge", [[WALK, "walk"], ["{run}", "walk faster"], ["Mouse", "look around"], ["{use}", "use a console, talk, build"]]],
+	"bridge": ["Bridge", [[WALK, "walk"], ["{run}", "walk faster"], ["Mouse", "look around"], ["{use}", "use a console, talk, build, take the lift"]]],
 	"helm": ["Helm", [["{forward} {back}", "engine"], ["{left} {right}", "steer"], ["{autopilot}", "sail to the island in view"], ["Right mouse", "zoom"]]],
 	"map": ["Map", [["Click, drag", "select"], ["Right click", "give an order"], ["Shift", "add to it"], ["Two fingers", "move the map"], ["Pinch, wheel", "zoom"], ["{home}", "bring the selected units home"], ["{missile}", "missile, then click an enemy"]]],
 	"weapons": ["Weapons", [["Click", "deck gun"], ["Right mouse", "zoom"], ["{missile}", "cruise missile"], ["{torpedo}", "torpedo"], ["{decoys}", "decoys"]]],

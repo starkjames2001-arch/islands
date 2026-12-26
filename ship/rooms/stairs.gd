@@ -74,7 +74,7 @@ static func _well(o: ShipRoom) -> void:
 	var k := o.k
 	# the trunk: the pipe of the engine goes up to the funnel, behind plates and a grille
 	o.at(-47.7, 0)
-	k.box(2.0, o.h, 2.6, 0, 0, 0, 0x6d6a58)
+	k.box(2.45, o.h, 2.6, 0.225, 0, 0, 0x6d6a58) # and the shaft of the lift, on the side of the doors
 	for i in 13:
 		k.box(2.06, 0.05, 2.66, 0, i * 2.0, 0, 0x59646a)
 		for s in [-1, 1]:
@@ -91,7 +91,13 @@ static func _well(o: ShipRoom) -> void:
 		o.at(0, 0, 0.0, l[1] - o.y)
 		var door_side: bool = q.position.x > -47
 		var x := q.position.x + 0.05 if door_side else q.end.x - 0.05
-		o.rail([Vector3(x, 0, -2.05), Vector3(x, 0, 2.05)])
+		if door_side:
+			for s in [-1, 1]: o.rail([Vector3(x, 0, s * 1.34), Vector3(x, 0, s * 2.05)])
+			if l[1] != ShipPlan.SHAFT:
+				o.at(-46.25, 0, PI, l[1] - o.y)
+				lift(o)
+				o.at(0, 0, 0.0, l[1] - o.y)
+		else: o.rail([Vector3(x, 0, -2.05), Vector3(x, 0, 2.05)])
 		if door_side:
 			if l[1] == ShipPlan.BRIDGE: o.rail([Vector3(x, 0, 2.05), Vector3(x, 0, 3.95)])
 			if l[1] == ShipPlan.ENGINE: o.rail([Vector3(x, 0, -3.95), Vector3(x, 0, -2.05)])
@@ -132,6 +138,23 @@ static func _well(o: ShipRoom) -> void:
 	o.alarm_at = Vector3(-45.3, ShipPlan.MAIN + 2.4, 0.4)
 
 
+## A closed door of the lift, with the button beside it. The present place of o is a wall, see ShipRoom.on_wall().
+static func lift(o: ShipRoom) -> void:
+	var k := o.k
+	for s in [-1, 1]:
+		k.box(0.07, 2.12, 0.1, -0.035, 0, s * 0.62, 0x3a464b)
+		k.box(0.03, 2.04, 0.56, -0.015, 0, s * 0.285, 0x9aa6aa)
+		k.box(0.035, 0.5, 0.36, -0.0175, 1.25, s * 0.285, 0x26343a)
+		k.box(0.036, 0.12, 0.56, -0.018, 0.12, s * 0.285, ShipRoom.OCHRE)
+		k.box(0.05, 1.1, 0.03, -0.025, 0.7, s * 0.03, 0x59646a)
+	k.box(0.07, 0.1, 1.34, -0.035, 2.06, 0, 0x3a464b)
+	k.box(0.03, 0.02, 1.2, -0.015, 0, 0, 0x14191d)
+	k.box(0.04, 0.26, 0.15, -0.02, 1.05, 0.86, 0x26343a)
+	o.glow.block(Vector3(0.02, 0.05, 0.05), Vector3(-0.045, 1.24, 0.86), ShipRoom.HOT)
+	o.glow.block(Vector3(0.02, 0.05, 0.05), Vector3(-0.045, 1.13, 0.86), 0x4fd6c6)
+	o.sign_at(Vector3(-0.05, 2.3, 0), 0.0, "LIFT", 0.2, ShipRoom.HOT, 0x14191d)
+
+
 static func _front(o: ShipRoom) -> void:
 	var k := o.k
 	var words := {ShipPlan.HOLD: "DOCK, HANGAR, BARRACKS", ShipPlan.GUNS: "GUN ROOM", ShipPlan.MAIN: "MAIN DECK", ShipPlan.BOW: "BOW, DECK GUN"}
@@ -145,8 +168,9 @@ static func _front(o: ShipRoom) -> void:
 		if l[1] == ShipPlan.BOW: o.rail([Vector3(22.9, 0, z), Vector3(24.45, 0, z)])
 		var w := "z1" if q.position.y > 0 else "z0"
 		o.on_wall(w, 22.5, l[1] - o.y)
-		o.sign_at(Vector3(-0.02, 1.75, 0), 0.0, words[l[1]], 0.2, 0x14191d, ShipRoom.HOT)
-		o.cage(Vector3(0, 2.3, 0))
+		lift(o)
+		o.sign_at(Vector3(-0.02, 2.66, 0), 0.0, words[l[1]], 0.2, 0x14191d, ShipRoom.HOT)
+		o.cage(Vector3(0, 2.3, -1.1))
 		o.light(-0.9, 2.3, 0, ShipRoom.WARM, 6.0, 1.6)
 	o.at(22.5, 0)
 	for i in 4: # pipes in the eye of the stairs

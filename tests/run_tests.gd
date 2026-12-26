@@ -24,11 +24,18 @@ func _init() -> void:
 	_check_scripts("res://ship/")
 	_check_scripts("res://tests/")
 	var filter := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
-	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestIsles.new(), TestSite.new(), TestGoals.new()]:
+	var part := filter.split("/") if filter.contains("/") else PackedStringArray() # "2/4": the second of four parts, see tests/all.sh
+	if part.size() == 2:
+		filter = ""
+	var n := 0
+	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestLift.new(), TestIsles.new(), TestSite.new(), TestGoals.new()]:
 		suite.set("t", self)
 		for method in suite.get_method_list():
 			var name: String = method.name
 			if not name.begins_with("test_") or filter != "" and not name.contains(filter):
+				continue
+			n += 1
+			if part.size() == 2 and (name.contains("speed") or n % int(part[1]) != int(part[0]) - 1): # test_speed needs the computer alone
 				continue
 			var before := _failed
 			var began := Time.get_ticks_msec()
