@@ -764,3 +764,5 @@ func _step_unit(u: Ent) -> void:
 		CarrierRules.step(self, u)
 	else:
 		GroundRules.step(self, u)
+		if u.type == "soldiers":
+			InfantryRules.step(self, u)

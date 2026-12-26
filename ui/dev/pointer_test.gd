@@ -54,7 +54,7 @@ func _run() -> void:
 	await click(at(foundry.x + 20, foundry.z + 95))
 	check("a click on an island opens its card and clears the units", ui.isle == "foundry" and ui.sel.is_empty() and ui.side.panel.visible)
 	await press("Send 3 tanks")
-	check("Send tanks sends the tanks on board", last()[0] == "command" and last()[1] == 3 and ui.sel.size() == 3)
+	check("Send units sends the units on board", last()[0] == "command" and last()[1] == 3 and ui.sel.size() == 3)
 	ui.open_island("cinder")
 	await tick()
 	var n := sim.buildings.size()

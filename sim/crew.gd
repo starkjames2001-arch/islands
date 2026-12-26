@@ -69,6 +69,7 @@ const HELPER := 0.5 ## a soldier who does the work of an engineer
 const CLIMB_IN := 2.5 ## seconds until a pilot or a soldier sits in the unit: the last steps, and up
 const NO_PILOT := 12.0 ## an aircraft waits this long for its pilot. Then it flies without
 const RIDERS := 2 ## soldiers for each tank with robots
+const LEADERS := 1 ## a soldier of the crew leads each team on foot
 const RIDERS_WAIT := 12.0 ## the tank waits this long for them
 const RIDE := ["pilot", "soldier"] ## jobs that go with units
 const NOBODY := 3.0 ## the wait when nobody is on the way to it
@@ -343,9 +344,20 @@ static func pilot_in(s: Sim, u: Ent) -> bool:
 	return _manned(s, u, NO_PILOT)
 
 
-## The same for a tank with robots and its soldiers.
+## Soldiers of the crew who go with this unit: two ride in a tank with robots, one leads a team.
+static func riders(u: Ent) -> int:
+	return RIDERS if u.kit == "robots" else LEADERS if u.type == "soldiers" else 0
+
+
+## A team with a leader from the crew fights better (InfantryRules.LEADER).
+static func leads(s: Sim, u: Ent) -> bool:
+	var crew := s.sides[u.side].crew
+	return crew != null and _has_people(crew, u.id)
+
+
+## The same for a tank with robots and its soldiers, and for a team and its leader.
 static func riders_in(s: Sim, u: Ent) -> bool:
-	return u.kit != "robots" or _manned(s, u, RIDERS_WAIT)
+	return riders(u) == 0 or _manned(s, u, RIDERS_WAIT)
 
 
 static func _manned(s: Sim, u: Ent, limit: float) -> bool:
@@ -405,9 +417,11 @@ static func _man_units(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> void
 	if short != null:
 		FlightRules.radio(s, 0, "pilot", "Deck: no pilot is free. The %s flies on autopilot." % short.base.low_name, 60.0, true)
 	for u in c.out:
-		if u.kit == "robots" and not _has_people(crew, u.id) and free.soldier.size() >= RIDERS + GUARDS:
-			for p in _nearest(free.soldier, "dock", RIDERS):
+		var n := riders(u)
+		if n > 0 and not _has_people(crew, u.id) and free.soldier.size() >= n + GUARDS:
+			for p in _nearest(free.soldier, "dock", n):
 				_board(s, p, u)
+				free.soldier.erase(p)
 	for id: int in crew.calls.keys(): # it does not wait any more
 		var u := _unit(s, id)
 		if u == null or u.flies and not _leaves_soon(c, u) or not u.flies and not c.out.has(u):

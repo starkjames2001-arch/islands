@@ -13,6 +13,7 @@ const SOUND_SPEED := 600.0 ## m/s. Faster than real, so that the sound still bel
 const S := {
 	"gun_big": [["gun_big_1", "gun_big_2", "gun_big_3"], 2.0, 70.0, 0.06],
 	"gun_small": [["gun_small_1", "gun_small_2", "gun_small_3"], -3.0, 34.0, 0.05],
+	"rifles": [["rifles_1", "rifles_2", "rifles_3"], -5.0, 28.0, 0.09],
 	"ciws": [["ciws"], -1.0, 45.0, 0.45],
 	"boom": [["boom_near_1", "boom_near_2"], 3.0, 75.0, 0.07],
 	"boom_far": [["boom_far"], 6.0, 150.0, 0.12],
@@ -36,7 +37,7 @@ const FLAT := {
 }
 ## Engines: type -> [file, loudness, distance, pitch when it stands, pitch at full speed]
 const ENGINE := {
-	"tank": ["tank_loop", -5.0, 20.0, 0.72, 1.18], "gunboat": ["boat_loop", -4.0, 24.0, 0.7, 1.2], "barge": ["boat_loop", -6.0, 22.0, 0.55, 0.85],
+	"soldiers": ["boat_loop", -10.0, 16.0, 1.05, 1.5], "tank": ["tank_loop", -5.0, 20.0, 0.72, 1.18], "gunboat": ["boat_loop", -4.0, 24.0, 0.7, 1.2], "barge": ["boat_loop", -6.0, 22.0, 0.55, 0.85],
 	"scout": ["prop_loop", -6.0, 26.0, 0.8, 1.15], "striker": ["prop_loop", -3.0, 30.0, 0.62, 0.95], "lifter": ["rotor_loop", -2.0, 30.0, 0.9, 1.08],
 	"carrier": ["ship_loop", 2.0, 60.0, 0.8, 1.25], "missile": ["missile_loop", 0.0, 38.0, 1.0, 1.0], "torp": ["prop_loop", -10.0, 12.0, 1.5, 1.6],
 }
@@ -224,7 +225,7 @@ func event(e: Dictionary) -> void:
 			elif kind != "end": at("splash", _to(e, 0.0))
 		"launch":
 			if mine: at("metal", _to(e, 4.0), -8.0)
-		"takeoff", "run": if mine: at("splash" if str(e.get("unit", "")) in ["tank", "gunboat"] else "metal", _to(e, 12.0), -10.0)
+		"takeoff", "run": if mine: at("splash" if str(e.get("unit", "")) in ["tank", "gunboat", "soldiers"] else "metal", _to(e, 12.0), -10.0)
 		"landed", "aboard": if mine: at("metal", _to(e, 12.0), -9.0)
 		"dropped": if mine: at("metal", _to(e, 2.0), -4.0)
 		"made", "built": if mine: ui("ready")
@@ -277,7 +278,9 @@ func _shot(e: Dictionary) -> void:
 	var kit := str(e.get("kit", ""))
 	if kit in ["missile", "rocket"]: at("launch", from, -5.0)
 	elif kit == "torpedo": at("torpedo", from)
-	elif kit != "bomb": at("gun_big" if e.get("big", false) else "gun_small", from, 0.0)
+	elif kit == "rifles": at("rifles", from)
+	elif kit == "rockets": at("launch", from, -9.0)
+	elif kit not in ["bomb", "charges"]: at("gun_big" if e.get("big", false) else "gun_small", from, 0.0)
 	if e.get("hand"): return # the sound of its end comes with "impact"
 	var id = e.get("to", null)
 	if me and typeof(id) in [TYPE_INT, TYPE_FLOAT] and int(id) == _v(me, "id", -1): # it hits our ship
@@ -285,7 +288,7 @@ func _shot(e: Dictionary) -> void:
 			ui("thud" if e.get("big", false) else "thud2")
 			if e.get("big", false) and randf() < 0.3: ui("groan"))
 		at("boom", to, -4.0, wait)
-	elif e.get("big", false) or kit in ["missile", "rocket", "bomb"]:
+	elif e.get("big", false) or kit in ["missile", "rocket", "bomb", "rockets", "charges"]:
 		at("splash" if id == null else "boom", to, -6.0 if near else -4.0, wait)
 	elif id != null: at("metal", to, -12.0, wait)
 

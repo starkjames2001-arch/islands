@@ -153,18 +153,25 @@ static func crossing(at: Island, side: int, x: float, z: float) -> float:
 
 ## What is left of the damage for a tank. The trench takes a part of it. Bombs fall into the trench, so it does not help against planes.
 static func cover(s: Sim, u: Ent, from: Ent, dmg: float) -> float:
+	if u.type == "soldiers":
+		return InfantryRules.cover(s, u, from, dmg)
 	if u.type != "tank" or from == null or from.flies:
 		return dmg
 	var at := s.island_at(u.x, u.z)
 	var b := trench_at(at, u.x, u.z) if at != null else null
 	if b == null or b.side != u.side:
 		return dmg
+	wear(s, b, from, dmg)
+	return dmg * COVER
+
+
+## The part of the damage that the trench takes for a tank or for soldiers.
+static func wear(s: Sim, b: Ent, from: Ent, dmg: float) -> void:
 	b.hp -= dmg * TAKES
 	b.hurt = s.t
 	b.from_id = from.id
 	if b.hp <= 0.0:
 		Combat.kill(s, b)
-	return dmg * COVER
 
 
 # ---------- houses ----------

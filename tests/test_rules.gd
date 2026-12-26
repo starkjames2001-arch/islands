@@ -34,9 +34,9 @@ func test_same_weather_as_browser() -> void:
 func test_start() -> void:
 	var s := Sim.new("normal", 7)
 	t.same(s.islands.size(), 12, "islands")
-	t.same(s.count(0), 5, "own units")
+	t.same(s.count(0), 6, "own units")
 	t.same(s.count(0, "robots"), 1, "robot tanks")
-	t.same(s.carrier(0).bay.size(), 4, "in the bay")
+	t.same(s.carrier(0).bay.size(), 5, "in the bay")
 	t.check(s.shielded(s.carrier(1)), "the enemy carrier has a shield")
 	t.same(s.leaders.size(), 1, "the side of the player has no leader")
 	for one in s.islands:
@@ -54,7 +54,7 @@ func test_no_crew_for_player() -> void:
 		s.events.clear()
 	t.same(spoke, 0, "lines of the leader")
 	t.same(s.units.filter(func(u: Ent) -> bool: return u.side == 0 and u.led).size(), 0, "units with a leader")
-	t.same(s.carrier(0).bay.size(), 4, "nobody launched the units of the player")
+	t.same(s.carrier(0).bay.size(), 5, "nobody launched the units of the player")
 
 
 func test_train_and_cancel() -> void:
@@ -66,7 +66,7 @@ func test_train_and_cancel() -> void:
 	t.near(s.sides[0].steel, 500.0, 0.001, "money back")
 	s.train(c, "tank")
 	t.run(s, 9.5)
-	t.same(c.bay.size(), 5, "the tank is in the bay")
+	t.same(c.bay.size(), 6, "the tank is in the bay")
 	s.sides[0].steel = 1.0
 	t.same(s.train(c, "tank"), "You need 6 Steel.", "no steel")
 	s.sides[0].steel = 500.0
@@ -247,7 +247,7 @@ func test_squad_takes_island() -> void:
 	t.same(s.command(0, members, at.x, at.z), "", "one order for the squad")
 	t.same(s.squads.find("Alpha").kind, "attack", "the squad attacks")
 	t.check(t.until(s, 300.0, func() -> bool: return at.owner == 0) > 0.0, "the squad takes Harrow")
-	t.same(s.squads.make([members[0]]), "Select 2 or more tanks or gunboats for a squad.", "too few")
+	t.same(s.squads.make([members[0]]), "Select 2 or more tanks, soldiers or gunboats for a squad.", "too few")
 
 
 func test_no_leaks() -> void:

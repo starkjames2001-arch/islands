@@ -50,7 +50,7 @@ func _ready() -> void:
 	line = h
 	bar.add_child(h)
 	steel = _item(h, "steel", "Steel", "Steel builds everything: units, buildings and your ship", T.ORANGE_HI)
-	men = _item(h, "men", "Manpower", "Manpower: recruits who wait, for tanks and planes", T.GOOD)
+	men = _item(h, "men", "Manpower", "Manpower: recruits who wait, for units", T.GOOD)
 	fuel = _item(h, "fuel", "Fuel", "Fuel: new units and missiles. The large engine, generator and smelter burn it all the time", Color("e8c25a"))
 	hull = _item(h, "carrier", "Hull", "Hull of your carrier", T.TEAL)
 	goal_icon = K.icon("star", 16, T.ORANGE_HI)

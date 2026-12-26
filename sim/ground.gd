@@ -29,11 +29,12 @@ static func _repair(s: Sim, u: Ent) -> void:
 	if s.t - u.hurt <= 4.0 or u.hp >= u.hp_max:
 		return
 	var speed := 8.0 if u.dist_to(s.carrier(u.side)) < 70.0 else 0.0
+	var most := u.hp_max if speed > 0.0 else InfantryRules.most(u) # new people come only from the ship
 	for one in s.islands:
 		if one.owner == u.side and one.dist_to(u) < one.r + 20.0:
 			speed = maxf(speed, 4.0 * Traits.repair_speed(one.id))
 			break
-	u.hp = minf(u.hp_max, u.hp + speed * Sim.DT)
+	u.hp = minf(maxf(u.hp, most), u.hp + speed * Sim.DT)
 
 
 ## Back into the carrier.
@@ -94,6 +95,8 @@ static func _fight(s: Sim, u: Ent) -> void:
 		return
 	# nobody drives after a plane, except with an order
 	if e != null and (kind == "attack" or not e.flies and e.kind != "missile"):
+		if u.type == "soldiers" and gap <= d.range and InfantryRules.fight(s, u, e):
+			return
 		_chase(s, u, e, gap, _stand_off(u, e))
 		return
 	if kind == "move":
@@ -193,14 +196,14 @@ static func _chase(s: Sim, u: Ent, e: Ent, gap: float, want: float) -> void:
 	if gap <= want:
 		u.clear_path()
 		return
-	if u.type == "tank":
+	if u.lands():
 		_drive(s, u, e.x, e.z)
 		return
 	if u.path.is_empty() or u.repath < s.t:
 		route(s, u, e.x, e.z)
 		u.repath = s.t + 1.5
 	if follow(s, u) and u.order.t == "attack" and gap > u.spec.range + 1.0:
-		s.say(u.side, "", "A %s cannot reach its target from the water." % u.base.low_name, u)
+		s.say(u.side, "", "A gunboat cannot reach its target from the water.", u)
 		u.stand_down()
 
 
@@ -208,7 +211,7 @@ static func _chase(s: Sim, u: Ent, e: Ent, gap: float, want: float) -> void:
 
 ## Tanks swim, so they go straight. Ships go around the islands.
 static func route(s: Sim, u: Ent, x: float, z: float) -> void:
-	if u.type == "tank" or u.flies:
+	if u.lands() or u.flies:
 		u.set_goal_point(x, z)
 	else:
 		u.set_path((s.nav_big if u.type == "carrier" else s.nav).path(u.x, u.z, x, z))
@@ -247,8 +250,8 @@ static func follow(s: Sim, u: Ent) -> bool:
 static func _drive(s: Sim, u: Ent, x: float, z: float) -> void:
 	var d := u.base
 	var want := atan2(z - u.z, x - u.x)
-	var tank := u.type == "tank"
-	u.a = Rules.turn_to(u.a, want, (3.2 if tank else 2.0) * Sim.DT)
+	var tank := u.lands()
+	u.a = Rules.turn_to(u.a, want, (6.0 if u.type == "soldiers" else 3.2 if tank else 2.0) * Sim.DT)
 	var off := absf(Rules.turn_diff(u.a, want))
 	var top := d.speed
 	if tank:
@@ -332,7 +335,7 @@ static func push_out(s: Sim, u: Ent, steps: float) -> void:
 		for one in s.islands:
 			_push_carrier(s, u, one, steps)
 		return
-	if u.type == "tank":
+	if u.lands():
 		var at := s.island_at(u.x, u.z)
 		if at != null:
 			_push_tank(u, at, _part(0.6, steps))

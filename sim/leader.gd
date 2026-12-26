@@ -39,7 +39,7 @@ func team(s: Sim) -> Array[Ent]:
 
 func give(units: Array) -> void:
 	for u: Ent in units:
-		if u.type == "tank" or u.type == "gunboat":
+		if u.lands() or u.type == "gunboat":
 			u.led = true
 			u.repair = false
 	if phase != "attack":
@@ -76,7 +76,7 @@ func _safe_place(s: Sim, u: Ent) -> Vector2:
 	for one in s.islands:
 		if one.owner != side or threat(s, one).units >= 1:
 			continue
-		var p := Vector2(one.x + 12.0, one.z) if u.type == "tank" else one.dock_at
+		var p := Vector2(one.x + 12.0, one.z) if u.lands() else one.dock_at
 		if u.dist_xz(p.x, p.y) < near:
 			near = u.dist_xz(p.x, p.y)
 			best = p
@@ -96,7 +96,7 @@ func think() -> void:
 		return
 	_send_to_repair(s, all)
 	var fit := all.filter(func(u: Ent) -> bool: return not u.repair)
-	var tanks := fit.filter(func(u: Ent) -> bool: return u.type == "tank").size()
+	var tanks := fit.filter(func(u: Ent) -> bool: return u.lands()).size()
 	var power := 0.0
 	for u in fit:
 		power += 0.4 + 0.6 * u.hp / u.hp_max
@@ -285,9 +285,9 @@ func _send_in(s: Sim, at: Island, u: Ent) -> void:
 		if b.side != side and b.type == "tower" and b.dist_to(u) < near:
 			near = b.dist_to(u)
 			tower = b
-	if tower != null and (u.type == "tank" or at.depth(tower.x, tower.z) < 40.0):
+	if tower != null and (u.lands() or at.depth(tower.x, tower.z) < 40.0):
 		s.order([u], {"t": "attack", "target": tower.id})
-	elif u.type == "tank":
+	elif u.lands():
 		if at.depth(u.x, u.z) < 6.0:
 			var angle := u.id * 2.4
 			s.order([u], {"t": "move", "x": at.x + cos(angle) * 12.0, "z": at.z + sin(angle) * 12.0})

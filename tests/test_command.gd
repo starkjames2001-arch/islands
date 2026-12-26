@@ -30,7 +30,7 @@ func test_units_in_the_bay_launch_alone() -> void:
 	t.same(tank.next.size(), 1, "the order waits")
 	t.run(s, 3.0)
 	t.check(not tank.aboard and s.by_id.has(tank.id), "outside")
-	t.same(c.bay.size(), 2, "the others stay inside")
+	t.same(c.bay.size(), 3, "the others stay inside")
 	t.check(t.until(s, 150.0, func() -> bool: return at.owner == 0) > 0.0, "the island is ours")
 	t.run(s, 5.0)
 	t.same(tank.order.t, "idle", "the tank guards it")

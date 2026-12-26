@@ -451,7 +451,7 @@ func ent(id: int) -> Ent:
 	if e:
 		return e
 	for u in mine:
-		if u.id == id and u.hp > 0 and (aboard.has(id) or u.type == "tank"):
+		if u.id == id and u.hp > 0 and (aboard.has(id) or u.lands()):
 			return u
 	return null
 
@@ -508,6 +508,22 @@ static func _spec(e: Ent) -> Dictionary:
 	e.set_meta("spec", d)
 	e.set_meta("spec_kit", e.kit)
 	return d
+
+
+## The name for more than one: tanks, supply boats, soldiers.
+static func many(name: String, n: int) -> String:
+	return name if n == 1 or name.ends_with("s") else name + "s"
+
+
+## "3 tanks, 1 team of soldiers"
+static func force(units: Array[Ent]) -> String:
+	var teams := units.filter(func(u: Ent) -> bool: return u.type == "soldiers").size()
+	var out := PackedStringArray()
+	if units.size() > teams:
+		out.append("%d %s" % [units.size() - teams, many("tank", units.size() - teams)])
+	if teams > 0:
+		out.append("%d %s of soldiers" % [teams, many("team", teams)])
+	return ", ".join(out)
 
 
 static func title(e: Ent) -> String:
@@ -593,11 +609,11 @@ func come_back() -> void:
 		result(sim.command(0, list, c.x, c.z, c, false))
 
 
-## Tanks that can go now: those on board first, then those that do nothing.
+## Tanks and soldiers that can go now: those on board first, then those that do nothing.
 func free_tanks() -> Array[Ent]:
 	var out: Array[Ent] = []
 	for u in mine:
-		if u.type == "tank" and u.squad == "" and u.hand == null and (aboard.has(u.id) or u.order.get("t", "idle") in ["idle", "hold"]):
+		if u.lands() and u.squad == "" and u.hand == null and (aboard.has(u.id) or u.order.get("t", "idle") in ["idle", "hold"]):
 			out.append(u)
 	return out
 
@@ -605,13 +621,13 @@ func free_tanks() -> Array[Ent]:
 func send_tanks(i: Object) -> void:
 	var l := free_tanks()
 	if l.is_empty():
-		result("You have no free tanks. Build some in the hangar.")
+		result("You have no free tanks or soldiers. Build some in the hangar.")
 		return
 	sel.clear()
 	for u in l:
 		sel[u.id] = true
 	if command(i.x, i.z, null):
-		toast("%d %s for %s." % [l.size(), "tank" if l.size() == 1 else "tanks", i.name], "info", i)
+		toast("%s for %s." % [force(l), i.name], "info", i)
 
 
 func scout_it(i: Object) -> void:
@@ -701,7 +717,7 @@ func event(e: Dictionary) -> void:
 				toasts.several(Rules.UNITS[e.unit].name, "on board.", "info")
 		"dropped":
 			if e.get("side", 1) == 0:
-				toast("The lifter put a tank down.", "info", thing)
+				toast("The lifter put a unit down.", "info", thing)
 		"prize":
 			var i: Object = sim.island(e.island)
 			var p = i.get("prize")

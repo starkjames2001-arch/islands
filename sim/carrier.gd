@@ -360,7 +360,7 @@ static func _come_out(s: Sim, c: Ent, u: Ent, x: float, z: float, a: float) -> v
 ## Land on both sides: the unit starts on the nearest water.
 static func _leave_at_land(s: Sim, c: Ent, u: Ent) -> void:
 	var p := FlightRules.from_deck(c, -58.0, 0.0)
-	if u.type != "tank" and not s.nav.is_water(p[0], p[1]):
+	if not u.lands() and not s.nav.is_water(p[0], p[1]):
 		var free := s.nav.middle(s.nav.nearest_free(p[0], p[1]))
 		p = PackedFloat64Array([free.x, free.y])
 	_come_out(s, c, u, p[0], p[1], c.a + PI)
@@ -454,7 +454,7 @@ static func step_bay(s: Sim, c: Ent) -> void:
 	var across := side * 9.0
 	var at_x := c.x - ca * 50.0 - sa * across
 	var at_z := c.z - sa * 50.0 + ca * across
-	if u.type != "tank" and not s.nav.is_water(at_x, at_z):
+	if not u.lands() and not s.nav.is_water(at_x, at_z):
 		var free := s.nav.middle(s.nav.nearest_free(at_x, at_z))
 		at_x = free.x
 		at_z = free.y

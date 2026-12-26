@@ -719,7 +719,7 @@ func _lost(c: Vector2) -> void:
 
 ## The vehicles that the player can take, as a slim list at the left.
 func _vehicles(now: Variant) -> void:
-	var l: Array = ui.mine.filter(func(u): return u.type in ["tank", "gunboat", "scout", "striker"] and (u.deck or not ui.aboard.has(u.id)))
+	var l: Array = ui.mine.filter(func(u): return u.type in ["tank", "soldiers", "gunboat", "scout", "striker"] and (u.deck or not ui.aboard.has(u.id)))
 	if l.is_empty():
 		return
 	var at := l.find(now)

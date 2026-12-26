@@ -56,7 +56,7 @@ static func _search(s: Sim, gun: Ent, reach: float, at: Ent) -> Ent:
 			best = e
 	if (hits & Ent.LAND) != 0:
 		for e: Ent in s.foe_buildings(gun.side):
-			if e.hp <= 0.0 or e.type == "house" and gun.type == "tank": # tanks do not stop for houses without an order
+			if e.hp <= 0.0 or e.type == "house" and gun.lands(): # tanks do not stop for houses without an order
 				continue
 			var dx := e.x - x
 			var dz := e.z - z

@@ -4,7 +4,7 @@ extends Control
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
-const BUILD := ["tank", "gunboat", "scout", "striker", "lifter", "missile"]
+const BUILD := ["tank", "soldiers", "gunboat", "scout", "striker", "lifter", "missile"]
 
 var ui: Ui
 var left: PanelContainer
@@ -271,11 +271,11 @@ func _board(c: Ent) -> void:
 	K.clear(board_box)
 	if n.is_empty():
 		board_box.add_child(K.label("Nothing. New units stay here until you send them.", 16, T.MUTED))
-	for k in ["tank", "robots", "gunboat", "striker", "scout", "lifter"]:
+	for k in ["tank", "robots", "soldiers", "gunboat", "striker", "scout", "lifter"]:
 		if not n.has(k):
 			continue
 		var name: String = "Robot tank" if k == "robots" else Rules.UNITS[k].name
-		var l := K.label("%d %s%s" % [n[k], name, "s" if n[k] > 1 else ""], 17, T.TEXT, "num")
+		var l := K.label("%d %s" % [n[k], Ui.many(name, n[k])], 17, T.TEXT, "num")
 		var card: UiCard = K.grow(UiCard.make(K.row(9, [K.icon(k, 24), K.grow(K.col(-3, [l, K.label("Send them" if n[k] > 1 else "Send it", 16, T.TEAL, "medium")]))]), func(): _send(k), Vector2(10, 4)))
 		card.tooltip_text = "Opens the map with these units selected. Then right click a place"
 		board_box.add_child(card)

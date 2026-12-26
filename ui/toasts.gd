@@ -134,6 +134,8 @@ func several(name: String, what: String, kind: String, at: Variant = null) -> vo
 
 static func plural(name: String) -> String:
 	var w := name.to_lower()
+	if w == "soldiers":
+		return "teams of soldiers"
 	if w.ends_with("y") and w[-2] not in "aeiou":
 		return w.left(-1) + "ies"
 	return w + ("es" if w.ends_with("ch") or w.ends_with("s") else "s")

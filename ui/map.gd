@@ -396,7 +396,7 @@ func intent() -> Array:
 	for u in l:
 		air = air or u.type in ["scout", "striker"]
 		lift = lift or u.type == "lifter"
-		tank = tank or u.type == "tank"
+		tank = tank or u.lands()
 		ship = ship or u.type == "carrier"
 		all_ship = all_ship and u.type == "carrier"
 	if hover:
@@ -405,8 +405,8 @@ func intent() -> Array:
 				return ["Return to carrier", "home", T.TEAL]
 			if hover.type == "barge" and l.any(func(u: Ent) -> bool: return u.type == "gunboat"):
 				return ["Protect this supply boat", "shield", T.TEAL]
-			if lift and hover.type == "tank":
-				return ["Pick up the tank", "lifter", T.TEAL]
+			if lift and hover.lands():
+				return ["Pick up the %s" % Ui.title(hover).to_lower(), "lifter", T.TEAL]
 			if tank and hover.type == "trench":
 				return ["Take cover in the trench", "trench", T.TEAL]
 		elif ui.sim.shielded(hover):
@@ -418,7 +418,7 @@ func intent() -> Array:
 		if tank and i.known != 0:
 			return ["Take %s" % i.name, "take", T.ORANGE_HI]
 		if lift:
-			return ["Drop a tank on %s" % i.name, "lifter", T.ORANGE_HI]
+			return ["Land a unit on %s" % i.name, "lifter", T.ORANGE_HI]
 		if air:
 			return ["Fly to %s" % i.name, "move", T.TEAL]
 		if not tank:

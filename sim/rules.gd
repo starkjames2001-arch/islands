@@ -12,6 +12,7 @@ const MISSILES := 6
 
 const UNITS := {
 	"tank": {"name": "Tank", "steel": 6.0, "men": 3.0, "fuel": 3.0, "time": 9.0, "hp": 110.0, "speed": 14.0, "water": 11.0, "range": 42.0, "dmg": 12.0, "reload": 1.2, "r": 2.6, "sight": 120.0, "text": "Takes and holds islands. It can swim."},
+	"soldiers": {"name": "Soldiers", "steel": 3.0, "men": 6.0, "fuel": 1.0, "time": 7.0, "hp": 90.0, "speed": 7.0, "water": 13.0, "range": 34.0, "dmg": 7.0, "reload": 0.8, "r": 2.6, "sight": 100.0, "text": "Six people with a rubber boat. They land, find cover and take islands on foot."},
 	"gunboat": {"name": "Gunboat", "steel": 8.0, "men": 4.0, "fuel": 5.0, "time": 12.0, "hp": 150.0, "speed": 19.0, "range": 60.0, "dmg": 14.0, "reload": 1.1, "r": 4.0, "sight": 140.0, "text": "Protects supply boats and shells the coast."},
 	"barge": {"name": "Supply boat", "steel": 0.0, "men": 0.0, "fuel": 0.0, "time": 7.0, "hp": 100.0, "speed": 19.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 4.0, "cap": 20.0, "sight": 60.0, "text": "Carries goods from its island to your ship. It works alone."},
 	"scout": {"name": "Scout plane", "steel": 4.0, "men": 1.0, "fuel": 2.0, "time": 7.0, "hp": 40.0, "speed": 62.0, "range": 0.0, "dmg": 0.0, "reload": 1.0, "r": 3.0, "air": 95.0, "turn": 1.6, "sight": 240.0, "text": "Finds islands and enemies. Lands for fuel."},
@@ -23,6 +24,27 @@ const UNITS := {
 }
 
 const KITS := {
+	"soldiers": {
+		"rifles": {"name": "Rifles", "text": "Good against soldiers and robots. Weak against armour."},
+		"rockets": {
+			"name": "Rockets",
+			"range": 40.0,
+			"dmg": 25.0,
+			"reload": 4.0,
+			"only": "ground",
+			"text": "Good against tanks, boats and gun towers. Slow against soldiers.",
+			"vs": {"tank": 1.6, "gunboat": 1.4, "tower": 1.3, "flak": 1.3, "soldiers": 0.5, "robot": 0.6, "carrier": 0.5},
+		},
+		"charges": {
+			"name": "Charges",
+			"range": 10.0,
+			"dmg": 65.0,
+			"reload": 5.0,
+			"only": "ground",
+			"text": "Blow up gun towers and buildings. They must run very near.",
+			"vs": {"tower": 1.4, "flak": 1.4, "trench": 1.6, "carrier": 0.3, "soldiers": 0.8},
+		},
+	},
 	"tank": {
 		"cannon": {"name": "Cannon", "text": "Good against everything on the ground."},
 		"missile": {
@@ -39,7 +61,7 @@ const KITS := {
 			"dmg": 5.0,
 			"reload": 0.32,
 			"text": "Shoots down planes and missiles. Weak against armour.",
-			"vs": {"scout": 1.8, "striker": 1.8, "missile": 3.0, "tank": 0.6, "tower": 0.4, "carrier": 0.4},
+			"vs": {"scout": 1.8, "striker": 1.8, "missile": 3.0, "tank": 0.6, "soldiers": 1.6, "tower": 0.4, "carrier": 0.4},
 		},
 		"robots": {"name": "Robots", "range": 0.0, "dmg": 0.0, "text": "No gun. 4 robots walk to the command building and take the island. Gun towers that are left change to your side."},
 	},
@@ -60,7 +82,7 @@ const KITS := {
 			"dmg": 6.0,
 			"reload": 0.32,
 			"text": "Shoots down planes and missiles. Weak against armour.",
-			"vs": {"scout": 1.8, "striker": 1.8, "missile": 3.0, "tank": 0.6, "tower": 0.4, "carrier": 0.4},
+			"vs": {"scout": 1.8, "striker": 1.8, "missile": 3.0, "tank": 0.6, "soldiers": 1.6, "tower": 0.4, "carrier": 0.4},
 		},
 	},
 	"striker": {
@@ -73,7 +95,7 @@ const KITS := {
 			"ammo": 2.0,
 			"only": "ground",
 			"text": "2 bombs. The plane must fly over the target.",
-			"vs": {"tower": 1.2},
+			"vs": {"tower": 1.2, "soldiers": 1.3},
 		},
 		"torpedo": {
 			"name": "Torpedo",
@@ -168,11 +190,12 @@ const LAST_BATTLE := 1740.0 ## seconds. Then the shield fails and the enemy carr
 
 ## Damage of the standard weapons against some targets. A kit with its own "vs" does not use this table.
 const VERSUS := {
-	"tank": {"tower": 1.35, "carrier": 0.6, "scout": 0.5, "striker": 0.5},
+	"soldiers": {"soldiers": 1.3, "robot": 1.3, "tank": 0.5, "gunboat": 0.6, "tower": 0.6, "flak": 0.8, "pump": 0.6, "factory": 0.5, "carrier": 0.1, "striker": 0.5, "scout": 0.8},
+	"tank": {"tower": 1.35, "soldiers": 0.6, "carrier": 0.6, "scout": 0.5, "striker": 0.5},
 	"striker": {"tower": 0.9, "carrier": 0.7},
 	"carrier": {"scout": 0.4, "striker": 0.4},
-	"gunboat": {"barge": 1.3, "carrier": 0.7, "tower": 0.9, "scout": 1.2, "striker": 1.2},
-	"tower": {"tank": 0.9, "robot": 0.8},
+	"gunboat": {"barge": 1.3, "carrier": 0.7, "tower": 0.9, "soldiers": 0.8, "scout": 1.2, "striker": 1.2},
+	"tower": {"tank": 0.9, "robot": 0.8, "soldiers": 0.6},
 }
 
 ## The flight decks: the old cargo ship of the player, and the carrier of the enemy. Metres, x along the ship, y across it.

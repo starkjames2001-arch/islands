@@ -8,6 +8,7 @@ extends RefCounted
 const GUNS := {
 	"carrier": {"at": Vector3(37.0, 16.1, 0.0), "long": 12.4}, # the heavy gun of the player, see DECK_GUNS. Nobody points the gun of the enemy
 	"tank": {"at": Vector3(0.0, 2.8, 0.0), "long": 4.93},
+	"soldiers": {"at": Vector3(0.0, 1.4, 0.0), "long": 0.6},
 	"gunboat": {"at": Vector3(3.77, 2.755, 0.0), "long": 4.35},
 	"striker": {"at": Vector3.ZERO, "long": 2.7},
 }
@@ -20,6 +21,7 @@ const DECK_GUNS := {
 const SHAPES := {
 	"carrier": [AABB(Vector3(-51, -2, -12), Vector3(98, 14.5, 24)), AABB(Vector3(-14, 12, 4), Vector3(23, 18, 13))],
 	"tank": [AABB(Vector3(-3.5, -1, -2.4), Vector3(7, 5, 4.8))],
+	"soldiers": [AABB(Vector3(-2.6, -0.5, -2.2), Vector3(5.2, 3.1, 4.4))],
 	"gunboat": [AABB(Vector3(-9, -1, -2.6), Vector3(17.5, 7, 5.2))],
 	"barge": [AABB(Vector3(-7.6, -1, -3.4), Vector3(15.2, 6.5, 6.8))],
 	"scout": [AABB(Vector3(-3.2, -1.7, -4.5), Vector3(6.2, 3, 9))],

@@ -83,6 +83,8 @@ static func damage(s: Sim, e: Ent, from: Ent, dmg: float) -> float:
 ## How fast a tank drives on this island, 0.4 to 1.
 static func going(s: Sim, at: Island, u: Ent, a: float) -> float:
 	var k := IslandHeight.of(at).going(u.x, u.z, a)
+	if u.type == "soldiers": # people climb where a tank is slow
+		k = maxf(k, 0.8)
 	k *= SiteRules.crossing(at, u.side, u.x, u.z)
 	return minf(k, Nature.TIDE) if Nature.runs(s, "tide") and at.id == s.nature.island else k
 

@@ -8,7 +8,7 @@ const AMBER := Color("e8c25a")
 const GROUP := {"engineer": "Engineers", "gunner": "Gunners", "deck": "Deck crew", "pilot": "Pilots", "soldier": "Soldiers"}
 const SKILL := [["New", AMBER], ["Trained", T.MUTED], ["Skilled", T.TEAL], ["Expert", T.ORANGE_HI]]
 ## what each job is for
-const ROLE := {"engineer": "Repair, build and fight fires", "gunner": "Fire the guns of the ship", "deck": "Fuel and load the planes", "pilot": "Fly the planes", "soldier": "Go with robot tanks. Guard the ship"}
+const ROLE := {"engineer": "Repair, build and fight fires", "gunner": "Fire the guns of the ship", "deck": "Fuel and load the planes", "pilot": "Fly the planes", "soldier": "Lead teams on land, ride in robot tanks, guard the ship"}
 const WIDE := 262.0 ## one group
 const NOUN := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair": "repair system"}
 const DOES := {"watch": "On watch", "shoot": "Fires the guns", "fuel": "Fuels a plane", "arm": "Arms a plane", "ready": "Ready",
@@ -263,7 +263,7 @@ static func does(p: Person) -> String:
 		return "%s to the %s" % ["Runs" if p.run else "Goes", _place(p.goal)]
 	match p.task:
 		"unit":
-			return "In a plane" if p.job == "pilot" else "In a tank"
+			return "In a plane" if p.job == "pilot" else "On land with a team"
 		"swim":
 			return "Waits for a boat out there"
 		"saved":
