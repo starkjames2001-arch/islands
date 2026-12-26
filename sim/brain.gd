@@ -25,7 +25,9 @@ var _next_air := -1.0
 var _next_raid := 0.0
 var _line := "" ## id of the island whose supply boat it hunts
 var _line_n := 0 ## raids on this line
+var _raider := 0 ## id of the gunboat that hunts them. The leader does not get it
 var _next_job := 0.0
+var _front := "" ## id of the own island nearest to the other side
 var _dig_t := 0.0 ## no new trench or house before this time
 var _next_hunt := -1.0
 var _hunts := 0
@@ -181,7 +183,8 @@ func _build_bases(s: Sim, mine: Array[Island]) -> void:
 				break
 	if me.steel > 26.0:
 		for one in mine:
-			if _count(one, "tower") < (3 if one.job != "hold" else 5) and _gun_free(s, one) and one.pads.any(func(p: Dictionary) -> bool: return p.b == 0):
+			var most := 5 if one.job == "hold" and me.steel > 40.0 and (one.id == "kettle" or one.id == _front) else 3
+			if _count(one, "tower") < most and _gun_free(s, one) and one.pads.any(func(p: Dictionary) -> bool: return p.b == 0):
 				_build(s, one, "tower")
 				break
 	if me.steel > 45.0:
@@ -219,10 +222,13 @@ func _give_jobs(s: Sim, mine: Array[Island]) -> void:
 		if gap < near:
 			near = gap
 			front = one
+	_front = front.id if front != null else ""
 	if mine.size() >= HOLD_FROM and front.job != "hold" and s.set_job(side, front, "hold") == "":
 		_next_job = s.t + JOB_PAUSE
 		return
 	for one in mine: # an old front island. With many guns it stays strong
+		if one.id == "kettle" and side == 1: # the base always stays strong
+			continue
 		if one.job == "hold" and one.job_t <= 0.0 and (one != front or mine.size() < HOLD_FROM) and IsleRoles.guns(one) <= IsleRoles.GUNS.supply and s.set_job(side, one, "supply") == "":
 			_next_job = s.t + JOB_PAUSE
 			return
@@ -281,7 +287,7 @@ static func _has_in_queue(maker: Ent, type: String) -> bool:
 ## Gives units to the leader in waves.
 func _plan_ground(s: Sim) -> void:
 	var free: Array = s.own_units[side].filter(func(u: Ent) -> bool:
-		return not u.led and not u.guard and (u.type == "tank" or u.type == "gunboat"))
+		return not u.led and not u.guard and u.id != _raider and (u.type == "tank" or u.type == "gunboat"))
 	var neutral := s.islands.any(func(one: Island) -> bool: return one.owner == -1)
 	if s.t > (plan.grab if neutral else _next_wave):
 		var keep := 0 if neutral else 1
@@ -326,8 +332,8 @@ func _raid_barges(s: Sim) -> void:
 	if s.t <= _next_raid or s.t <= plan.first:
 		return
 	_next_raid = s.t + plan.wave * 0.7
-	var hunters: Array = s.own_units[side].filter(func(u: Ent) -> bool: return u.type == "gunboat" and not u.led and not u.guard)
-	if hunters.is_empty():
+	var hunter := _find_raider(s)
+	if hunter == null:
 		return
 	var line := s.island(_line) if _line != "" else null
 	if _line_n >= RAIDS or line == null or line.owner != 1 - side or not _open_line(s, line):
@@ -338,8 +344,26 @@ func _raid_barges(s: Sim) -> void:
 		return
 	_line_n += 1
 	var boat := SupplyRules.boat_of(s, line)
-	s.order([_nearest(hunters, boat)], {"t": "attack", "target": boat.id})
+	s.order([hunter], {"t": "attack", "target": boat.id})
 	s.say(1 - side, "Radio", "An enemy gunboat sails for the supply boat of %s." % line.name, boat, "warn")
+
+
+## The same gunboat as long as it lives. A new one comes from the group when the side has two or more.
+func _find_raider(s: Sim) -> Ent:
+	var old := s.ent(_raider) if _raider != 0 else null
+	if old != null and not old.led and not old.guard:
+		return old
+	_raider = 0
+	var boats: Array = s.own_units[side].filter(func(u: Ent) -> bool: return u.type == "gunboat" and not u.guard)
+	var free: Array = boats.filter(func(u: Ent) -> bool: return not u.led)
+	if free.is_empty() and boats.size() > 1 and leader.phase != "attack":
+		free = boats
+	if free.is_empty():
+		return null
+	var best := _nearest(free, s.carrier(side))
+	leader.take([best])
+	_raider = best.id
+	return best
 
 
 static func _open_line(s: Sim, at: Island) -> bool:
@@ -369,7 +393,7 @@ func _hunt_player(s: Sim, mine: Array[Island]) -> void:
 	var foe := s.carrier(0)
 	var army: Array = s.own_units[1].filter(func(u: Ent) -> bool:
 		var fights := u.type == "tank" and u.kit != "robots" or u.type == "gunboat"
-		return fights and not u.guard and (not u.led or leader.phase != "attack") and u.hp > u.hp_max * 0.6)
+		return fights and not u.guard and u.id != _raider and (not u.led or leader.phase != "attack") and u.hp > u.hp_max * 0.6)
 	var size := mini(22, plan.pack + _hunts * (3 if mine.size() > 7 else 1))
 	if army.size() < size + 1:
 		_next_hunt = s.t + 15.0
