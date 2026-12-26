@@ -56,7 +56,7 @@ func add(type: String, side: int, x: float, z: float, a := 0.0, kit := "", kind 
 
 func deck(type: String, side: int, spot: int, kit := "") -> Ent:
 	var c: Ent = sides[side].carrier
-	var s: Vector2 = (Models.SPOTS[spot] as Vector2).rotated(c.a)
+	var s: Vector2 = (Rules.deck(side).spots[spot] as Vector2).rotated(c.a)
 	var e := add(type, side, c.x + s.x, c.z + s.y, c.a, kit)
 	e.deck = true
 	return e

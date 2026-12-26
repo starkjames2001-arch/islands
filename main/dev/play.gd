@@ -170,6 +170,9 @@ func _play() -> void:
 	button(MOUSE_BUTTON_LEFT, true)
 	await war(1.5)
 	await shot("weapons_fire")
+	g.yaw = c.a + PI * 0.9
+	await war(4)
+	await shot("weapons_blocked")
 	button(MOUSE_BUTTON_LEFT, false)
 	# drive a tank
 	for u in g.sim.units:

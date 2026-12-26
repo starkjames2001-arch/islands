@@ -69,10 +69,11 @@ setup(sim), sync(alpha, dt)       # alpha: 0..1 between the last two steps. Ents
 event(e), ground_y(x, z) -> float (sea = -0.6), view_pos(id) -> Transform3D (what is drawn now), camera: Camera3D (set by Game, for the sea and the rain)
 set_hidden(id, bool)              # do not draw this Ent (the camera is in it)
 carrier_xf() -> Transform3D       # the player carrier, with the movement of the waves
+show_part(part, on)               # the ship of the player: "shell", "house", "dark", "dock", "hull". on = null: World decides
 night: float 0..1, shake: float (Game reads it)
 ```
 ## Bridge
-A child of the player carrier. Game sets `bridge.global_transform = world.carrier_xf()`. The room is on the island of the ship, origin of the floor at `Bridge.FLOOR`.
+A child of the player carrier. Game sets `bridge.global_transform = world.carrier_xf()`. The room is at the top of the house, origin of the floor at `Bridge.FLOOR`.
 ```
 STATIONS: Array[Dictionary] {id, name, text, key, eye: Transform3D (local camera place when you use it), ...}
 setup(sim), sync(dt, state)       # state: {rudder, gas, alarm, chart: Texture2D or null}

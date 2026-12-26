@@ -18,6 +18,8 @@ static func take(s: Sim, u: Ent) -> String:
 		return "This unit works alone."
 	if u.aboard:
 		return "This unit is still inside the carrier."
+	if u.ride != 0 and not u.flies:
+		return "It is at the door of the ship. Wait a moment."
 	if u.app == 2 and not u.deck:
 		return "It lands now. Wait until it is on the deck."
 	if u.hand == null:
@@ -62,7 +64,7 @@ static func _wants_live(u: Ent) -> bool:
 ## Starts or stops to move this thing in each picture, without a jump.
 static func _sync(s: Sim, u: Ent) -> void:
 	var want := _wants_live(u)
-	if want == u.live:
+	if want == u.live or u.ride != 0:
 		return
 	var alpha := s.alpha()
 	if want:
@@ -95,7 +97,7 @@ static func _sync(s: Sim, u: Ent) -> void:
 ## The aircraft on the deck move with the ship. While the ship is live, they are live too.
 static func _sync_deck(s: Sim, c: Ent) -> void:
 	for u: Ent in s.own_units[c.side]:
-		if not u.flies or not u.deck:
+		if not u.on_ship():
 			continue
 		if c.live:
 			_ride(c, u, s.alpha())
@@ -120,7 +122,7 @@ static func frame(s: Sim, dt: float) -> void:
 	for u: Ent in s.own_units[0]:
 		if u.hand == null and not u.live and u.type != "carrier":
 			continue
-		if u.flies and u.deck:
+		if u.on_ship():
 			continue
 		_sync(s, u)
 		if not u.live:
@@ -134,13 +136,13 @@ static func frame(s: Sim, dt: float) -> void:
 	ride_deck(s, clampf((s._since + dt) / Sim.DT, 0.0, 1.0))
 
 
-## The aircraft on the deck of a live carrier. alpha: how far the picture is between two steps.
+## The aircraft on the deck of a live carrier, and all that goes in and out. alpha: how far the picture is between two steps.
 static func ride_deck(s: Sim, alpha: float) -> void:
 	var c := s.carrier(0)
 	if not c.live:
 		return
 	for u: Ent in s.own_units[0]:
-		if u.flies and u.deck:
+		if u.on_ship():
 			_ride(c, u, alpha)
 
 

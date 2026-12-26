@@ -5,6 +5,10 @@ extends RefCounted
 const FLARES := 3
 const FLARE_LOAD := 35.0
 const EXIT_GAP := 0.7 ## seconds between two units that leave the bay
+const DOOR_TIME := 1.2 ## seconds until a side door is open
+const DOOR_OUT := 26.0 ## a unit that leaves by a side door is free at this distance from the middle of the ship
+const DOOR_IN := 9.5 ## a unit that comes in is inside here
+const RAMP_SPEED := 12.0
 const DOCK_REACH := 40.0 ## a unit this near can drive into the carrier
 const POWER_RATE := {
 	"engine": [0.15, 0.7, 1.0, 1.18, 1.35],
@@ -215,6 +219,7 @@ static func stow(c: Ent, u: Ent) -> void:
 	u.led = false
 	u.aboard = true
 	u.live = false
+	u.ride = 0
 	u.hand = null
 	c.bay.append(u)
 
@@ -243,12 +248,149 @@ static func send_out(c: Ent, u: Ent) -> void:
 		c.out.append(u)
 
 
+# ---------- the side doors ----------
+
+## A door: x along the ship, y = -1 left or 1 right. i: 0 to 3
+static func door(c: Ent, i: int) -> Vector2:
+	return Vector2(Rules.deck(c.side).doors[i % 2], -1.0 if i < 2 else 1.0)
+
+
+## The door for the next unit: left and right by turns, but only one with water in front of it. -1: land is on both sides.
+static func _pick_door(s: Sim, c: Ent) -> int:
+	c.out_fan = (c.out_fan + 1) % 4
+	for k in 4:
+		var i: int = [0, 2, 1, 3][(c.out_fan + k) % 4]
+		var at := door(c, i)
+		var free := true
+		for z: float in [16.0, DOOR_OUT, DOOR_OUT + 8.0]:
+			var p := FlightRules.from_deck(c, at.x, at.y * z)
+			free = free and s.nav.is_water(p[0], p[1])
+		if free:
+			return i
+	return -1
+
+
+## Lets the next unit out over the ramp of a side door.
+static func _step_doors(s: Sim, c: Ent) -> void:
+	if c.out.is_empty():
+		return
+	if c.gate < 0:
+		c.gate = _pick_door(s, c)
+		if c.gate < 0:
+			c.out_t = EXIT_GAP
+			_leave_at_land(s, c, c.out.pop_front())
+			return
+		if c.doors[c.gate] < s.t:
+			c.out_t = maxf(c.out_t, DOOR_TIME)
+	c.doors[c.gate] = s.t + 2.0
+	if c.out_t > 0.0:
+		return
+	c.out_t = EXIT_GAP
+	var u: Ent = c.out.pop_front()
+	var at := door(c, c.gate)
+	u.ride = c.gate + 1
+	c.gate = -1
+	var p := FlightRules.from_deck(c, at.x, at.y * DOOR_IN)
+	_come_out(s, c, u, p[0], p[1], c.a + at.y * PI / 2.0)
+	FlightRules.join_ship(c, u)
+	u.sp = 3.0
+
+
+static func _come_out(s: Sim, c: Ent, u: Ent, x: float, z: float, a: float) -> void:
+	u.x = clampf(x, 3.0, Rules.MAP_W - 3.0)
+	u.z = clampf(z, 3.0, Rules.MAP_H - 3.0)
+	u.a = a
+	u.ta = a
+	u.hurt = -99.0
+	u.aboard = false
+	u.snapshot()
+	s.join(u)
+	s.emit("launch", {"id": u.id, "side": c.side})
+
+
+## Land on both sides: the unit starts on the nearest water.
+static func _leave_at_land(s: Sim, c: Ent, u: Ent) -> void:
+	var p := FlightRules.from_deck(c, -58.0, 0.0)
+	if u.type != "tank" and not s.nav.is_water(p[0], p[1]):
+		var free := s.nav.middle(s.nav.nearest_free(p[0], p[1]))
+		p = PackedFloat64Array([free.x, free.y])
+	_come_out(s, c, u, p[0], p[1], c.a + PI)
+	u.stand_down()
+
+
+## Starts the way into the ship.
+static func come_in(s: Sim, c: Ent, u: Ent) -> void:
+	FlightRules.join_ship(c, u)
+	var doors: Array = Rules.deck(c.side).doors
+	var near := 0 if absf(u.lx - doors[0]) < absf(u.lx - doors[1]) else 1
+	u.ride = -1 - near - (0 if u.lz < 0.0 else 2)
+	u.live = false
+	u.clear_path()
+	step_ride(s, c, u)
+
+
+## Over the ramp. The unit moves with the ship.
+static func step_ride(s: Sim, c: Ent, u: Ent) -> void:
+	var i := absi(u.ride) - 1
+	var at := door(c, i)
+	var out := u.lz * at.y # metres from the middle of the ship to this side
+	if u.live:
+		u.a = c.a + u.la
+	if u.ride < 0 and u.order.t != "board": # a new order: turn back
+		u.ride = -u.ride
+	if u.ride > 0 or out < DOOR_OUT:
+		c.doors[i] = maxf(c.doors[i], s.t + 1.5)
+	var goal := Vector2(at.x, at.y * (DOOR_OUT + 2.0))
+	if u.ride < 0 and absf(u.lx - at.x) < 1.0:
+		goal.y = 0.0
+	var way := goal - Vector2(u.lx, u.lz)
+	u.sp = move_toward(u.sp, RAMP_SPEED, 12.0 * Sim.DT)
+	u.v = u.sp
+	var by := way.limit_length(u.sp * Sim.DT)
+	u.lx += by.x
+	u.lz += by.y
+	u.la = Rules.turn_to(u.la, way.angle(), 4.0 * Sim.DT)
+	var p := FlightRules.from_deck(c, u.lx, u.lz)
+	u.x = p[0]
+	u.z = p[1]
+	u.a = c.a + u.la
+	u.ta = u.a
+	out = u.lz * at.y
+	if u.ride > 0 and out >= DOOR_OUT:
+		_set_free(s, c, u, i)
+	elif u.ride < 0 and out <= DOOR_IN:
+		if to_bay(s, u):
+			s.emit("aboard", {"side": u.side, "unit": u.type})
+		else:
+			s.say(u.side, "", "The carrier is full.", c, "warn")
+			u.stand_down()
+			u.ride = i + 1
+
+
+## The unit is on the water: it goes a little away, so that the next one has room.
+static func _set_free(s: Sim, c: Ent, u: Ent, i: int) -> void:
+	u.ride = 0
+	u.live = false
+	if u.order.t != "idle":
+		return
+	var at := door(c, i)
+	var fan := DOOR_OUT + 8.0 + (u.id % 5) * 8.0
+	var p := FlightRules.from_deck(c, at.x - 6.0 + (u.id % 3) * 6.0, at.y * fan)
+	if u.type != "barge":
+		var orders := u.next # the player gave them while the unit was still inside
+		s.order([u], {"t": "go", "x": p[0], "z": p[1]})
+		u.next = orders
+
+
 ## Repairs the units inside, and lets the next one out behind the ship.
 static func step_bay(s: Sim, c: Ent) -> void:
 	for u in c.bay:
 		u.hp = minf(u.hp_max, u.hp + 9.0 * Sim.DT)
 		IslandRules.refill(u)
 	c.out_t -= Sim.DT
+	if not Rules.deck(c.side).doors.is_empty():
+		_step_doors(s, c)
+		return
 	if c.out.is_empty() or c.out_t > 0.0:
 		return
 	c.out_t = EXIT_GAP

@@ -73,7 +73,7 @@ static func _launch(s: Sim, c: Ent) -> Ent:
 	m.z = c.z
 	m.a = c.a
 	m.ta = c.a
-	m.alt = Rules.DECK_ALT
+	m.alt = Rules.deck(c.side).alt
 	m.hp = Rules.UNITS.missile.hp
 	m.hp_max = m.hp
 	m.r = 2.0

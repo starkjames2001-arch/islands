@@ -595,8 +595,8 @@ func _camera(dt: float) -> void:
 		smooth = 60.0
 		_map_camera(dt)
 	elif mode == "hangar" or mode == "pause" and _paused_mode == "hangar":
-		var eye := ship * Vector3(-78, 44, -58)
-		cam.global_transform = Transform3D(Basis(), eye).looking_at(ship * Vector3(-4, 8, 0))
+		var eye := ship * Vector3(66, 50, -78)
+		cam.global_transform = Transform3D(Basis(), eye).looking_at(ship * Vector3(-6, 10, 0))
 		want_fov = 46.0
 	elif mode == "title" or mode == "end":
 		_show_camera(ship)
@@ -621,8 +621,8 @@ func _camera(dt: float) -> void:
 
 
 func _show_camera(ship: Transform3D) -> void:
-	var a := 2.35 + sin(world.time * 0.035) * 0.5 - ship.basis.get_euler().y
-	cam.global_position = ship.origin + Vector3(cos(a) * 118, 27, sin(a) * 118)
+	var a := 0.75 + sin(world.time * 0.035) * 0.4 - ship.basis.get_euler().y
+	cam.global_position = ship.origin + Vector3(cos(a) * 120, 25, sin(a) * 120)
 	cam.look_at(ship.origin + Vector3(0, 15, 0))
 	cam.rotate_object_local(Vector3.UP, 0.2) # the ship is right of the menu
 

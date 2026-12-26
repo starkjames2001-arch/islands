@@ -106,6 +106,8 @@ static func fire_by_hand(s: Sim, u: Ent) -> void:
 		return
 	if u.type == "carrier" and CarrierRules.rate(u, "guns") <= 0.0:
 		return
+	if u.type == "carrier" and AimRules.no_shot(s, u):
+		return
 	if d.ammo > 0.0:
 		u.ammo -= 1.0
 	u.cd = d.reload * (0.9 + s.rnd() * 0.2)

@@ -98,12 +98,13 @@ func test_helm() -> void:
 	var s: Sim = t.quiet()
 	var c := s.carrier(0)
 	var scout: Ent = s.units.filter(func(u: Ent) -> bool: return u.type == "scout" and u.side == 0)[0]
+	var home: Vector2 = Rules.deck(0).spots[scout.spot]
 	_play(s, c, 0.5)
 	c.helm = {"gas": 1.0, "rudder": 0.4}
 	var out := [0.0]
 	var fastest := _play(s, c, 20.0, func(_place: Vector3, _dt: float) -> void:
 		var local := FlightRules.to_local(c, scout.x, scout.z)
-		out[0] = maxf(out[0], Rules.dist(local[0], local[1], -20.0, -11.5)))
+		out[0] = maxf(out[0], Rules.dist(local[0], local[1], home.x, home.y)))
 	t.check(c.live, "live")
 	t.near(c.sp, 17.0, 0.5, "full speed")
 	t.check(fastest < 18.0, "no jump: %.1f" % fastest)
@@ -160,7 +161,7 @@ func test_fly_by_hand() -> void:
 	t.check(u.hand == null, "the player let go")
 	t.check(_play(s, u, 0.5) < 75.0, "no jump")
 	t.check(t.until(s, 90.0, func() -> bool: return u.deck) > 0.0, "it lands")
-	t.near(u.alt, Rules.DECK_ALT, 3.0, "on the deck")
+	t.near(u.alt, Rules.deck(0).alt, 3.0, "on the deck")
 
 
 func test_low_fuel_takes_control_away() -> void:
@@ -250,8 +251,8 @@ func test_aim_all_around() -> void:
 	var s := _gun_ship()
 	var c := s.carrier(0)
 	var worst := 0.0
-	for far: float in [60.0, 150.0]:
-		for deg: float in [0.0, 45.0, 90.0, 135.0, 180.0, -90.0]:
+	for far: float in [60.0, 120.0]:
+		for deg: float in [0.0, 30.0, 45.0, 90.0, 110.0, -45.0, -90.0, -110.0]:
 			var a := c.a + deg_to_rad(deg)
 			var from := AimRules.pivot(s, c)
 			var p := Vector3(from.x + cos(a) * far, 0.0, from.z + sin(a) * far)
@@ -261,8 +262,26 @@ func test_aim_all_around() -> void:
 	print("  largest miss: %.3f m" % worst)
 
 
+func test_no_fire_into_own_ship() -> void:
+	var s := _gun_ship()
+	var c := s.carrier(0)
+	for deg: float in [150.0, 165.0, 180.0, -165.0, -150.0]:
+		var a := c.a + deg_to_rad(deg)
+		var from := AimRules.pivot(s, c)
+		c.hand.point = Vector3(from.x + cos(a) * 130.0, 0.0, from.z + sin(a) * 130.0)
+		c.hand.fire = false
+		t.run(s, 4.0)
+		t.check(AimRules.landing(s, c).blocked, "%d degrees: the ship is in the way" % deg)
+		c.hand.fire = true
+		s.events.clear()
+		t.run(s, 1.0)
+		t.check(s.events.all(func(e: Dictionary) -> bool: return e.type != "impact" and e.get("from", 0) != c.id), "%d degrees: it does not fire" % deg)
+	var ahead := Vector3(c.x + cos(c.a) * 200.0, 0.0, c.z + sin(c.a) * 200.0)
+	t.check(_off(_fire_at(s, c, ahead), ahead) < 1.0, "to the front it fires again")
+
+
 func test_aim_near_and_far() -> void:
-	var s := _gun_ship(PI / 2.0)
+	var s := _gun_ship(0.0)
 	var c := s.carrier(0)
 	var from := AimRules.pivot(s, c)
 	var near := Vector3(from.x + 30.0, 0.0, from.z)
@@ -346,7 +365,7 @@ func test_pointed_enemy_is_hit() -> void:
 
 
 func test_out_of_reach() -> void:
-	var s := _gun_ship(PI / 2.0)
+	var s := _gun_ship(0.0)
 	var c := s.carrier(0)
 	var from := AimRules.pivot(s, c)
 	c.hand.point = Vector3(from.x + 600.0, 0.0, from.z - 367.0)

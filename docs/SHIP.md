@@ -28,3 +28,13 @@ They leave through the large doors in both sides of the dock (x -22 and x 2), ov
 `ShipInside` (Node3D, in ship coordinates): `setup(sim)`, `sync(dt, state)`, `rooms_near(p: Vector3)`: it shows only the rooms that the player can see.
 `ShipWalk` (pure): `move(p: Vector3, by: Vector2) -> Vector3`: floors, walls, stairs, things in the way. No physics engine: the ship moves, the plan does not.
 `ShipPeople` (Node3D, in ship coordinates): `setup(sim)`, `sync(dt, eye: Transform3D)`, `facing(eye) -> Person or null`, `talk(person) -> String`.
+
+## The outside
+`CargoShip` (world/cargo_ship.gd) is the model of side 0. The enemy has the old carrier (`Models._carrier`).
+- All numbers of a flight deck are in `Rules.deck(side)`: height, lane, run, lift, places, side doors.
+- Parts that the world can show or hide (`World.show_part`): "shell" = outside of the bridge, "house" = walls of the floors below it, "hull" = all the rest, "dark" = black doorways for a look from far away, "dock" = what an open side door shows from outside. "dark" and "dock" are off while the camera is on the ship.
+- The lamps of the main deck light only things on render layer 2 (`layers = 3`), so that no light gets into the rooms.
+- Hull and house are thin and only look to the outside. The test `test_model_leaves_the_rooms_free` checks that nothing goes through a room.
+- `CargoShip.blocks("main" / "flight" / "bow")` = where people cannot walk. The stairs through the flight deck have a rail on three sides, open to z = +3.
+- Side doors: x -22 and 2, 8.4 m wide, y 2.5 to 7.4. `Ent.doors[i] > sim.t` = open. `Ent.ride` = a unit on the ramp, or an aircraft that goes straight up or down.
+- The deck gun turns 117 degrees to each side. Behind that `AimRules.no_shot` stops it: "Blocked by the ship".

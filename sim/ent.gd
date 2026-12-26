@@ -60,6 +60,7 @@ var spot := -1
 var slung: Ent = null ## the tank under a lifter
 var flies := false ## it is an aircraft
 var plane := false ## it is an aircraft that needs the runway
+var ride := 0 ## it moves with the ship but does not stand on it. Aircraft: 1 = goes straight up or down. Tanks and boats: 1 to 4 = leave by this door, -1 to -4 = come in
 var lx := 0.0 ## place on the deck: along the ship and across it, in metres. la: heading against the ship
 var lz := 0.0
 var la := 0.0
@@ -100,6 +101,8 @@ var eel_load := 0.0 ## seconds since the loading of the next torpedo began. 0 = 
 var eel_wait := 0.0 ## seconds until the next tube can fire
 var gun_load := 0.0 ## seconds until the deck gun can fire at a far target again
 var hold := false ## no take-offs
+var doors: Array[float] = [0.0, 0.0, 0.0, 0.0] ## the side doors stay open until this time: left back, left front, right back, right front
+var gate := -1 ## the door for the next unit that leaves
 var busy := 0 ## id of the aircraft that uses the runway
 
 # missile and torpedo
@@ -190,6 +193,11 @@ func clear_path() -> void:
 	best = INF
 
 
+## Its place is lx, lz on the ship, and not a place in the world.
+func on_ship() -> bool:
+	return flies and deck or ride != 0
+
+
 ## No order, and this place is its post.
 func stand_down() -> void:
 	order = {"t": "idle"}
@@ -220,7 +228,7 @@ func snapshot() -> void:
 	pa = a
 	pta = ta
 	palt = alt
-	if deck:
+	if on_ship():
 		plx = lx
 		plz = lz
 		pla = la

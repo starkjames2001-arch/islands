@@ -7,6 +7,9 @@ const BOAT_REACH := 45.0 ## gun towers further from the coast than this are not 
 
 
 static func step(s: Sim, u: Ent) -> void:
+	if u.ride != 0:
+		CarrierRules.step_ride(s, s.carrier(u.side), u)
+		return
 	if u.hand != null:
 		HandRules.step_ground(s, u)
 		return
@@ -36,6 +39,9 @@ static func _repair(s: Sim, u: Ent) -> void:
 ## Back into the carrier.
 static func _step_board(s: Sim, u: Ent) -> void:
 	var c := s.carrier(u.side)
+	if u.dist_to(c) < CarrierRules.DOCK_REACH and not Rules.deck(c.side).doors.is_empty() and c.bay.size() < Rules.BAY:
+		CarrierRules.come_in(s, c, u)
+		return
 	if u.dist_to(c) < CarrierRules.DOCK_REACH:
 		if CarrierRules.to_bay(s, u):
 			s.emit("aboard", {"side": u.side, "unit": u.type})
@@ -321,7 +327,7 @@ static func _unload(s: Sim, u: Ent, c: Ent) -> void:
 static func spread(s: Sim) -> void:
 	_spread_units(s)
 	for u in s.units:
-		if u.flies or u.type == "robot" or u.live:
+		if u.flies or u.type == "robot" or u.live or u.ride != 0:
 			continue
 		push_out(s, u, 1.0)
 
@@ -330,7 +336,7 @@ static func _spread_units(s: Sim) -> void:
 	var list: Array[Ent] = []
 	var xs := PackedFloat64Array()
 	for u in s.units:
-		if not u.flies:
+		if not u.flies and u.ride == 0:
 			list.append(u)
 			xs.append(u.x)
 	var n := list.size()

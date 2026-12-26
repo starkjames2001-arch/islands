@@ -13,17 +13,17 @@ func test_cycle() -> void:
 	c.z = 850.0
 	var u := s.add_unit("striker", 0, 0.0, 0.0, 0.0)
 	FlightRules.to_deck(s, u)
-	t.same(u.alt, Rules.DECK_ALT, "on the deck")
+	t.same(u.alt, Rules.deck(0).alt, "on the deck")
 	var tower := at.buildings[0]
 	t.same(s.command(0, [u], tower.x, tower.z, tower), "", "attack")
 	t.check(t.until(s, 25.0, func() -> bool: return not u.deck) > 0.0, "take-off")
-	t.near(u.alt, Rules.DECK_ALT, 1.5, "it leaves the deck at its height")
+	t.near(u.alt, Rules.deck(0).alt, 1.5, "it leaves the deck at its height")
 	t.run(s, 5.0)
 	t.near(u.alt, Rules.CRUISE_ALT, 6.0, "cruise")
 	t.check(t.until(s, 40.0, func() -> bool: return u.ammo < 1.0) > 0.0, "it fires all rockets")
 	t.check(tower.hp < tower.hp_max, "the tower is hit")
 	t.check(t.until(s, 90.0, func() -> bool: return u.deck) > 0.0, "it lands")
-	t.near(u.alt, Rules.DECK_ALT, 2.5, "at the height of the deck")
+	t.near(u.alt, Rules.deck(0).alt, 2.5, "at the height of the deck")
 	t.check(t.until(s, 30.0, func() -> bool: return u.deck and u.ammo >= 4.0) > 0.0, "new rockets")
 
 

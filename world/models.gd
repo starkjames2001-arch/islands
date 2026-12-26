@@ -1,7 +1,7 @@
 class_name Models
 extends RefCounted
 ## All 3D models, made from simple blocks. There are no model files. Models point to +x. Sizes are metres.
-## A model: {body, gun, gun_at, muzzle, gun_y, spin: [{mesh, at, axis, speed}], shell, scale}
+## A model: {body, gun, gun_at, muzzle, gun_y, spin: [{mesh, at, axis, speed}], shell, scale} and more for the ships
 ##   gun_at: middle of the turret. muzzle: from there to the end of the barrel. gun_y: height of the barrel above the base.
 ##   shell: carrier only, the outside of the bridge. Hide it while the camera is inside.
 
@@ -17,14 +17,14 @@ const WHITE := 0xe4e6e2
 const YELLOW := 0xd9a93a
 const GLASS := 0x1c2a33
 const WARM := 0xffd79a
+const MESHES := ["body", "gun", "shell", "house", "dark", "dock", "gate", "ramp"]
 const MARK := [ORANGE, 0xb02a24, 0xd0b440]
 
-## Deck of the carrier, in metres: height, runway line, start of the runway, lift, places for aircraft
+## Deck of the enemy carrier, in metres. The ship of the player is in cargo_ship.gd. All numbers: Rules.deck()
 const DECK_Y := 12.48
 const LANE := -2.0
 const START := -36.0
 const LIFT := Vector2(-28, -6)
-const SPOTS := [Vector2(-20, -11.5), Vector2(-11, -11.5), Vector2(-2, -11.5), Vector2(7, -11.5), Vector2(-23, 8.2), Vector2(-33, 8.2)]
 ## How far the middle of an aircraft is above the deck
 const GEAR := {"scout": 1.7, "striker": 1.72, "lifter": 2.42}
 
@@ -52,7 +52,7 @@ static func get_model(type: String, side := 0, kit := "") -> Dictionary:
 			"lifter": m = _lifter(side)
 			"barge": m = _barge(side)
 			"cargo": m = _cargo()
-			"carrier": m = _carrier(side)
+			"carrier": m = CargoShip.model() if side == 0 else _carrier(side)
 			"tower": m = _tower(side)
 			"flak": m = _flak(side)
 			"pump": m = _pump(side, kit)
@@ -73,13 +73,20 @@ static func get_model(type: String, side := 0, kit := "") -> Dictionary:
 static func node(type: String, side := 0, kit := "") -> Node3D:
 	var m := get_model(type, side, kit)
 	var n := Node3D.new()
-	for k in ["body", "gun", "shell"]:
+	for k: String in ["body", "gun", "shell", "house", "dark"]:
 		if m.has(k):
 			var i := MeshInstance3D.new()
 			i.mesh = m[k]
 			i.material_override = material()
 			if k == "gun":
 				i.position = m.gun_at
+			n.add_child(i)
+	if m.has("gate"):
+		for j in 4:
+			var i := MeshInstance3D.new()
+			i.mesh = m.gate
+			i.material_override = material()
+			i.transform = CargoShip.gate_xf(j, 0.0)
 			n.add_child(i)
 	for s in m.get("spin", []):
 		var i := MeshInstance3D.new()
@@ -92,7 +99,7 @@ static func node(type: String, side := 0, kit := "") -> Node3D:
 
 static func _pack(m: Dictionary) -> Dictionary: # Kits to meshes, all numbers in metres
 	var s: float = m.get("scale", 1.0)
-	for k in ["body", "gun", "shell"]:
+	for k: String in MESHES:
 		if m.has(k):
 			m[k] = (m[k] as Kit).mesh(s)
 	if m.has("gun_at"):
@@ -751,8 +758,8 @@ static func _carrier(side: int) -> Dictionary:
 		k.mark(c.x - 3.6, c.x + 3.6, c.y - 0.12, c.y + 0.12, y3, 0x5a6268)
 		k.mark(c.x - 0.12, c.x + 0.12, c.y - 3.2, c.y + 3.2, y3, 0x5a6268)
 	# places for aircraft: corners, a line for the nose wheel, tie-down points
-	for i in SPOTS.size():
-		var s: Vector2 = SPOTS[i]
+	for i in (Rules.deck(1).spots as Array).size():
+		var s: Vector2 = Rules.deck(1).spots[i]
 		var w := 3.6 if s.y < 0 else 3.9
 		k.mark(s.x - 3.4, s.x + 3.4, s.y - 0.1, s.y + 0.1, y2, YELLOW)
 		k.mark(s.x + 2.2, s.x + 2.45, s.y - 1.1, s.y + 1.1, y2, YELLOW)
@@ -946,7 +953,9 @@ static func _carrier(side: int) -> Dictionary:
 	r2.box(0.35, 0.35, 3.4, 0, 0, 0, WHITE, 0, 0, 0.08)
 	r2.cyl(0.2, 0.25, 0.4, 0, -0.4, 0, DARK, 6)
 	return {"body": k, "shell": b, "gun": t, "gun_at": Vector3(31.2, D, 0), "muzzle": 12.5, "gun_y": 15.1 - 0.12, "scale": 1.0,
-		"spin": [{"mesh": r, "at": Vector3(-2.7, 32.5, 10.3), "axis": Vector3.UP, "speed": 1.5}, {"mesh": r2, "at": Vector3(3.4, 26.6, 10.3), "axis": Vector3.UP, "speed": 3.6}]}
+		"spin": [{"mesh": r, "at": Vector3(-2.7, 32.5, 10.3), "axis": Vector3.UP, "speed": 1.5}, {"mesh": r2, "at": Vector3(3.4, 26.6, 10.3), "axis": Vector3.UP, "speed": 3.6}],
+		"small_guns": [Vector3(23.5, 14.3, 10.9), Vector3(-38.8, 14.3, 10.1), Vector3(-39.8, 14.3, -9.9)], "launcher": Vector3(12.7, 14.2, 10.9), "flares": Vector3(-3, 27, 10), "funnel": Vector3(-12.5, 31, 10),
+		"fires": {"engine": Vector3(-34, 13, 0), "radar": Vector3(-3, 27, 10), "guns": Vector3(31, 13, 0)}, "burns": Vector3(-22, 13, -6)}
 
 
 ## Lights on the runway of the carrier: [x, z, colour, size, place in the running row (0 = always on)]

@@ -198,22 +198,35 @@ class Ship:
 		var o := Vector2.ZERO
 		var water := 196.0 * k
 		draw_rect(Rect2(0, water, size.x, 1), Color(T.TEAL, 0.5))
-		var hull := [36, 120, 1004, 120, 1030, 112, 966, 218, 92, 218, 56, 196]
-		draw_colored_polygon(_pts(hull, o, k), Color("2a3840"))
-		draw_colored_polygon(_pts([44, 172, 998, 172, 966, 218, 92, 218, 56, 196], o, k), Color("222e35"))
-		draw_colored_polygon(_pts([24, 108, 1034, 108, 1030, 120, 36, 120], o, k), Color("4a5b64")) # flight deck
-		draw_rect(Rect2(Vector2(36, 120) * k, Vector2(972, 4) * k), T.ORANGE)
-		draw_colored_polygon(_pts([590, 108, 590, 74, 620, 74, 620, 52, 716, 52, 730, 74, 750, 74, 750, 108], o, k), Color("36464f"))
-		draw_rect(Rect2(Vector2(626, 59) * k, Vector2(88, 9) * k), Color("0c1215"))
-		draw_colored_polygon(_pts([654, 52, 660, 14, 666, 14, 672, 52], o, k), Color("4a5b64"))
-		draw_colored_polygon(_pts([900, 108, 906, 92, 944, 92, 950, 108], o, k), Color("36464f")) # deck gun
-		draw_rect(Rect2(Vector2(938, 95) * k, Vector2(52, 5) * k), Color("4a5b64"))
-		draw_rect(Rect2(Vector2(26, 200) * k, Vector2(8, 32) * k), Color("4a5b64")) # propeller
-		draw_rect(Rect2(Vector2(34, 212) * k, Vector2(60, 5) * k), Color("36464f"))
+		var steel := Color("36464f")
+		var light := Color("4a5b64")
+		draw_colored_polygon(_pts([36, 143, 777, 143, 777, 128, 1022, 122, 966, 222, 60, 222, 44, 196], o, k), Color("2a3840"))
+		draw_colored_polygon(_pts([42, 180, 990, 180, 966, 222, 60, 222, 44, 196], o, k), Color("222e35"))
+		draw_rect(Rect2(Vector2(36, 143) * k, Vector2(741, 4) * k), T.ORANGE)
+		for x: float in [262, 390, 516, 642]: # posts and containers under the flight deck
+			draw_rect(Rect2(Vector2(x, 112) * k, Vector2(6, 31) * k), steel)
+			draw_rect(Rect2(Vector2(x + 24, 124) * k, Vector2(76, 19) * k), Color("26333a"))
+		draw_colored_polygon(_pts([241, 105, 845, 105, 838, 113, 241, 113], o, k), light)
+		draw_colored_polygon(_pts([46, 143, 46, 78, 241, 78, 241, 143], o, k), steel) # house, bridge, funnel, mast
+		draw_colored_polygon(_pts([104, 78, 104, 58, 274, 58, 266, 78], o, k), light)
+		draw_rect(Rect2(Vector2(150, 63) * k, Vector2(116, 9) * k), Color("0c1215"))
+		draw_colored_polygon(_pts([52, 78, 48, 26, 86, 26, 96, 78], o, k), light)
+		draw_rect(Rect2(Vector2(49, 38) * k, Vector2(40, 10) * k), T.ORANGE)
+		draw_colored_polygon(_pts([166, 58, 171, 4, 175, 4, 180, 58], o, k), light)
+		for y: float in [90, 104, 126]:
+			for x in range(62, 236, 26):
+				draw_rect(Rect2(Vector2(x, y) * k, Vector2(10, 6) * k), Color("0c1215"))
+		for c: Array in [[368, 550], [757, 580]]: # cranes
+			draw_rect(Rect2(Vector2(c[0] - 9, 66) * k, Vector2(18, 78) * k), steel)
+			draw_line(Vector2(c[0], 68) * k, Vector2(c[1], 38) * k, steel, 4 * k)
+		draw_colored_polygon(_pts([866, 125, 872, 107, 916, 107, 924, 125], o, k), steel) # deck gun
+		draw_rect(Rect2(Vector2(918, 112) * k, Vector2(100, 5) * k), light)
+		draw_rect(Rect2(Vector2(22, 200) * k, Vector2(8, 28) * k), light) # propeller
+		draw_rect(Rect2(Vector2(30, 212) * k, Vector2(34, 5) * k), steel)
 		# decks and frames, thin lines
 		for x in range(140, 960, 82):
-			draw_line(Vector2(x, 124) * k, Vector2(x, 216) * k, Color(1, 1, 1, 0.035), 1)
-		var place := {"engine": Vector2(120, 172), "repair": Vector2(385, 160), "radar": Vector2(663, 24), "guns": Vector2(920, 86)}
+			draw_line(Vector2(x, 147) * k, Vector2(x, 216) * k, Color(1, 1, 1, 0.035), 1)
+		var place := {"engine": Vector2(120, 172), "repair": Vector2(385, 160), "radar": Vector2(173, 28), "guns": Vector2(893, 92)}
 		for i in KEYS.size():
 			var key: String = KEYS[i]
 			var y: Dictionary = sys[key]
@@ -221,9 +234,10 @@ class Ship:
 			var c := T.DANGER if y.out else UiKit.hp_color(y.hp / 100.0) if y.hp < 99 else T.TEAL
 			var x := (size.x + 20) / 4 * i + 10 # the first icon of the column below
 			var r := Rect2(p - Vector2(22, 22), Vector2(44, 44))
-			draw_line(Vector2(p.x, r.end.y), Vector2(p.x, size.y - 14), Color(c, 0.55), 1.5)
-			draw_line(Vector2(p.x, size.y - 14), Vector2(x, size.y - 14), Color(c, 0.55), 1.5)
-			draw_line(Vector2(x, size.y - 14), Vector2(x, size.y), Color(c, 0.55), 1.5)
+			var way := PackedVector2Array([p, Vector2(p.x, size.y - 14), Vector2(x, size.y - 14), Vector2(x, size.y)])
+			if key == "radar": # its column is far away: over the ship and down
+				way = PackedVector2Array([p, Vector2(x, p.y), Vector2(x, size.y)])
+			draw_polyline(way, Color(c, 0.55), 1.5)
 			draw_rect(r, T.BG)
 			draw_rect(r, c, false, 2)
 			UiDraw.icon(self, p, ICON[key], 26, c if y.power > 0 else T.FAINT)

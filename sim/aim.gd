@@ -6,7 +6,7 @@ extends RefCounted
 ## at: the middle of the turret (along the ship, height of the barrel, across). long: from there to the end of the barrel.
 ## The same numbers as the models of the world. A test compares them.
 const GUNS := {
-	"carrier": {"at": Vector3(31.2, 14.98, 0.0), "long": 12.5},
+	"carrier": {"at": Vector3(37.0, 14.5, 0.0), "long": 12.0}, # the ship of the player. Nobody points the gun of the enemy
 	"tank": {"at": Vector3(0.0, 2.8, 0.0), "long": 4.93},
 	"gunboat": {"at": Vector3(3.77, 2.755, 0.0), "long": 4.35},
 	"striker": {"at": Vector3.ZERO, "long": 2.7},
@@ -27,6 +27,13 @@ const SHAPES := {
 	"pump": [AABB(Vector3(-6, -3, -6), Vector3(12, 13, 12))],
 	"factory": [AABB(Vector3(-7, -3, -7), Vector3(14, 13, 14))],
 }
+## The ship of the player, for its own deck gun: flight deck with all below it, front part, house, bridge, funnel, two cranes with their arms.
+const OWN_SHIP := [
+	AABB(Vector3(-52, -2, -12), Vector3(76, 11.6, 24)), AABB(Vector3(-31, 9, -15), Vector3(53, 6.6, 30)), AABB(Vector3(22, 12, -11.5), Vector3(9, 3.6, 23)),
+	AABB(Vector3(-51, 9, -11.2), Vector3(20.2, 12.4, 22.4)), AABB(Vector3(-45, 21, -7), Vector3(17, 6, 14)), AABB(Vector3(-50.5, 21, -4), Vector3(6, 11, 8)),
+	AABB(Vector3(-20, 8, -18.2), Vector3(4, 18, 3.6)), AABB(Vector3(-17, 24, -18.4), Vector3(17, 6.5, 1.6)),
+	AABB(Vector3(20, 8, 14.6), Vector3(4, 18, 3.6)), AABB(Vector3(5, 24, 16.8), Vector3(16, 6.5, 1.6)),
+]
 const OLD_HOUSE := [AABB(Vector3(-3, -2, -3), Vector3(6, 6.5, 6))]
 const COMMAND := [AABB(Vector3(-4.2, -2, -4.2), Vector3(8.4, 9.5, 8.4))]
 const BLAST := {"carrier": 8.0, "bomb": 10.0, "missile": 6.0, "rocket": 5.0, "torpedo": 5.0, "aa": 1.5} ## by kit or type. Others: 3.5
@@ -247,13 +254,42 @@ static func _into(boxes: Array, p: Vector3) -> Vector3:
 	return best
 
 
-## Where a shell comes down if the gun fires now: {at, e, too_far, air}. e: the enemy that it hits, or null.
+## Does the own ship stand in the way of the deck gun?
+static func is_blocked(u: Ent, shot: Dictionary) -> bool:
+	if u.type != "carrier" or u.side != 0:
+		return false
+	var foot := Vector3(u.x, 0.0, u.z)
+	var gun: Dictionary = GUNS.carrier
+	var last: Vector3 = gun.at
+	var way: float = (shot.a as Vector3).distance_to(shot.b)
+	for i in 41: # the ship is about 100 m long
+		var p := _local(_on_way(shot, minf(1.0, i * PART / maxf(way, 1.0))), foot, u.a)
+		if _entry(OWN_SHIP, last, p, 0.2) <= 1.0:
+			return true
+		last = p
+	return false
+
+
+## The deck gun does not fire: the ship is in the way now, or before the place under the crosshair.
+static func no_shot(s: Sim, u: Ent) -> bool:
+	if is_blocked(u, shell(s, u)):
+		return true
+	if u.type != "carrier" or u.hand == null:
+		return false
+	var now := u.ta
+	u.ta = heading(s, u)
+	var out := is_blocked(u, shell(s, u))
+	u.ta = now
+	return out
+
+
+## Where a shell comes down if the gun fires now: {at, e, too_far, air, blocked}. e: the enemy that it hits, or null.
 static func landing(s: Sim, u: Ent) -> Dictionary:
 	var shot := shell(s, u)
 	var hit := _trace(s, shot, 0.0, 1.0, 0.0, true)
 	if hit.is_empty() and not shot.fuse:
 		hit = _trace(s, shot, 1.0, 1.4, 0.0, true)
-	return {"at": hit.get("at", shot.b), "e": hit.get("e"), "too_far": shot.too_far, "air": hit.is_empty() and shot.fuse}
+	return {"at": hit.get("at", shot.b), "e": hit.get("e"), "too_far": shot.too_far, "air": hit.is_empty() and shot.fuse, "blocked": no_shot(s, u)}
 
 
 # ---------- fire ----------

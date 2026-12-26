@@ -154,11 +154,17 @@ const VERSUS := {
 	"tower": {"tank": 0.9, "robot": 0.8},
 }
 
-## Places for aircraft on the deck: x along the ship, y across the ship. More aircraft wait below the deck.
-const DECK_SPOTS: Array[Vector2] = [Vector2(-20, -11.5), Vector2(-11, -11.5), Vector2(-2, -11.5), Vector2(7, -11.5), Vector2(-23, 8.2), Vector2(-33, 8.2)]
-const DECK_LIFT := Vector2(-28, -6)
-const DECK_LANE := -2.0 ## the middle of the runway
-const DECK_ALT := 12.5 ## height of an aircraft that stands on the deck
+## The flight decks: the old cargo ship of the player, and the carrier of the enemy. Metres, x along the ship, y across it.
+## y: height of the deck. alt: height of an aircraft that stands on it. lane: the middle of the runway. start, end: of the run.
+## spots: places for aircraft. More aircraft wait below the deck, and come up on the lift.
+## short: a short run to the front, and a landing straight down at touch, because the house closes the back.
+## doors: places along the ship of the large doors, the same on both sides. Empty: units leave at the stern.
+const DECKS: Array[Dictionary] = [
+	{"y": 15.5, "alt": 15.5, "lane": 4.0, "start": -26.0, "end": 19.5, "lift": Vector2(-18, -9), "short": true, "touch": -4.0, "doors": [-22.0, 2.0],
+		"spots": [Vector2(19.9, -8.6), Vector2(10.4, -9.4), Vector2(0.9, -8.6), Vector2(-8.6, -9.4), Vector2(-26.6, -8.2)]},
+	{"y": 12.48, "alt": 12.5, "lane": -2.0, "start": -36.0, "end": 12.0, "lift": Vector2(-28, -6), "short": false, "touch": -40.0, "doors": [],
+		"spots": [Vector2(-20, -11.5), Vector2(-11, -11.5), Vector2(-2, -11.5), Vector2(7, -11.5), Vector2(-23, 8.2), Vector2(-33, 8.2)]},
+]
 const CRUISE_ALT := 34.0
 const HAND_ALT_MIN := 12.0
 const HAND_ALT_MAX := 120.0
@@ -170,6 +176,10 @@ const WEATHER := {
 	"storm": {"name": "Storm", "sight": 0.7, "wind": 1.0, "cover": 1.0, "grey": 1.0, "dark": 1.0, "rain": 1.0, "haze": 0.5, "wave": 1.0, "fog": 6714494.0},
 	"fog": {"name": "Fog", "sight": 0.6, "wind": 0.1, "cover": 0.6, "grey": 1.0, "dark": 0.3, "rain": 0.0, "haze": 0.29, "wave": 0.0, "fog": 11121591.0},
 }
+
+
+static func deck(side: int) -> Dictionary:
+	return DECKS[side]
 
 
 static func dist(ax: float, az: float, bx: float, bz: float) -> float:

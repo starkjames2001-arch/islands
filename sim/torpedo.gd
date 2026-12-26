@@ -27,8 +27,8 @@ const CREW := {
 }
 const HEARING := 460.0 ## a carrier hears another one from this distance
 const FLEE_POINTS: Array[Vector2] = [Vector2(2280, 800), Vector2(2200, 180), Vector2(2250, 1430), Vector2(1420, 1450), Vector2(1300, 120)]
-## Places of the systems along the ship, in metres. Stern, middle and bow.
-const PART_PLACES := {"engine": -34.0, "radar": -3.0, "guns": 31.0}
+## Places of the systems along the ship, in metres. Stern, middle and bow. For the ship of the player and of the enemy.
+const PART_PLACES: Array[Dictionary] = [{"engine": -37.0, "radar": -3.0, "guns": 37.0}, {"engine": -34.0, "radar": -3.0, "guns": 31.0}]
 
 
 static func fire(s: Sim, side: int, a: float) -> String:
@@ -84,7 +84,7 @@ static func touches(u: Ent, x: float, z: float) -> bool:
 	if u.type != "carrier":
 		return u.dist_xz(x, z) < u.r + 3.0
 	var local := FlightRules.to_local(u, x, z)
-	return absf(local[0]) < 49.0 and absf(local[1]) < 12.0
+	return absf(local[0]) < (52.0 if u.side == 0 else 49.0) and absf(local[1]) < 12.0
 
 
 # ---------- parts of a carrier ----------
@@ -93,9 +93,10 @@ static func touches(u: Ent, x: float, z: float) -> bool:
 static func part_at(from: Ent, e: Ent, angle: float) -> String:
 	var best := "radar"
 	var near := 9.0
-	for key: String in PART_PLACES:
-		var x: float = e.x + cos(e.a) * PART_PLACES[key]
-		var z: float = e.z + sin(e.a) * PART_PLACES[key]
+	var places := PART_PLACES[e.side]
+	for key: String in places:
+		var x: float = e.x + cos(e.a) * places[key]
+		var z: float = e.z + sin(e.a) * places[key]
 		var off := absf(Rules.turn_diff(angle, atan2(z - from.z, x - from.x)))
 		if off < near - 1e-6:
 			near = off
@@ -112,8 +113,9 @@ static func hit_part(s: Sim, e: Ent, dmg: float, from: Ent, at = null) -> bool:
 		key = part_at(from, e, from.ta)
 	else: # the part next to the place of the hit
 		var along := FlightRules.to_local(e, at.x, at.z)[0]
-		for name: String in PART_PLACES:
-			if key == "" or absf(PART_PLACES[name] - along) < absf(PART_PLACES[key] - along):
+		var places := PART_PLACES[e.side]
+		for name: String in places:
+			if key == "" or absf(places[name] - along) < absf(places[key] - along):
 				key = name
 	hurt_part(s, e, key, dmg * 0.3)
 	e.sys[key].hit_t = s.t

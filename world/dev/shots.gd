@@ -6,7 +6,7 @@ var w := World.new()
 var s := MockSim.new()
 var cam := Camera3D.new()
 var out := "/tmp/shots"
-const VIEWS := ["carrier", "far", "bow", "island", "battle", "night", "storm", "map", "dusk", "deck", "models", "build", "sink", "fog", "fx", "inside"]
+const VIEWS := ["carrier", "far", "bow", "island", "battle", "night", "storm", "map", "dusk", "deck", "models", "build", "sink", "fog", "fx", "inside", "side", "back", "stern", "front", "top", "flight_eye", "flight_eye2", "runway_eye", "main_eye", "main_eye2", "bow_eye", "house_eye", "dock", "dock_near", "landing", "title", "sunk"]
 
 
 func _ready() -> void:
@@ -28,10 +28,13 @@ func _ready() -> void:
 	print("setup ", Time.get_ticks_msec() - t0, " ms")
 	for v: String in list:
 		_view(v)
-		for i in 45: # let the effects and the wakes live a little
+		for i in (90 if v == "sunk" else 45): # let the effects and the wakes live a little
 			s.step()
 			if v == "battle" and i > 20:
 				_fight(i)
+			_ride(v, i)
+			if v == "sunk" and i == 5:
+				w.event({"type": "dead", "id": s.sides[0].carrier.id, "x": 0, "z": 0, "unit": "carrier", "side": 0, "big": true})
 			if v == "sink" and i == 5:
 				w.event({"type": "dead", "id": s.sides[1].carrier.id, "x": 0, "z": 0, "unit": "carrier", "side": 1, "big": true})
 			if v == "fx" and i > 38:
@@ -109,6 +112,44 @@ func _fight(i: int) -> void:
 		w.event({"type": "splash", "x": h.x - 90 + i, "z": h.z + 70, "hits": 0})
 
 
+## Units on the way in and out of the ship.
+func _ride(v: String, i: int) -> void:
+	var c: Ent = s.sides[0].carrier
+	if v == "dock" or v == "dock_near":
+		c.doors[2] = s.t + 1.0
+		c.doors[3] = s.t + 1.0
+	if i == 0:
+		for u: Ent in _guests:
+			s.units.erase(u)
+			s.by_id.erase(u.id)
+		_guests.clear()
+		match v:
+			"dock", "dock_near":
+				_guests = [_guest("tank", -22, 13.6, PI / 2, "cannon"), _guest("gunboat", 2, 15.0, PI / 2, "cannon"), _guest("tank", -22, 26, PI / 2, "robots")]
+			"landing":
+				_guests = [_guest("striker", -4, 4, 0, "rocket"), _guest("lifter", 18, -4, 0, "")]
+	for u: Ent in _guests:
+		var p := Vector2(u.lx, u.lz).rotated(c.a)
+		u.x = c.x + p.x
+		u.z = c.z + p.y
+		u.a = c.a + u.la
+		s.old(u)
+
+
+var _guests: Array = []
+
+
+func _guest(type: String, x: float, z: float, a: float, kit: String) -> Ent:
+	var u := s.add(type, 0, 0, 0, 0, kit)
+	u.lx = x
+	u.lz = z
+	u.la = a
+	u.ride = 1
+	u.plane = type == "striker"
+	u.alt = 22.0 if type == "striker" else 28.0
+	return u
+
+
 func _view(v: String) -> void:
 	w._hidden.clear()
 	s.sky = {"storm": "storm", "fog": "fog", "dusk": "cloud"}.get(v, "clear")
@@ -128,12 +169,28 @@ func _place(v: String) -> void:
 			for e: Ent in s.units:
 				w.set_hidden(e.id, not e.deck and e.type != "carrier")
 			w.set_hidden(s.missiles[0].id, true)
-		"inside": look.call(c * Vector3(3, 23.3, 10.4), c * Vector3(60, 14, 2))
+		"inside": look.call(c * Vector3(-32, 23.1, 0), c * Vector3(40, 14, 0))
+		"side": look.call(c * Vector3(-4, 14, 92), c * Vector3(-2, 12, 0))
+		"back": look.call(c * Vector3(-94, 22, 34), c * Vector3(-20, 14, 0))
+		"stern": look.call(c * Vector3(-84, 40, -44), c * Vector3(-24, 14, 0))
+		"front": look.call(c * Vector3(92, 26, 48), c * Vector3(6, 11, 0))
+		"top": look.call(c * Vector3(-1, 96, 1), c * Vector3(0, 12, 0))
+		"flight_eye": look.call(c * Vector3(26, 17.2, 7), c * Vector3(-30, 18, 0)) # eyes of somebody who walks
+		"flight_eye2": look.call(c * Vector3(-14, 17.2, 10.6), c * Vector3(20, 16, -4))
+		"runway_eye": look.call(c * Vector3(-29.5, 17.2, 6), c * Vector3(20, 15.6, 2))
+		"main_eye": look.call(c * Vector3(-29, 11.2, 0.4), c * Vector3(10, 10.6, 0.6))
+		"main_eye2": look.call(c * Vector3(17, 11.2, -1.4), c * Vector3(-14, 10.8, 5))
+		"bow_eye": look.call(c * Vector3(26.4, 13.8, 6.8), c * Vector3(46, 13, -1))
+		"house_eye": look.call(c * Vector3(-20, 11.2, -1.0), c * Vector3(-31, 11.0, 1.5))
+		"dock": look.call(c * Vector3(-2, 9, 46), c * Vector3(-10, 6, 6))
+		"dock_near": look.call(c * Vector3(14, 3, 26), c * Vector3(0, 5, 8))
+		"landing": look.call(c * Vector3(20, 25, 34), c * Vector3(-6, 20, 2))
+		"title": look.call(c * Vector3(84, 15, -58), c * Vector3(0, 13, 0))
 		"fx": look.call(Vector3(h.x - 70, 30, h.z - 20), Vector3(h.x - 20, 6, h.z + 8))
 		"night": look.call(c * Vector3(-92, 36, -58), c * Vector3(0, 10, 0))
 		"far": look.call(c * Vector3(-190, 62, -120), c * Vector3(60, 6, 10))
 		"bow": look.call(c * Vector3(74, 5, 30), c * Vector3(10, 13, 0))
-		"deck": look.call(c * Vector3(-44, 24, -21), c * Vector3(-4, 12, 0))
+		"deck": look.call(c * Vector3(-27, 28, 15), c * Vector3(6, 14, -3))
 		"storm": look.call(c * Vector3(-120, 26, 66), c * Vector3(20, 12, 0))
 		"fog": look.call(c * Vector3(-110, 30, -50), c * Vector3(20, 12, 0))
 		"dusk": look.call(c * Vector3(105, 22, 62), c * Vector3(0, 12, 0))
@@ -142,6 +199,7 @@ func _place(v: String) -> void:
 		"build":
 			var p: Dictionary = s.island("cinder").pads[4]
 			look.call(Vector3(p.x + 40, 34, p.z + 10), Vector3(p.x, 9, p.z))
+		"sunk": look.call(Vector3(s.sides[0].carrier.x + 100, 40, s.sides[0].carrier.z + 70), Vector3(s.sides[0].carrier.x, 8, s.sides[0].carrier.z))
 		"map": look.call(Vector3(640, 900, 1010), Vector3(640, 0, 660))
 		"sink":
 			look.call(Vector3(2215 - 130, 34, 800 + 100), Vector3(2215, 10, 800))

@@ -3,7 +3,7 @@ extends Node3D
 ## The room on the carrier where the player stands. x to the bow, z to the right, the floor is y = 0.
 ## Room shape: room.gd. Pictures on the screens: screens.gd.
 
-const FLOOR := Vector3(-1, 21.6, 10.4) ## the place of the floor on the ship
+const FLOOR := Vector3(-36.5, 21.4, 0) ## the place of the floor on the ship
 const EYE := 1.7 ## height of the eyes of the player
 const START := Vector2(-5.2, 2.6) ## good first place, near the door
 const REACH := 3.2

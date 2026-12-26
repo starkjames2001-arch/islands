@@ -338,7 +338,8 @@ func _aim(c: Vector2, u: Ent, t: Ent) -> void:
 	var hit := AimRules.landing(ui.sim, u)
 	var far: bool = hit.too_far
 	var at: Vector3 = hit.at
-	var ring := T.MUTED if far else T.ORANGE_HI
+	var blocked: bool = hit.blocked
+	var ring := T.MUTED if far or blocked else T.ORANGE_HI
 	if not hit.air:
 		var eye: Camera3D = ui.view.get("camera")
 		var r := AimRules.blast(u.type, u.kit)
@@ -356,8 +357,10 @@ func _aim(c: Vector2, u: Ent, t: Ent) -> void:
 		if line.size() > 1:
 			draw_polyline(line, Color(0, 0, 0, 0.45), 5, true)
 			draw_polyline(line, ring, 2.5, true)
-	_cross(c, T.MUTED if far else T.DANGER if t else T.TEXT)
-	if far and t == null and not hit.air and u.type == "carrier":
+	_cross(c, T.MUTED if far or blocked else T.DANGER if t else T.TEXT)
+	if blocked:
+		D.chip(self, c + Vector2(0, 62), "Blocked by the ship", "", T.ORANGE_HI, 17, T.PANEL_SOFT)
+	elif far and t == null and not hit.air and u.type == "carrier":
 		D.chip(self, c + Vector2(0, 62), "Too far. The gun reaches %d m" % roundi(AimRules.reach(u)), "", T.MUTED, 17, T.PANEL_SOFT)
 	# the barrel
 	var off := Rules.turn_diff(u.ta, AimRules.heading(ui.sim, u))

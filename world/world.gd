@@ -5,11 +5,11 @@ extends Node3D
 
 signal thunder(volume: float) ## a clap of thunder is heard now
 
-const AFLOAT := {"carrier": [47.5, 9.4], "gunboat": [8.7, 2.6], "barge": [7.6, 3.1]} ## half length and width on the water
+const AFLOAT := {"carrier": [47.5, 9.4], "carrier0": [50.0, 11.0], "gunboat": [8.7, 2.6], "barge": [7.6, 3.1]} ## half length and width on the water
 const AIR := ["scout", "striker", "lifter"]
 const FLAG := [Color("e07b2a"), Color("a3211d"), Color("e6e6df")]
-const PARTS := {"engine": -34.0, "radar": -3.0, "guns": 31.0} ## the parts of a carrier along the ship
-const ROOM := AABB(Vector3(-9.4, 21.0, 4.0), Vector3(17.5, 4.0, 12.8)) ## the bridge room in the carrier
+const ROOM := AABB(Vector3(-44.8, 21.0, -6.2), Vector3(16.8, 4.0, 12.4)) ## the bridge room in the carrier
+const HULL := AABB(Vector3(-51.0, -3.0, -15.5), Vector3(103.0, 28.0, 31.0)) ## where somebody can walk
 
 var sim: Variant ## Sim
 var camera: Camera3D
@@ -22,6 +22,7 @@ var calm := false: ## less flashing
 		sky.calm = v
 var bridge_open := -1 ## -1: the outside of the bridge is hidden while the camera is in the room. 0 or 1: never or always hidden
 var quality := 1
+var parts := {} ## parts of the ship of the player that the game shows or hides: see show_part()
 var isles := {} ## id -> IslandMesh
 var sea := Sea.new()
 var sky := SkyLight.new()
@@ -51,6 +52,12 @@ class View:
 	var body: MeshInstance3D
 	var gun: MeshInstance3D
 	var shell: MeshInstance3D
+	var house: MeshInstance3D
+	var dark: MeshInstance3D
+	var dock: MeshInstance3D
+	var gates: Array[MeshInstance3D] = []
+	var ramps: Array[MeshInstance3D] = []
+	var open := [0.0, 0.0, 0.0, 0.0] ## how far each side door is open
 	var cargo: MeshInstance3D
 	var sling: Node3D
 	var lamps: MultiMeshInstance3D
@@ -205,6 +212,15 @@ func set_hidden(id: int, on: bool) -> void:
 		v.n.visible = v.seen and not on
 
 
+## Shows or hides a part of the ship of the player: "shell" (outside of the bridge), "house" (the floors below it), "dark" (black doorways),
+## "dock" (what a look through an open side door shows), "hull". on = null: the world decides again.
+func show_part(part: String, on: Variant) -> void:
+	if on == null:
+		parts.erase(part)
+	else:
+		parts[part] = on
+
+
 ## 0 = fast, 1 = normal, 2 = beautiful
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
@@ -261,7 +277,7 @@ func sync(alpha: float, dt: float) -> void:
 		var v := _view(e)
 		_unit(v, e, alpha, dt)
 		if v.n.visible and not v.land and AFLOAT.has(e.type):
-			var h: Array = AFLOAT[e.type]
+			var h := _size(e)
 			ships.append([e.id, v.x, v.z, v.a, absf(e.sp) if e.sp else e.v, h[0], h[1]])
 			_foam(v, e.v)
 		elif v.n.visible and e.type == "tank" and not v.land:
@@ -288,7 +304,7 @@ func sync(alpha: float, dt: float) -> void:
 	for v in _wrecks:
 		_sink(v, dt)
 		if AFLOAT.has(v.e.type) and v.gone < 8.0:
-			var h: Array = AFLOAT[v.e.type]
+			var h := _size(v)
 			ships.append([v.id, v.x, v.z, v.a, 3.0, h[0], h[1] * 1.3])
 	_wrecks = _wrecks.filter(func(v: View) -> bool:
 		if v.done:
@@ -308,8 +324,14 @@ func sync(alpha: float, dt: float) -> void:
 	var inside := false
 	var me: View = _views.get(sim.sides[0].carrier.id) if sim.sides[0].carrier else null
 	if me:
-		inside = ROOM.grow(0.4).has_point(me.n.transform.affine_inverse() * cam)
-		me.shell.visible = not (inside if bridge_open < 0 else bridge_open == 1)
+		var at := me.n.transform.affine_inverse() * cam
+		inside = ROOM.grow(0.4).has_point(at)
+		var walks := HULL.has_point(at)
+		me.shell.visible = parts.get("shell", not (inside if bridge_open < 0 else bridge_open == 1))
+		me.house.visible = parts.get("house", true)
+		me.body.visible = parts.get("hull", true)
+		me.dark.visible = parts.get("dark", not walks)
+		me.dock.visible = parts.get("dock", not walks and me.open.max() > 0.0)
 	sky.frame(dt, sim.t, w, cam, inside)
 	night = sky.night
 	var now := sky.now
@@ -338,6 +360,12 @@ func sync(alpha: float, dt: float) -> void:
 	sky.sun.directional_shadow_split_1 = 0.22
 
 
+## Half length and width on the water. e: an Ent or a View
+func _size(e: Variant) -> Array:
+	var type: String = e.e.type if e is View else e.type
+	return AFLOAT["carrier0" if type == "carrier" and e.side == 0 else type]
+
+
 func _drop(v: View) -> void:
 	v.n.queue_free()
 	if v.foam:
@@ -346,7 +374,7 @@ func _drop(v: View) -> void:
 
 func _foam(v: View, speed: float) -> void:
 	if not v.foam:
-		var h: Array = AFLOAT.get(v.e.type, [3.4, 2.1])
+		var h: Array = _size(v) if AFLOAT.has(v.e.type) else [3.4, 2.1]
 		v.foam = sea.hull(h[0], h[1])
 		_root.add_child(v.foam)
 	v.foam.visible = true
@@ -379,6 +407,14 @@ func _view(e: Variant) -> View:
 	v.body = _part(v.n, v.m.body)
 	if v.m.has("shell"):
 		v.shell = _part(v.n, v.m.shell)
+	for k: String in ["house", "dark", "dock"]:
+		if v.m.has(k):
+			v.set(k, _part(v.n, v.m[k]))
+	if v.m.has("gate"):
+		for i in 4:
+			v.gates.append(_part(v.n, v.m.gate))
+			v.ramps.append(_part(v.gates[i], v.m.ramp))
+			_gate(v, i)
 	if v.m.has("gun"):
 		v.gun = _part(v.n, v.m.gun, v.m.gun_at)
 	for s: Dictionary in v.m.get("spin", []):
@@ -394,19 +430,23 @@ func _view(e: Variant) -> View:
 			for b: float in [-1.0, 1.0]:
 				k.beam(Vector3(0, 5.4, 0), Vector3(a * 1.8, 2.0, b * 1.2), 0.1, 0x14191d)
 		_part(v.sling, k.mesh())
-	var l := _lamp_type(e.type)
+	var l := _lamp_type("carrier0" if e.type == "carrier" and e.side == 0 else e.type)
 	if l:
 		v.lamps = _lamp_node(l)
 		v.n.add_child(v.lamps)
 	if e.type == "carrier" and e.side == 0: # work lights on the deck at night
-		for p: Array in [[Vector3(-3, 24, 1), 46.0], [Vector3(24, 22, -3), 34.0], [Vector3(-50, 5, 0), 20.0]]:
+		for p: Array in [[Vector3(-19, 24, 3), 36.0], [Vector3(12, 24, 2), 36.0], [Vector3(33, 18, -3), 22.0], [Vector3(-20, 11.9, 0), 21.0], [Vector3(8, 11.9, 0), 21.0]]:
 			var o := OmniLight3D.new()
 			o.position = p[0]
 			o.omni_range = p[1]
 			o.light_color = Color(1.0, 0.80, 0.55)
 			o.omni_attenuation = 0.9
 			o.add_to_group("deck_light")
+			if p[0].y < 13.0: # only the ship itself (layer 2), or the light would go through the floors into the rooms
+				o.light_cull_mask = 2
 			v.n.add_child(o)
+		for part: MeshInstance3D in [v.body, v.house]:
+			part.layers = 3
 	v.size = {"carrier": 3.0, "tank": 1.0, "robot": 0.6, "scout": 0.8, "striker": 0.9}.get(e.type, 1.3)
 	_root.add_child(v.n)
 	_views[e.id] = v
@@ -437,6 +477,15 @@ func _unit(v: View, e: Variant, alpha: float, dt: float) -> void:
 		_fly(v, e, alpha, dt, show)
 		return
 	v.n.visible = show
+	if e.ride and sim.sides[e.side].carrier:
+		_over_ramp(v, e, dt)
+		return
+	if e.type == "carrier" and not v.gates.is_empty():
+		for i in 4:
+			var want := 1.0 if e.doors[i] > sim.t else 0.0
+			if v.open[i] != want:
+				v.open[i] = move_toward(v.open[i], want, dt / 1.2 if dt > 0 else 1.0)
+				_gate(v, i)
 	if not v.seen: # nothing more to do for a unit that nobody sees
 		v.y = NAN
 		return
@@ -488,8 +537,9 @@ func _unit(v: View, e: Variant, alpha: float, dt: float) -> void:
 	if e.type == "carrier" and e.side == 0:
 		for o in v.n.get_children():
 			if o is OmniLight3D:
-				o.light_energy = night * 3.0
-				o.visible = night > 0.03 and quality > 0
+				var under: bool = o.light_cull_mask == 2 # under the flight deck they shine by day too, when somebody is near
+				o.light_energy = maxf(night * 3.0, 1.5) if under else night * 3.0
+				o.visible = quality > 0 and (night > 0.03 or under and camera and not ROOM.has_point(v.n.transform.affine_inverse() * camera.global_position) and camera.global_position.distance_squared_to(v.n.position) < 14400.0)
 	if dt <= 0 or not show:
 		return
 	if v.land and e.v > 1 and _every(v, dt * e.v * 0.3):
@@ -506,6 +556,40 @@ func _unit(v: View, e: Variant, alpha: float, dt: float) -> void:
 		_carrier_fire(v, e, dt)
 
 
+func _gate(v: View, i: int) -> void: # the door comes down first, then the ramp slides out
+	var k: float = v.open[i]
+	v.gates[i].transform = CargoShip.gate_xf(i, smoothstep(0.0, 0.8, k))
+	v.ramps[i].transform = CargoShip.ramp_xf(smoothstep(0.6, 1.0, k))
+
+
+## A tank or boat on the ramp of a side door. A boat is drawn smaller in the ship, or its mast would go through the deck.
+func _over_ramp(v: View, e: Variant, dt: float) -> void:
+	var c: View = _views.get(sim.sides[e.side].carrier.id)
+	if not c or not v.seen:
+		return
+	var d := Vector2(v.x - c.x, v.z - c.z).rotated(-c.a)
+	var out := absf(d.y)
+	var boat: bool = e.type != "tank"
+	var k := smoothstep(17.0, 22.0, out) # 1: it swims
+	var small := lerpf(0.5, 1.0, smoothstep(11.0, 23.0, out)) if boat else 1.0
+	var y := (c.n.transform * Vector3(d.x, maxf(CargoShip.ramp_y(out), -1.0) + (1.3 * small if boat else 0.0), d.y)).y
+	var tilt := -atan(CargoShip.ramp_y(2.0) - CargoShip.ramp_y(3.0)) if out < 11.0 else -0.4 * smoothstep(11.0, 14.0, out) * (1.0 - smoothstep(15.0, 20.0, out))
+	if (d.y > 0) != (sin(v.a - c.a) > 0): # it comes in, nose first
+		tilt = -tilt
+	v.y = lerpf(y, sea.wave(v.x, v.z) * 0.8 - (0.0 if boat else 0.9), k)
+	v.tilt = Vector2.ZERO
+	v.at = Vector2(1e9, 0)
+	v.land = false
+	v.n.transform = Transform3D((Basis(Vector3.UP, -v.a) * Basis(Vector3(0, 0, 1), tilt)).scaled_local(Vector3.ONE * small), Vector3(v.x, v.y, v.z))
+	if v.gun:
+		v.ta = v.a
+		_gun(v, dt)
+	if v.cargo:
+		v.cargo.visible = e.load > 1
+	if dt > 0 and k > 0.0 and k < 1.0 and _every(v, dt * 14.0): # it splashes into the water
+		fx.puff(Vector3(v.x, 0, v.z) + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), Vector3(0, 4, 0), 0.6, 0.6, 0xeaf6f6, 0.8, 10)
+
+
 func _every(v: View, k: float) -> bool:
 	v.smoke += k
 	if v.smoke > 1:
@@ -516,24 +600,30 @@ func _every(v: View, k: float) -> bool:
 
 func _carrier_fire(v: View, e: Variant, dt: float) -> void:
 	if e.v > 1 and randf() < dt * 5: # funnel
-		fx.smoke(v.n.transform * Vector3(-12.5, 31, 10), 0.75, 3.2, 0x5f6162)
-	for k: String in PARTS:
+		fx.smoke(v.n.transform * v.m.funnel, 0.75, 3.2, 0x5f6162)
+	for k: String in v.m.fires:
 		if e.sys.has(k) and e.sys[k].out and randf() < dt * 9:
-			var p := v.n.transform * Vector3(PARTS[k] + randf_range(-3, 3), 27.0 if k == "radar" else 13.0, 10.0 if k == "radar" else randf_range(-4, 4))
+			var p: Vector3 = v.n.transform * (v.m.fires[k] + Vector3(randf_range(-3, 3), 0, 0.0 if k == "radar" else randf_range(-4, 4)))
 			fx.smoke(p, 1.6, 3.2)
 			if randf() < 0.6:
 				fx.fire(p, 1.5)
 	if e.hp < e.hp_max * 0.35 and randf() < dt * 16:
-		var p := v.n.transform * Vector3(-22 + randf_range(-8, 8), 13, -6 + randf_range(-3, 3))
+		var p: Vector3 = v.n.transform * (v.m.burns + Vector3(randf_range(-8, 8), 0, randf_range(-3, 3)))
 		fx.fire(p, 2.0)
 		fx.smoke(p + Vector3(0, 3, 0), 2.2, 4.0, 0x2f2c2b)
 
 
 func _gun(v: View, dt: float) -> void:
 	v.rec = maxf(0.0, v.rec - dt * 4.0)
-	var d := v.ta - v.a
+	var d := _shown_turn(v)
 	var back: float = v.rec * v.rec * (1.3 if v.size > 2 else 0.6)
 	v.gun.transform = Transform3D(Basis(Vector3.UP, -d), v.m.gun_at - Vector3(cos(d), 0, sin(d)) * back)
+
+
+## The turret against the ship. The house stands behind the gun of the player: it does not turn so far.
+func _shown_turn(v: View) -> float:
+	var far: float = v.m.get("turn", 0.0)
+	return clampf(Rules.turn_diff(v.a, v.ta), -far, far) if far else v.ta - v.a
 
 
 func _turn(v: View, dt: float, want: float) -> void:
@@ -550,7 +640,7 @@ func _fly(v: View, e: Variant, alpha: float, dt: float, show: bool) -> void:
 		v.lift = move_toward(v.lift, 0.0 if e.below and e.ph == "" else 1.0, dt * 0.8 if dt > 0 else 1.0)
 		var d := Vector2(v.x - c.x, v.z - c.z).rotated(-c.a)
 		var drop := v.off
-		var y := Models.DECK_Y + gear - (1.0 - v.lift) * 7.0
+		var y: float = Rules.deck(e.side).y + gear - (1.0 - v.lift) * 7.0
 		if v.was == 2: # just landed: go down softly, with smoke at the wheels
 			drop = v.n.position.y - (c.n.transform * Vector3(d.x, y, d.y)).y
 		v.was = 1
@@ -569,7 +659,11 @@ func _fly(v: View, e: Variant, alpha: float, dt: float, show: bool) -> void:
 				fx.puff(v.n.transform * Vector3(-4.6, 0, 0), v.n.transform.basis.x * -9.0, 0.4, 0.22, 0xffa050, 0.3, 0, Color(2.5, 0, 0, 0))
 		v.ph = e.ph
 	else:
-		var want: float = e.alt if e.live else lerpf(e.palt, e.alt, alpha)
+		var want: float = e.alt if e.live and not e.ride else lerpf(e.palt, e.alt, alpha)
+		if e.ride and c: # straight up or down: near the deck it moves with the ship
+			var deck := Rules.deck(e.side)
+			var d := Vector2(v.x - c.x, v.z - c.z).rotated(-c.a)
+			want = lerpf((c.n.transform * Vector3(d.x, deck.y + gear, d.y)).y + want - deck.alt, want, smoothstep(2.0, 14.0, want - deck.alt))
 		if is_nan(v.y) or v.was == 0:
 			v.off = 0.0
 		elif v.was == 1:
@@ -589,7 +683,13 @@ func _fly(v: View, e: Variant, alpha: float, dt: float, show: bool) -> void:
 			var bank := clampf(rate * (0.28 if lifter else 0.75), -1.0, 1.0)
 			var vy := (y - v.y) / dt if not is_nan(v.y) else 0.0
 			var climb := clampf(atan2(vy, maxf(18.0, e.v)), -0.6, 0.6) * 0.85
-			if lifter:
+			if e.ride:
+				climb = 0.07 if e.plane else 0.0
+				bank = 0.0
+				if show and e.plane and want < 26.0 and randf() < dt * 22: # the jets blow on the deck
+					var turn := randf() * TAU
+					fx.puff(Vector3(v.x, Rules.deck(e.side).y + 0.6, v.z) + Vector3(cos(turn), 0, sin(turn)) * 2.5, Vector3(cos(turn) * 9, 0.6, sin(turn) * 9), 0.45, 0.7, 0xd5d8d6, 1.2, 0, Color(0, 0, 1.5, 0))
+			elif lifter:
 				climb = -clampf(e.v / 40.0, 0, 1) * 0.16
 			var gust: float = maxf(0.0, sky.now.get("wind", 0.0) - 0.5) * 0.16
 			v.bank = lerpf(v.bank, bank + sin(time * 2.3 + e.id) * gust, 1.0 - exp(-dt * 4.0))
@@ -747,7 +847,7 @@ func _islands(dt: float) -> void:
 # ---------- the end of things ----------
 
 func _param(v: View, k: String, x: float) -> void:
-	for m: MeshInstance3D in [v.body, v.gun, v.shell]:
+	for m: MeshInstance3D in [v.body, v.gun, v.shell, v.house] + v.gates:
 		if m:
 			m.set_instance_shader_parameter(k, x)
 
@@ -839,7 +939,7 @@ func _sink_carrier(v: View, t: float, dt: float) -> void:
 		Vector3(v.x + f.x * m, -2.0 * minf(1.0, t / 5) - 66.0 * pow(k, 3.3), v.z + f.z * m))
 	if t < SINK:
 		for p: Vector3 in [Vector3(-26, -5, 1), Vector3(-4, 6, 0.35), Vector3(14, -4, 1.3), Vector3(32, 3, 0.45)]:
-			var q := v.n.transform * Vector3(p.x + randf_range(-5, 5), 14, p.y + randf_range(-3, 3))
+			var q := v.n.transform * Vector3(p.x + randf_range(-5, 5), Rules.deck(v.side).y + 1.5, p.y + randf_range(-3, 3))
 			if q.y > 0.5:
 				if randf() < dt * 16 * p.z:
 					fx.fire(q, 2.8)
@@ -871,7 +971,8 @@ func _boom(p: Vector3, s: float) -> void:
 func _muzzle_of(v: View) -> Vector3:
 	var g: Vector3 = v.m.get("gun_at", Vector3.ZERO)
 	var p := v.n.transform * Vector3(g.x, v.m.get("gun_y", 2.0), g.z)
-	return p + Vector3(cos(v.ta), 0, sin(v.ta)) * (v.m.get("muzzle", 2.0) as float)
+	var a := v.a + _shown_turn(v)
+	return p + Vector3(cos(a), 0, sin(a)) * (v.m.get("muzzle", 2.0) as float)
 
 
 func _middle(v: View) -> Vector3:
@@ -902,8 +1003,8 @@ func event(e: Dictionary) -> void:
 				for i in 26:
 					var a := i / 26.0 * TAU
 					var q := randf_range(12, 26)
-					fx.puff(c.n.transform * Vector3(-3, 27, 10), Vector3(cos(a) * q, randf_range(12, 20), sin(a) * q), 0.7, randf_range(1.6, 2.6), 0xffe9b0 if i % 3 else 0xffffff, 0.1, 9, Color(5, 0, 0.6, 0.3))
-				fx.light(c.n.transform * Vector3(-3, 40, 10), 8, 160, Color(1, 0.9, 0.7))
+					fx.puff(c.n.transform * (c.m.flares as Vector3), Vector3(cos(a) * q, randf_range(12, 20), sin(a) * q), 0.7, randf_range(1.6, 2.6), 0xffe9b0 if i % 3 else 0xffffff, 0.1, 9, Color(5, 0, 0.6, 0.3))
+				fx.light(c.n.transform * (c.m.flares + Vector3(0, 13, 0)), 8, 160, Color(1, 0.9, 0.7))
 		"splash":
 			if ground_y(e.x, e.z) < 0:
 				fx.splash(e.x, e.z, 1.4 if e.get("hits") else 1.0)
@@ -927,8 +1028,8 @@ func event(e: Dictionary) -> void:
 			var m: View = _views.get(sim.sides[e.get("side", 0)].carrier.id)
 			if m and m.seen:
 				for i in 16:
-					fx.puff(m.n.transform * Vector3(12.7, 14.2, 10.9), Vector3(randf_range(-6, 6), randf_range(1, 9), randf_range(-6, 6)), 1.2, randf_range(1.2, 2.4), 0xd9d6cc, 1.8, 0, Color(0, 0, 1.4, 0.6))
-				fx.light(m.n.transform * Vector3(12.7, 19, 10.9), 6, 70)
+					fx.puff(m.n.transform * (m.m.launcher as Vector3), Vector3(randf_range(-6, 6), randf_range(1, 9), randf_range(-6, 6)), 1.2, randf_range(1.2, 2.4), 0xd9d6cc, 1.8, 0, Color(0, 0, 1.4, 0.6))
+				fx.light(m.n.transform * (m.m.launcher + Vector3(0, 5, 0)), 6, 70)
 		"shield":
 			var v3: View = _views.get(e.id)
 			if v3:
@@ -962,7 +1063,7 @@ func _shot(e: Dictionary) -> void:
 		return
 	var dur: float = e.get("time", 0.2)
 	if e.get("close") and f.e.type == "carrier": # the small guns of the carrier
-		var g: Vector3 = [Vector3(23.5, 14.3, 10.9), Vector3(-38.8, 14.3, 10.1), Vector3(-39.8, 14.3, -9.9)][randi() % 3]
+		var g: Vector3 = f.m.small_guns[randi() % 3]
 		var a := f.n.transform * g
 		for i in 2:
 			fx.tracer(a, p + Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), dur * randf_range(0.8, 1.1), 0.22, 14, 0)
@@ -1131,6 +1232,8 @@ func _lamp_type(type: String) -> MultiMesh:
 			p = [[Vector3(-2.3, 10.0, 0), 0xffffff, 1.1, 0.0, 0, 0], [Vector3(-1.3, 5.6, -1.6), 0xff3a2a, 0.8, 0, 0, 0], [Vector3(-1.3, 5.6, 1.6), 0x3aff62, 0.8, 0, 0, 0]]
 		"barge":
 			p = [[Vector3(-4.9, 7.5, 0), 0xffe0b0, 1.2, 0.0, 0, 0]]
+		"carrier0":
+			p = CargoShip.lamps()
 		"carrier":
 			for r: Array in Models.runway_lights():
 				p.append([Vector3(r[0], Models.DECK_Y + 0.35, r[1]), r[2], r[3] * 0.8, 0.02, r[4], 0])
