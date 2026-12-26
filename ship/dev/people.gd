@@ -28,8 +28,8 @@ func _ready() -> void:
 		sim = Sim.new("easy", 7)
 		sim.brains.clear()
 		sim.sides[0].parts = 500.0
-		people.setup(sim)
 		people.clock = 0.0
+		people.setup(sim)
 		if v == "cost":
 			await _cost()
 		else:
@@ -57,6 +57,18 @@ func shot(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])
 
 
+## The camera of a player who stands next to this person. side: angle from its face.
+func near(p: Person, far: float, side: float, high := 1.7) -> void:
+	var w := people._walker(p)
+	var a := w.a + side
+	look(w.at + Vector3(cos(a) * far, high, sin(a) * far), w.at + Vector3(0, 0.95, 0))
+	go(0.4)
+
+
+func doing(task: String) -> Array:
+	return sim.sides[0].crew.people.filter(func(p: Person) -> bool: return p.task == task)
+
+
 func of(job: String) -> Array:
 	return sim.sides[0].crew.people.filter(func(p: Person) -> bool: return p.job == job)
 
@@ -70,7 +82,7 @@ func _view(v: String) -> void:
 	var P := ShipPlan
 	match v:
 		"engine":
-			look(Vector3(-43.2, P.ENGINE + 1.7, 2.4), Vector3(-34, P.ENGINE + 0.9, 0.0))
+			look(Vector3(-38.5, P.ENGINE + 1.7, 1.6), Vector3(-37.5, P.ENGINE + 0.8, -4))
 			go(24)
 		"radar":
 			look(Vector3(-43, P.RADAR + 1.7, -2.0), Vector3(-36, P.RADAR + 0.8, -6.5))
@@ -82,13 +94,15 @@ func _view(v: String) -> void:
 		"deck":
 			look(Vector3(-20, P.FLIGHT + 1.7, 9.0), Vector3(4, P.FLIGHT + 0.6, 6))
 			go(20)
+			near(doing("ready")[0], 3.6, 0.9)
 		"takeoff":
 			var u: Ent = sim.own_units[0].filter(func(e: Ent) -> bool: return e.type == "scout")[0]
-			look(Vector3(-13, P.FLIGHT + 1.7, -3.0), Vector3(-20, P.FLIGHT + 1.0, -9.5))
+			look(Vector3(-15.5, P.FLIGHT + 1.7, -4.0), Vector3(-19.5, P.FLIGHT + 1.1, -10.0))
 			_plane(u)
 			go(4)
 			sim.order([u], {"t": "move", "x": 500.0, "z": 830.0})
-			go(5.6)
+			go(1.3)
+			near(doing("unit")[0], 4.6, 2.2)
 		"hangar":
 			look(Vector3(-7, P.HOLD + 1.7, 1.0), Vector3(3, P.HOLD + 0.8, -4))
 			go(18)
@@ -98,12 +112,19 @@ func _view(v: String) -> void:
 		"cabins":
 			look(Vector3(-32.5, P.FLIGHT + 1.7, -2.0), Vector3(-40, P.FLIGHT + 0.5, -7))
 			go(6)
+			for p: Person in doing("rest"):
+				if people._walker(p).what == "lie" and p.place == "cabins":
+					near(p, 2.6, 0.9)
 		"mess":
-			look(Vector3(-34.0, P.MESS + 1.8, -1.0), Vector3(-40, P.MESS + 0.6, -4.5))
-			people.clock = 26.0
-			go(34)
+			look(Vector3(-37.2, P.MESS + 1.8, -1.6), Vector3(-40.6, P.MESS + 0.6, -4.6))
+			for i in 100:
+				go(2)
+				var full := people.walkers.filter(func(w: ShipPeople.Walker) -> bool: return w.what == "eat" and w.done())
+				if full.size() > 1:
+					near(full[0].p, 2.6, 0.8)
+					break
 		"barracks":
-			look(Vector3(19.5, P.HOLD + 1.7, 0.6), Vector3(15.4, P.HOLD + 0.6, -3.5))
+			look(Vector3(15.0, P.HOLD + 1.7, 0.4), Vector3(16.6, P.HOLD + 0.6, -4.2))
 			for i in 4:
 				people.clock = [3.0, 16.0, 26.0, 40.0][i] - 5.0 + 98.0
 				go(5)
@@ -117,14 +138,22 @@ func _view(v: String) -> void:
 				sim.sides[0].crew.fires.clear()
 				burn("radar")
 				look(Vector3(-45.0, P.RADAR + 1.7, 0.6), Vector3(-46.4, P.RADAR - 0.8, 3.2))
-			go(7.5)
+			if v == "fire_run":
+				for i in 200:
+					go(0.1)
+					var on := people.walkers.filter(func(w: ShipPeople.Walker) -> bool: return w.p.task == "fire" and w.body.slope > 0.2)
+					if on.size() > 0:
+						near(on[0].p, 3.2, 0.8, 1.2)
+						break
+			else:
+				go(7.5)
 		"hurt", "carry", "sick":
 			go(3)
 			var p: Person = of("engineer")[1]
 			CrewRules._wound(sim, p, 95.0)
 			p.hp = 9.0
 			var w := people._walker(p)
-			look(w.at + Vector3(2.6, 1.7, 1.9), w.at + Vector3(0, 0.3, 0))
+			look(w.at + Vector3(1.2, 1.7, 2.4), w.at + Vector3(0, 0.2, 0))
 			go(3.0)
 			if v == "carry":
 				for i in 900:
@@ -132,19 +161,29 @@ func _view(v: String) -> void:
 					if w.goal == "carried":
 						break
 				go(2.2)
-				look(w.at + Vector3(cos(w.a) * 1.2 - sin(w.a) * 2.8, 0.9, sin(w.a) * 1.2 + cos(w.a) * 2.8), w.at - Vector3(0, 0.4, 0))
+				var b := people.walkers[w.bearer]
+				look(b.at + Vector3(cos(b.a) * 2.6 - sin(b.a) * 1.6, 1.6, sin(b.a) * 2.6 + cos(b.a) * 1.6), b.at + Vector3(0, 1.0, 0))
 				go(0.2)
 			elif v == "sick":
 				var q: Person = of("gunner")[0]
 				q.hp = 30.0
 				look(Vector3(-36, P.MAIN + 1.7, -2.6), Vector3(-41, P.MAIN + 0.6, -7))
 				go(75)
+				near(p, 3.0, 0.5)
 		"stairs":
 			look(Vector3(-45.4, P.MAIN + 1.7, 0.6), Vector3(-47.6, P.MESS - 1.2, 2.6))
 			for p in of("deck") + of("pilot"):
 				p.place = "hangar"
 			people.setup(sim)
-			go(58)
+			for i in 900:
+				go(0.1)
+				if people.walkers.any(func(w: ShipPeople.Walker) -> bool: return w.body.slope > 0.2):
+					break
+			go(0.8)
+			for w in people.walkers:
+				if w.body.slope > 0.2:
+					near(w.p, 3.4, 1.6, 0.6)
+					break
 		"talk":
 			await _talk()
 			return
@@ -173,7 +212,7 @@ func _talk() -> void:
 				ui.talk.key(KEY_2)
 			go(1.6)
 			for i in 3:
-				ui.sync(0.03, view)
+				ui.sync(0.5, view)
 				await get_tree().process_frame
 			await shot("talk_%s_%d" % [job, step])
 		ui.talk.close()

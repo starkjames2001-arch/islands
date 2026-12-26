@@ -13,6 +13,8 @@ const OFF := 0.42 ## a step to the side
 
 ## The mess is not a place of the rules: people who rest in the cabins go there to eat.
 const MESS := {"in": "mess", "posts": [[-41.0, -3.2, PI / 2, "eat"], [-39.4, -3.2, PI / 2, "eat"], [-41.0, -5.6, -PI / 2, "eat"], [-39.4, -5.6, -PI / 2, "eat"], [-35.0, -6.0, -PI / 2, "stand"], [-35.0, 6.5, 0.0, "stand"]]}
+## Pilots who are ready wait here, near the aircraft: [x, z, heading]
+const PILOTS := [[-14.0, -3.0, 0.4], [-12.3, -2.4, 2.9], [-9.6, -3.2, 0.2], [-8.0, -2.7, 3.3]]
 const DRILL := [["pushup", 9.0], ["stand", 3.0], ["squat", 9.0], ["stand", 2.0], ["jack", 8.0], ["hips", 5.0], ["aim", 7.0], ["guard", 6.0]]
 ## What people do at a work place: [act, seconds]
 const DOES := {
@@ -53,7 +55,7 @@ class Walker:
 	var at := Vector3.ZERO
 	var a := 0.0 ## heading
 	var v := 0.0
-	var off := 0.0 ## steps aside
+	var off := Vector2.ZERO ## steps aside
 	var want_off := 0.0
 	var top := INF ## not faster than the person in front
 	var push := Vector2.ZERO
@@ -139,7 +141,7 @@ func _arrive(i: int, p: Person) -> void:
 	w.next = p.id * 3
 	w.left = 0.0
 	w.push = Vector2.ZERO
-	w.off = 0.0
+	w.off = Vector2.ZERO
 	w.v = 0.0
 	w.late = 0.0
 	var from: String = place_of(p.place)["in"]
@@ -330,6 +332,11 @@ func _go_to_post(i: int, place: String, kind: String) -> void:
 			if not _spots.has(spot):
 				_take(i, spot, Vector3(-20.0 + k * 1.3, ShipPlan.HOLD, 6.6), PI / 2, "stand", place)
 				return
+	if place == "deck" and kind == "ready":
+		for k in PILOTS.size():
+			if not _spots.has("deck pilot %d" % k):
+				_take(i, "deck pilot %d" % k, Vector3(PILOTS[k][0], ShipPlan.FLIGHT, PILOTS[k][1]), PILOTS[k][2], "stand", place)
+				return
 	var likes: Array = LIKES.get(kind, LIKES.watch)
 	var best := -1
 	var least := INF
@@ -339,8 +346,6 @@ func _go_to_post(i: int, place: String, kind: String) -> void:
 		var like := likes.find(posts[k][3])
 		var cost := like * 10.0 if like >= 0 else 100.0 if posts[k][3] in ["lie", "sit"] else 60.0
 		cost += float((k + w.p.id) % posts.size()) * 0.5
-		if kind == "ready" and place == "deck":
-			cost += absf(posts[k][1] - 11.0) # pilots wait together at the side
 		if cost < least:
 			least = cost
 			best = k
@@ -502,7 +507,7 @@ func _go(w: Walker, to: String, tail: PackedVector3Array) -> void:
 	w.long = long
 	w.s = 0.0
 	w.i = 1
-	w.off = 0.0 if w.v < 0.1 else w.off
+	w.off = Vector2.ZERO # it is in the first corner already
 
 
 static func _off_line(p: Vector3, a: Vector3, b: Vector3) -> float:
@@ -622,23 +627,34 @@ func _check_bearer(i: int) -> void:
 			w.long.remove_at(w.long.size() - 1)
 			w.turn += PI
 	elif w.goal == "carries" and w.done():
+		var bed := -1
+		for key: String in _spots:
+			if _spots[key] == hurt.bearer:
+				bed = int(key.get_slice(" ", 1))
 		w.carries = -1
 		w.body.load = ""
 		w.goal = ""
 		_free(hurt.bearer)
 		hurt.bearer = -1
 		_put_at(hurt, "sick_bay")
-		hurt.goal = ""
-		hurt.at = w.at
-		hurt.line[1] = w.at
 		hurt.names[1] = ""
+		hurt.line[1] = w.at
+		hurt.at = w.at
 		hurt.long[1] = hurt.line[0].distance_to(w.at)
 		hurt.s = hurt.long[1]
-		if hurt.p.place == "sick_bay" and hurt.p.to == "": # straight on the bed
-			_choose(i)
-			hurt.s = hurt.long[-1]
-			_place(hurt, 1.0)
-			hurt.a = hurt.turn
+		hurt.goal = ""
+		if bed >= 0: # the last step to this bed
+			var q: Array = ShipPlan.PLACES.sick_bay.posts[bed]
+			hurt.goal = "sick_bay heal"
+			hurt.final = true
+			_take(i, "sick_bay %d" % bed, Vector3(q[0], ShipPlan.MAIN, q[1]), q[2], q[3], "sick_bay")
+			hurt.line = PackedVector3Array([ShipPlan.POINTS["sick_bay"], hurt.line[-2], w.at, hurt.line[-1]])
+			hurt.names = PackedStringArray(["sick_bay", "", "", ""])
+			hurt.long = PackedFloat32Array([0.0])
+			for k in 3:
+				hurt.long.append(hurt.long[k] + hurt.line[k].distance_to(hurt.line[k + 1]))
+			hurt.s = hurt.long[2]
+			hurt.i = 3
 
 
 ## The bearer has other work now, or the person who is carried does not need it any more.
@@ -675,7 +691,6 @@ func _on_shoulders(hurt: Walker, w: Walker) -> void:
 	var b := w.body
 	hurt.at = w.at
 	hurt.a = w.a + PI / 2.0
-	hurt.shown = w.shown
 	hurt.body.act = "carried"
 	hurt.body.speed = 0.0
 	hurt.body.position = b.position + Vector3(cos(w.a) * -0.02, 1.5 * b.tall, sin(w.a) * -0.02)
@@ -702,7 +717,7 @@ func _look_out(i: int) -> void:
 		var ahead := d.dot(f)
 		if ahead < -0.2 or ahead > 2.4:
 			continue
-		var side := d.dot(right) + w.off
+		var side := d.dot(right) + w.off.dot(right)
 		if absf(side) > 0.75:
 			continue
 		var same := other != null and other.v > 0.3 and Vector2(cos(other.a), sin(other.a)).dot(f) > 0.4
@@ -752,6 +767,8 @@ func _pace(w: Walker, left: float) -> float:
 		return ShipWays.RUN
 	if w.goal == "carries":
 		return 1.75
+	if p.task == "unit" and p.to == "":
+		return ShipWays.RUN * 1.25
 	if p.hp < CrewRules.LIMIT:
 		return 1.15
 	var normal := ShipWays.RUN if p.run else ShipWays.WALK
@@ -803,7 +820,8 @@ func _place(w: Walker, dt: float) -> void:
 	var diff := Rules.turn_diff(w.a, goal)
 	w.a = wrapf(w.a + clampf(diff * minf(1.0, dt * 9.0), -turning * dt, turning * dt), -PI, PI)
 	var stairs := flat.length() > 0.01 and absf(b.y - a.y) > 0.05
-	w.off = move_toward(w.off, w.want_off * (0.45 if stairs else 1.0) if moving and w.long[-1] - w.s > 0.8 else 0.0, 1.1 * dt)
+	var aside := w.want_off * (0.45 if stairs else 1.0) if moving and w.long[-1] - w.s > 0.8 else 0.0
+	w.off = w.off.move_toward(Vector2(-sin(w.a), cos(w.a)) * aside, 1.2 * dt)
 	# somebody who stands makes room for the player
 	var push := Vector2.ZERO
 	if not moving and w.what not in ["lie", "sit", "eat"] and absf(_feet.y - w.at.y) < 1.0:
@@ -811,7 +829,7 @@ func _place(w: Walker, dt: float) -> void:
 		if d.length() < 0.75:
 			push = d.normalized() * (0.75 - d.length()) if d.length() > 0.01 else Vector2(0.4, 0)
 	w.push = w.push.move_toward(push, 1.4 * dt)
-	w.at = here + Vector3(-sin(w.a) * w.off + w.push.x, 0, cos(w.a) * w.off + w.push.y)
+	w.at = here + Vector3(w.off.x + w.push.x, 0, w.off.y + w.push.y)
 	var body := w.body
 	var steps := w.v * (flat.length() / maxf(0.01, a.distance_to(b)) if stairs else 1.0)
 	if not moving and absf(diff) > 0.25 and w.done() and w.what not in ["lie", "sit", "eat", "floor"]:
@@ -953,7 +971,7 @@ func _look_at(b: ShipFigure, w: Walker, to: Vector3) -> void:
 # ---------- the picture ----------
 
 func _sees(w: Walker) -> bool:
-	if w.goal == "away" or w.p.task == "unit" and CrewRules.aboard(sim, w.p):
+	if w.goal == "away" or w.p.task == "unit" and CrewRules.aboard(sim, w.p) and (w.done() or _rolls(w.p)):
 		return false
 	if w.goal == "dead" and (w.p.thing == "sea" or sim.t - w.p.since > 40.0):
 		return false
@@ -965,6 +983,12 @@ func _sees(w: Walker) -> bool:
 	if open:
 		return far < FAR_OUT
 	return absf(w.at.y + 1.0 - _eye.origin.y) < 6.5 and far < 34.0
+
+
+## The aircraft of this person moves already.
+func _rolls(p: Person) -> bool:
+	var u := sim.ent(p.unit)
+	return u != null and u.deck and u.ph != ""
 
 
 func _show(i: int, dt: float) -> void:

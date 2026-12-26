@@ -43,7 +43,7 @@ const LINES := {
 	"idle_joker": ["Nothing to repair. I could break something, if you want."],
 	"idle_worrier": ["It is too quiet. It is always quiet before."],
 	"idle_proud": ["Everything here works, Captain. I checked it myself."],
-	"yes": ["Aye, Captain. {system} first.", "Understood. We start with the {system}."],
+	"yes": ["Aye, Captain. The {system} first.", "Understood. We start with the {system}."],
 	"yes_other": ["Aye, Captain.", "Understood. I pass it on.", "As you say."],
 }
 const BUSY := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair": "repair system"}

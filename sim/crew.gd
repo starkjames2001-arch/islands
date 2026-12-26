@@ -61,7 +61,7 @@ const LEARN := 1.0 / 480.0 ## skill for each second of real work
 const FLOOR := 0.3 ## the ship still works at this rate when nobody of a job is left
 const HELPER := 0.5 ## a soldier who does the work of an engineer
 
-const CLIMB_IN := 3.0 ## seconds until a pilot or a soldier sits in the unit
+const CLIMB_IN := 4.0 ## seconds until a pilot or a soldier sits in the unit: the last steps, and up
 const NO_PILOT := 12.0 ## an aircraft waits this long for a pilot. Then it flies without one
 const RIDERS := 2 ## soldiers for each tank with robots
 const RIDERS_WAIT := 12.0 ## the tank waits this long for them

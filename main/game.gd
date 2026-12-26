@@ -17,6 +17,7 @@ var demo := true ## the war behind the title
 var mode := "title"
 var world := World.new()
 var bridge := Bridge.new()
+var people := ShipPeople.new() ## the crew, in the coordinates of the ship
 var audio := Audio.new()
 var ui := Ui.new()
 var cam := Camera3D.new()
@@ -66,6 +67,7 @@ func _ready() -> void:
 	pilot = Pilot.new(self)
 	add_child(world)
 	add_child(bridge)
+	add_child(people)
 	add_child(audio)
 	add_child(cam)
 	cam.far = 9000.0
@@ -135,6 +137,7 @@ func _use(s: Sim) -> void:
 	sim = s
 	world.setup(s)
 	bridge.setup(s)
+	people.setup(s)
 	audio.setup(s)
 	ui.setup(s)
 	pilot.reset()
@@ -327,7 +330,9 @@ func _input(ev: InputEvent) -> void:
 			if not (ev.pressed and pilot.second_button()):
 				zoomed = ev.pressed
 		elif ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
-			if mode == "bridge" and near != "":
+			if mode == "bridge" and ui.talk.use():
+				_hold_fire = 0.3
+			elif mode == "bridge" and near != "":
 				enter(near)
 				_hold_fire = 0.3
 			else:
@@ -355,6 +360,8 @@ func _key(k: Key) -> bool:
 		return true
 	if mode in ["title", "pause", "end", "over"]:
 		return false
+	if ui.talk.key(k):
+		return true
 	var act := Keys.action(k)
 	if act.begins_with("to_"):
 		enter(act.trim_prefix("to_"))
@@ -371,6 +378,8 @@ func _key(k: Key) -> bool:
 		"use":
 			if mode != "bridge":
 				enter("bridge")
+			elif ui.talk.use():
+				pass
 			elif near != "":
 				enter(near)
 			else:
@@ -485,6 +494,8 @@ func _process(real: float) -> void:
 		if _glide >= 1.0:
 			_arrive()
 	_camera(dt)
+	people.global_transform = world.carrier_xf()
+	people.sync(game_dt, people.global_transform.affine_inverse() * cam.global_transform)
 	_feed(dt, stop)
 	if not demo and mode != "over" and mode != "end":
 		_save_in -= dt
@@ -711,7 +722,7 @@ func _feed(dt: float, stop: bool) -> void:
 		bridge.sync(dt, {"rudder": c.rud, "gas": gas, "alarm": alarm, "chart": null, "night": world.night, "inside": bridge.visible})
 	audio.sync(dt, cam.global_transform, {"inside": indoor, "alarm": alarm and mode != "title", "walk": walk_speed.length() if mode == "bridge" and _next == "" else 0.0, "paused": stop or demo or speed == 0})
 	ui.sync(dt, {
-		"camera": cam, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
+		"camera": cam, "people": people, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
 		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "autopilot": autopilot_name() if not demo else "",
 		"ground": ground, "project": project, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
 	})

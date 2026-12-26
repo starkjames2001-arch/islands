@@ -23,8 +23,12 @@ They leave through the large doors in both sides of the dock (x -22 and x 2), ov
 |---|---|---|
 | Outside | `world/models.gd`, `world/world.gd`, `sim/flight.gd`, `sim/rules.gd`, `sim/aim.gd`, `sim/torpedo.gd` | Model, deck rules, guns, hit boxes, wake, lights |
 | Inside | `ship/plan.gd`, `ship/inside.gd`, `ship/rooms/*.gd`, `ship/walk.gd`, `main/game.gd` | Rooms, stairs, light, walking of the player |
-| People | `ship/people.gd`, `ship/figure.gd` | The 24 people: body, clothes, walking, work, and talking to them |
+| People | `ship/people.gd`, `ship/figure.gd`, `ship/ways.gd`, `ship/lines.gd`, `ui/talk.gd` | The 24 people: body, clothes, walking, work, and talking to them |
 
 `ShipInside` (Node3D, in ship coordinates): `setup(sim)`, `sync(dt, state)`, `rooms_near(p: Vector3)`: it shows only the rooms that the player can see.
 `ShipWalk` (pure): `move(p: Vector3, by: Vector2) -> Vector3`: floors, walls, stairs, things in the way. No physics engine: the ship moves, the plan does not.
 `ShipPeople` (Node3D, in ship coordinates): `setup(sim)`, `sync(dt, eye: Transform3D)`, `facing(eye) -> Person or null`, `talk(person) -> String`.
+More of it: `rooms` (null, or the ids of the rooms that are visible: only people there are drawn), `leave()` (end of the talk), `head_of(person)`, `ShipPeople.fire_at(place)`
+(where the crew fights a fire: draw the flames there), `MESS` (chairs in the mess) and `PILOTS` (pilots who wait on the deck). Top of a bed 0.55 m, seat 0.46 m, table 0.8 m over the floor.
+`ShipWays.length(from, to)`: metres between two places of `CrewRules`. All walking times come from it.
+Pictures without the rooms: `ship/dev/people.tscn` and `ship/dev/figures.tscn`.
