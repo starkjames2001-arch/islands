@@ -108,7 +108,7 @@ func test_swim_near_boat_saves_at_once() -> void:
 	var p: Person = _of(s, "pilot")[0]
 	s.add_unit("gunboat", 0, SEA.x + 100.0, SEA.y, 0.0)
 	_lose(s, SEA, [p])
-	t.same([s.rafts.size(), p.task, p.skill, s.swim.saved], [0, "saved", 2.0, 1], "like before")
+	t.same([s.rafts.size(), p.task, p.skill, s.swim.saved], [0, "saved", 1.0, 1], "like before")
 
 
 func test_swim_orders() -> void:

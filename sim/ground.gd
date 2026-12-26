@@ -178,11 +178,12 @@ static func _next_tower(u: Ent, at: Island) -> Ent:
 
 
 ## How near a unit goes to its target. A tank with a longer range stays where the target cannot reach it.
+## The enemy commander is not that careful: with it, normal wars were too hard.
 static func _stand_off(u: Ent, e: Ent) -> float:
 	var reach := u.spec.range
 	if u.type != "tank":
 		return reach * 0.9
-	if e.spec.dmg <= 0.0 or not Combat.can_hit(e, u):
+	if u.side == 1 or e.spec.dmg <= 0.0 or not Combat.can_hit(e, u):
 		return reach * 0.8
 	var safe := e.spec.range * Traits.reach(e) + u.r - e.r + 3.0
 	return safe if safe > reach * 0.8 and safe < reach - 0.5 else reach * 0.8

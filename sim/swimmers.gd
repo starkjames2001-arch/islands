@@ -51,9 +51,10 @@ static func _new_raft(s: Sim, at: Ent) -> Dictionary:
 	return raft
 
 
-## This person was saved, also by a unit that was near at once: better at the job, and with something to tell.
-static func thank(s: Sim, p: Person, by: String) -> void:
-	p.skill = minf(3.0, p.skill + 1.0)
+## This person was saved, also by a unit that was near at once, and has something to tell. Only who waited out there gets better at the job.
+static func thank(s: Sim, p: Person, by: String, waited := false) -> void:
+	if waited:
+		p.skill = minf(3.0, p.skill + 1.0)
 	p.saved = s.t
 	p.saved_by = by
 	s.swim.saved += 1
@@ -118,7 +119,7 @@ static func _end(s: Sim, raft: Dictionary, by: Ent) -> void:
 		if by != null:
 			p.back = s.t + CrewRules.SAVE_TIME
 			CrewRules._task(s, p, "saved")
-			thank(s, p, by.type)
+			thank(s, p, by.type, true)
 		else:
 			p.hp = 0.0
 			p.back = 0.0
