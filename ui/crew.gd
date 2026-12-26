@@ -325,6 +325,8 @@ static func does(p: Person) -> String:
 	match p.task:
 		"unit":
 			return "In a plane" if p.job == "pilot" else "In a tank"
+		"swim":
+			return "Waits for a boat out there"
 		"saved":
 			return "Saved, on the way back"
 		"heal":

@@ -225,6 +225,9 @@ static func command(s: Sim, side: int, list: Array, x: float, z: float, target: 
 	z = clampf(z, 4.0, Rules.MAP_H - 4.0)
 	if target != null and target.side != side and target.kind != "building" and s.shielded(target):
 		return MissileRules.SHIELD
+	var raft := SwimRules.at_place(s, x, z) if side == 0 and target == null else {}
+	if not raft.is_empty() and mine.any(func(u: Ent) -> bool: return SwimRules.REACH.has(u.type)):
+		return SwimRules.command(s, mine, raft, add)
 	var at := s.island_at(x, z, 12.0)
 	var enemy_land := at != null and at.owner != side
 	if _whole_squad(s, mine, target, at if enemy_land else null, x, z, add):
@@ -414,14 +417,21 @@ static func why_no_build(s: Sim, side: int, at: Island, type: String) -> String:
 	var why := SiteRules.full(at, type)
 	if why != "":
 		return why
-	if s.siege(at, side):
-		return "Enemy tanks are too near. Shoot them first."
+	var foe := s.besieger(at, side)
+	if foe != null:
+		return too_near(foe)
 	var d := Spec.of(type)
 	if s.sides[side].steel < d.steel:
 		return "You need %d Steel." % d.steel
 	if s.sides[side].men < d.men:
 		return "You need %d Manpower." % d.men
 	return ""
+
+
+## Who stops the work, and what helps against it.
+static func too_near(foe: Ent) -> String:
+	var help := "Send gunboats or attack planes" if foe.type == "gunboat" else "Send your tanks"
+	return "You cannot build: an enemy %s is too near. %s." % [foe.spec.low_name, help]
 
 
 ## to: null = the best free place, or a Vector2 that the player chose. a: the direction it faces, or null = to the sea.

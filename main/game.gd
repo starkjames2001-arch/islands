@@ -4,6 +4,8 @@ extends Node3D
 
 const INDOOR := ["bridge", "helm", "engine", "crew", "ship"] ## the camera is in a room of the ship. "bridge" is: the player is on foot, anywhere on the ship
 const LOOK := ["bridge", "helm", "weapons", "vehicles"] ## the mouse turns the view
+const STEER := ["helm", "weapons"] ## W, S, A and D move the lever and the rudder of the ship
+const SHORT := 0.25 ## seconds. A right click that is shorter keeps the zoom on
 const GAS: Array[float] = [-0.3, 0.0, 0.33, 0.66, 1.0] ## steps of the engine lever
 static var save_file := "user://war.json" ## tests use another one
 const GLIDE := 0.32 ## seconds of the way between the player and a console
@@ -47,7 +49,18 @@ var _room := "" ## the name of the room that was shown last
 var _room_for := 0.0 ## seconds that the name still stays on the screen
 
 # the camera
-var zoomed := false
+var zoom := 0.0 ## 0 to 1: how far the view is zoomed in
+var zoomed: bool:
+	get:
+		return zoom > 0.04
+	set(on):
+		zoom = 1.0 if on else 0.0
+var _zoom_button := 0 ## the mouse button that holds the zoom
+var _zoom_held := 0.0
+var _pinch := Vector2.ZERO ## the last gesture: number of the picture, factor
+var _zoom_was := false ## the zoom was on before this click
+var _to_goal := false ## at the helm: the view turns to the island of the goal
+var _from_map := false ## the player came to the vehicle from the map, and goes back there
 var fov := 62.0
 var _from := Transform3D() ## the start of a glide, in the ship
 var _glide := 1.0
@@ -182,7 +195,9 @@ func to_title() -> void:
 
 func start(level: String) -> void:
 	demo = false
-	_use(Sim.new(level, randi() % 1000000 + 1))
+	var war := Sim.new(level, randi() % 1000000 + 1)
+	Setup.raid(war)
+	_use(war)
 	_begin()
 	ui.opening.show_card()
 
@@ -316,6 +331,9 @@ func _arrive() -> void:
 	if id == "helm":
 		yaw = 0.0
 		pitch = -0.1
+		_to_goal = true
+	if id == "vehicles":
+		_from_map = old == "map"
 	if id == "map" and old != "map":
 		if not map_moved: # until the player moves the map, it shows the ship and the sea ahead of it
 			var c := sim.carrier(0)
@@ -323,8 +341,9 @@ func _arrive() -> void:
 		_at = map_at
 		_dist = map_dist * 1.12
 	if not pilot.start(id, old):
-		id = "bridge"
-		_stand_at("vehicles")
+		id = "map" if old == "map" else "bridge"
+		if id == "bridge":
+			_stand_at("vehicles")
 	_set_mode(id)
 
 
@@ -351,6 +370,8 @@ func _stand_at(id: String) -> void:
 func _set_mode(m: String) -> void:
 	mode = m
 	zoomed = false
+	_zoom_button = 0
+	pilot.tap = 0.0
 	walk_speed = Vector2.ZERO
 	ui.visible = m != "over"
 	if m != "over":
@@ -367,7 +388,7 @@ func keys() -> Vector2:
 
 
 func firing() -> bool:
-	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _next == "" and _hold_fire <= 0.0
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _zoom_button != MOUSE_BUTTON_LEFT and _next == "" and _hold_fire <= 0.0
 
 
 var _hold_fire := 0.0 ## a click on a button of the UI does not fire the gun
@@ -378,13 +399,21 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventMouseMotion and mode in LOOK and _next == "":
 		var k := TURN * mouse * cam.fov / 62.0
+		if ev.relative.length() > 3.0: # the player looks for himself
+			_to_goal = false
 		if not pilot.look(ev.relative * k * Vector2(1, -1.0 if invert else 1.0)):
 			yaw = wrapf(yaw + ev.relative.x * k, -PI, PI)
 			pitch = clampf(pitch - ev.relative.y * k * (-1.0 if invert else 1.0), -1.3, 1.1)
 	elif ev is InputEventMouseButton and mode in LOOK:
-		if ev.button_index == MOUSE_BUTTON_RIGHT or ev.button_index == MOUSE_BUTTON_LEFT and ev.ctrl_pressed:
-			if not (ev.pressed and pilot.second_button()):
-				zoomed = ev.pressed
+		if not ev.pressed and ev.button_index == _zoom_button: # after a short click the zoom stays on, until the next one
+			_zoom_button = 0
+			zoomed = _zoom_held < SHORT and not _zoom_was
+		elif ev.pressed and (ev.button_index == MOUSE_BUTTON_RIGHT or ev.button_index == MOUSE_BUTTON_LEFT and ev.ctrl_pressed):
+			if not pilot.second_button():
+				_zoom_button = ev.button_index
+				_zoom_held = 0.0
+				_zoom_was = zoomed
+				zoomed = true
 		elif ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
 			if mode == "bridge" and ui.talk.use():
 				_hold_fire = 0.3
@@ -398,10 +427,30 @@ func _input(ev: InputEvent) -> void:
 			else:
 				pilot.click()
 		elif ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			pilot.wheel(1.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			_zoom_by(1.16 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 0.86)
+	elif ev is InputEventMagnifyGesture and mode in LOOK and _next == "":
+		var now := Vector2(Engine.get_process_frames(), ev.factor)
+		if now == _pinch: # Godot sends each gesture two times
+			_pinch = Vector2.ZERO
+		else:
+			_pinch = now
+			_zoom_by(ev.factor)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
 		if _key(ev.physical_keycode):
 			get_viewport().set_input_as_handled()
+
+
+## A pinch, or the wheel. More than 1 = nearer.
+func _zoom_by(factor: float) -> void:
+	if pilot.spotting:
+		pilot.zoom_by(factor)
+	else:
+		zoom = clampf(zoom + log(maxf(0.1, factor)) * 1.2, 0.0, 1.0)
+
+
+## The width of the view, when the zoom of this station goes to `least`.
+func lens(least: float) -> float:
+	return base_fov * pow(least / base_fov, zoom)
 
 
 ## True: the key is used up, so the buttons of the UI do not get it.
@@ -416,7 +465,7 @@ func _key(k: Key) -> bool:
 		elif mode == "bridge":
 			pause()
 		elif mode not in ["title", "end"]:
-			enter("bridge")
+			enter(_way_out())
 		return true
 	if mode in ["title", "pause", "end", "over"]:
 		return false
@@ -442,7 +491,7 @@ func _key(k: Key) -> bool:
 			return true
 		"use":
 			if mode != "bridge":
-				enter("bridge")
+				enter(_way_out())
 			elif ui.talk.use():
 				pass
 			elif near != "":
@@ -461,8 +510,15 @@ func _key(k: Key) -> bool:
 			ui.supplies.toggle()
 			return true
 		"forward", "back":
-			if mode == "helm":
+			if mode in STEER:
 				_lever(1 if act == "forward" else -1)
+				return true
+		"zoom":
+			if mode in LOOK:
+				if pilot.spotting:
+					pilot.zoom_key()
+				else:
+					zoomed = not zoomed
 				return true
 		"autopilot":
 			if mode == "helm":
@@ -477,7 +533,12 @@ func _key(k: Key) -> bool:
 	return pilot.key(act)
 
 
-# ---------- the helm ----------
+## Where E and Esc go from a station
+func _way_out() -> String:
+	return "map" if mode == "vehicles" and _from_map else "bridge"
+
+
+# ---------- the helm, also from the weapons station ----------
 
 func _helm() -> Dictionary:
 	var c := sim.carrier(0)
@@ -527,6 +588,11 @@ func autopilot_name() -> String:
 func look_island() -> Island:
 	if mode not in LOOK:
 		return null
+	if mode == "helm" and ui.goals.isle != "": # the goal says "look at it and press F", so it comes first
+		var goal := sim.island(ui.goals.isle)
+		var p = project(goal.x, 34.0, goal.z)
+		if p != null and Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).grow(-60.0).has_point(p):
+			return goal
 	var f := -cam.global_basis.z
 	var head := atan2(f.z, f.x)
 	var best: Island = null
@@ -549,7 +615,10 @@ func _process(real: float) -> void:
 	_hold_fire -= dt
 	var stop := mode == "pause" or mode == "end" and not demo or ui.opening.visible
 	var game_dt := 0.0 if stop else dt * (1 if demo or mode == "over" else speed)
-	if mode == "helm" and _next == "":
+	_zoom_held += dt
+	if mode == "helm" and _to_goal:
+		_turn_to_goal(dt)
+	if mode in STEER and _next == "":
 		var side := keys().x
 		var c := sim.carrier(0)
 		if side != 0.0 or c.helm != null:
@@ -586,6 +655,18 @@ func _process(real: float) -> void:
 		_use(Sim.new("easy", 4, true))
 
 
+## The first look at the helm goes to the island of the goal.
+func _turn_to_goal(dt: float) -> void:
+	var goal := sim.island(ui.goals.isle) if ui.goals.isle != "" else null
+	if goal == null:
+		_to_goal = false
+		return
+	var c := sim.carrier(0)
+	var off := Rules.turn_diff(yaw, atan2(goal.z - c.z, goal.x - c.x) - c.a)
+	yaw = wrapf(yaw + off * (1.0 - exp(-dt * 7.0)), -PI, PI)
+	_to_goal = absf(off) > 0.01
+
+
 func _run(dt: float) -> void:
 	if dt <= 0.0:
 		_events()
@@ -595,6 +676,7 @@ func _run(dt: float) -> void:
 	while _acc >= Rules.DT:
 		_acc -= Rules.DT
 		sim.step()
+		pilot.stepped()
 		_events()
 
 
@@ -816,7 +898,7 @@ func _camera(dt: float) -> void:
 		if mode in ["engine", "crew", "ship"]:
 			want_fov = Bridge.FOV
 		elif zoomed:
-			want_fov = 24.0
+			want_fov = lens(24.0)
 	elif mode == "map" or mode == "pause" and _paused_mode == "map":
 		want_fov = MAP_FOV
 		smooth = 60.0
@@ -975,7 +1057,7 @@ func _feed(dt: float, stop: bool) -> void:
 		bridge.sync(dt, {"rudder": c.rud, "gas": gas, "alarm": alarm, "chart": null, "night": world.night, "inside": bridge.visible, "also": inside.screens() if shown else PackedStringArray()})
 	audio.sync(dt, cam.global_transform, {"inside": indoor, "deck": aboard and not indoor, "engine": ENGINE_NOISE.get(inside.here, 0.0) if aboard else 0.0, "alarm": alarm and mode != "title", "walk": walk_speed.length() if mode == "bridge" and _next == "" else 0.0, "paused": stop or demo or speed == 0})
 	ui.sync(dt, {
-		"camera": cam, "people": people, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
+		"camera": cam, "people": people, "driven": pilot.driven(), "lost": pilot.lost_view(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
 		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "lift_near": near_lift if _next == "" else -1, "riding": not _ride.is_empty(), "slot_near": near_slot if _next == "" else "", "way": way_to(ui.goals.slot) if mode == "bridge" and ui.goals.slot != "" and not demo else {}, "ship": people.global_transform, "room": _room if _room_for > 0.0 else "", "room_for": _room_for, "outside": not indoor or inside.here == "bridge", "autopilot": autopilot_name() if not demo else "",
 		"ground": ground, "project": project, "hidden": hidden, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
 	})

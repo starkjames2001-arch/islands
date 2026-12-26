@@ -24,7 +24,7 @@ The game is made with [Godot 4.7](https://godotengine.org/download/).
 | F (helm) | sail to the island that you look at |
 | Click, then right click (map) | select units, then send them |
 | Tab | the next vehicle |
-| Right mouse button | zoom. In a plane: the camera under it, which aims the deck gun |
+| V, or a short right click, or a pinch | zoom. Holding right zooms while it is down. In a plane a right click opens the camera under it, which aims the deck gun |
 | R | cruise missile (weapons, vehicles, map) |
 | G | torpedo (weapons) |
 | Z | decoys |
@@ -38,7 +38,7 @@ The game saves the war by itself.
 ## For developers
 
 - `docs/ARCHITECTURE.md`: the parts and the rules between them. `docs/UX.md`: the design of the controls and the screens.
-- `sim/` rules of the game, `world/` sea, islands and models, `bridge/` the bridge, `ship/` the other rooms and the people (`docs/SHIP.md`, shipbuilding: `docs/REFIT.md`, goods and supply boats: `docs/SUPPLIES.md`), `ui/` screens, `audio/` sound, `main/` input and camera.
+- `sim/` rules of the game, `world/` sea, islands and models, `bridge/` the bridge, `ship/` the other rooms and the people (`docs/SHIP.md`, shipbuilding: `docs/REFIT.md`, goods and supply boats: `docs/SUPPLIES.md`, lost people at sea: `docs/RESCUE.md`), `ui/` screens, `audio/` sound, `main/` input and camera.
 
 Run `godot --headless --path . --import` one time after a fresh clone. Then:
 

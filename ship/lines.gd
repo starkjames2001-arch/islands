@@ -23,6 +23,14 @@ const LINES := {
 	"near": ["The radar shows an enemy, not far away.", "Something is out there. I do not like it."],
 	"friend_hurt": ["{friend} is in the sick bay. Please go and say hello.", "I hope {friend} gets well soon.", "I do the work of {friend} too, until the sick bay is empty."],
 	"friend_dead": ["We lost {friend}. I still look for that face at breakfast.", "{friend} was a good one. We do this for {friend} now."],
+	"friend_swim": ["{friend} is still out there, Captain! Send a boat, please.", "{friend} waits for us out there. We cannot leave now."],
+	"friend_swim_worrier": ["The water is cold. How long can {friend} wait?"],
+	"friend_sea": ["We never found {friend}. I keep looking at the water.", "Nobody came for {friend}. That can be me the next time.", "{friend} waited out there, and no boat came."],
+	"friend_sea_calm": ["{friend} is lost out there. Next time we keep a boat near."],
+	"saved": ["I lay out there and counted. Then {saver} came. Thank you, Captain.", "I saw {saver} and cried like a child. Do not tell the others.", "You sent {saver} for me. I will not forget it."],
+	"saved_joker": ["Nice bath. A little long. {saver} was right on time."],
+	"saved_worrier": ["I was sure that nobody comes. Then I heard {saver}."],
+	"saved_proud": ["I had it under control. But {saver} was welcome."],
 	"friend_hurt_bed": ["{friend} is in bed in the cabins. A real sick bay would help.", "We have no sick bay, so {friend} gets well slowly."],
 	"building": ["Do not look into the light, Captain.", "Two more plates here, then we close the seam.", "Measure two times, cut one time. That is all I know.", "This was a refrigerator yesterday. Today it is part of the {thing}.", "The dock has the steel, and I have the legs. Again."],
 	"building_joker": ["If it does not fit, we have a larger hammer.", "The plan says left. The ship says no."],
@@ -67,6 +75,7 @@ const BUSY := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair
 
 static var _last := {} ## id of a person -> the last line
 static var _newest := "" ## the last line of all
+static var _told := {} ## id of a person -> the time of the rescue that this person has told about
 
 
 static func character(p: Person) -> String:
@@ -74,7 +83,7 @@ static func character(p: Person) -> String:
 
 
 static func say(s: Sim, p: Person, rng: RandomNumberGenerator) -> String:
-	var words := {"me": p.name, "friend": "", "place": "", "system": "", "plane": "plane", "thing": ""}
+	var words := {"me": p.name, "friend": "", "place": "", "system": "", "plane": "plane", "thing": "", "saver": ""}
 	return pick(moment(s, p, words), p, words, rng)
 
 
@@ -82,6 +91,10 @@ static func say(s: Sim, p: Person, rng: RandomNumberGenerator) -> String:
 static func moment(s: Sim, p: Person, words: Dictionary) -> String:
 	var crew := s.sides[0].crew
 	var c := s.carrier(0)
+	if p.saved > 0.0 and _told.get(p.id, 0.0) != p.saved: # the first talk after a rescue
+		_told[p.id] = p.saved
+		words.saver = {"carrier": "our ship"}.get(p.saved_by, "the " + Spec.of(p.saved_by).low_name)
+		return "saved"
 	if p.hp < CrewRules.LIMIT or p.task == "heal":
 		return "hurt"
 	for place: String in crew.fires:
@@ -109,7 +122,11 @@ static func moment(s: Sim, p: Person, words: Dictionary) -> String:
 		if f != p and f.job == p.job and turn % 2 == 0:
 			words.friend = f.name.get_slice(" ", 0)
 			if not f.alive():
-				return "friend_dead"
+				return "friend_sea" if f.thing == "sea" else "friend_dead"
+			if f.task == "swim":
+				return "friend_swim"
+			if f.back > 0.0: # a boat brings this person home
+				continue
 			if f.hp < CrewRules.LIMIT:
 				return "friend_hurt" if ShipFit.room_with("sick_bay") != "" else "friend_hurt_bed"
 	if p.task in ["fuel", "arm"]:

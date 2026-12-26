@@ -23,6 +23,26 @@ static func width(s: String, size: float, font := "text") -> float:
 	return T.font(font).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, T.fs(size)).x
 
 
+## Breaks a text into lines of this width. The last line that is allowed ends with "…" when there is more.
+static func lines(s: String, wide: float, size: float, font := "text", most := 99) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var now := ""
+	for word in s.split(" ", false):
+		var next := word if now == "" else now + " " + word
+		if now == "" or width(next, size, font) <= wide:
+			now = next
+			continue
+		if out.size() == most - 1:
+			while now.contains(" ") and width(now + "…", size, font) > wide:
+				now = now.left(now.rfind(" "))
+			out.append(now + "…")
+			return out
+		out.append(now)
+		now = word
+	out.append(now)
+	return out
+
+
 static func icon(c: CanvasItem, p: Vector2, name: String, size: float, color := T.TEXT) -> void:
 	c.draw_texture_rect(UiIcons.tex(name, size), Rect2((p - Vector2(size, size) / 2).round(), Vector2(size, size)), false, color)
 

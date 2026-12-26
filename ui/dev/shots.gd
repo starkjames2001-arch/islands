@@ -511,6 +511,10 @@ func _run() -> void:
 	above(560, 760, 760)
 	ui.open_island("cinder")
 	await shot("map_ours")
+	ui.toasts.add("The enemy took Cinder.", "danger", Vector2(440, 512), true)
+	ui.toasts.page.toggle()
+	await shot("map_messages")
+	ui.toasts.page.close()
 	ui.open_island("foundry")
 	await shot("map_enemy")
 	await _jobs()
@@ -540,6 +544,11 @@ func _run() -> void:
 	var had := [sim.sides[0].steel, sim.sides[0].fuel]
 	sim.sides[0].steel = 5.0
 	sim.sides[0].fuel = 2.0
+	ui.toasts.reset()
+	ui.toasts.add("The enemy took Cinder.", "danger", Vector2(440, 512), true)
+	ui.goals.steps[ui.goals.now].hangar = "On the card Scout plane, click Build"
+	ui.refresh()
+	ui.toast("The enemy sank the supply boat of Cinder with 12 Fuel. A new one is ready in 40 s.", "danger", sim.island("cinder"))
 	await shot("hangar_short")
 	sim.sides[0].steel = had[0]
 	sim.sides[0].fuel = had[1]
@@ -548,6 +557,13 @@ func _run() -> void:
 	ui.show_keys(false)
 	ui.mode = "engine"
 	await shot("engine")
+	sim.sides[0].carrier.sys.guns.out = true
+	var cell: UiEngine.Power = ui.engine.cols.repair.bar # the pointer on its last cell
+	cell.hover = 4
+	ui.refresh()
+	await shot("engine_takes")
+	cell.hover = -1
+	sim.sides[0].carrier.sys.guns.out = false
 	await _crew(c)
 	# weapons
 	ui.mode = "weapons"

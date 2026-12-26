@@ -6,15 +6,20 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 ## Rules
 1. **One screen, one job.** Each station shows only its own things. Never more than one side panel at a time.
    The only thing that is always there is a thin top line: Steel, Manpower, Fuel, Hull, the goal, weather, time, speed.
-   A small plate under it gives the reason of the goal and the aim of the war. In danger the red line takes its place.
+   A small plate under it gives the reason of a new goal for 12 s. It comes back, with the aim of the war, while the pointer is on the goal:
+   a plate that stays would hide names on the map. In danger the red line takes its place.
    C, or a click on the goods, opens the list Supplies: where each good comes from, and where the boats are.
+   "Messages" in the top line opens the last 20 messages with their time and "Show", in the same place.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
-   Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
+   V, or a short right click = zoom on and off in 3D views. Holding right zooms while it is down, a pinch zooms by any amount.
+   Leaving the station ends the zoom. On the map the right button gives an order. E = use, and leave. Esc = one step back, always:
+   from a vehicle that was opened from the map, both go back to the map.
    1 to 8 = stations. Tab = next vehicle. Space = pause. B = bring it home. R = missile. H = show the keys of the station.
    One key has one job in all stations. All else is a button on the screen of the station.
    The table is in `ui/keys.gd`. No other file names a key: texts write `{home}`, and `Keys.fill` puts in the present key of the player.
 3. **One order model.** Select, then right click on the target. The game picks the right order from what is under the
    pointer: water or own land = move, enemy = attack, free or enemy island = attack and take it, own carrier = come back.
+   The orange mark of people in the water = take them on board (with nothing selected the nearest boat goes; the mark also has a button for it).
    Units that are still inside the carrier can be selected and ordered too. They launch alone. There is no separate launch step.
 4. **No precision work.** The player chooses where a building stands (James asked for this): click the island, click "Gun tower", click the ground.
    A see-through model shows it. Within 9 m of a bad place it moves to a good one alone. Hold and drag = turn. Shift = build more.
@@ -23,7 +28,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 6. **No hard cuts.** The camera glides (0.45 s) between the bridge and a station.
 7. **Direct control answers at once.** The carrier at the helm and a driven vehicle move each frame, not each rule step.
 8. **Mac trackpad is a first class input.** Two fingers = pan, pinch = zoom, Control and click = right click.
-   No function may need a mouse wheel or a middle button.
+   No function may need a mouse wheel, a middle button, or two buttons at one time.
+   A click shorter than a step of the rules still fires: it is remembered until a step has read it, at most 0.25 s. One click = one shot.
 9. **Help at the moment of need.** One line at the bottom centre, at most 3 key hints. One short goal line in the top line.
    Later the key H, or the last cell of the station strip, shows all keys of the station. The menu has a page Controls.
 10. One name for one thing, everywhere: Power (station), Engines (system), Hull, Scout plane, Attack plane, Lifter.
@@ -31,18 +37,22 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 12. No choice hides a cost: say what gets worse, with numbers (100% → 50%). Red only when something stops. A problem names its cure. "Not enough" says how much and how long: "14 Steel short: about 70 s".
 13. Plain places on the ship: back, front, left, right. No port, starboard, aft, forward.
 14. One colour is one role: red = Gun ship, blue = Plane ship, yellow = Yard ship. Each lamp also has its own sign, for people who do not see the colours.
-15. Icons with text. The most important action of a screen is one orange button.
+15. Icons with text. The most important action of a screen is one orange button. In the Hangar this is only the unit that the goal names.
+16. Messages (`ui/toasts.gd`) are never in the way. They have only the free part of the screen (`area()`), at each text size: no panel, button or station strip under them.
+    A click goes through them, only "Show" takes it. A red one is not pushed out by a green or blue one: it waits until there is room. A new yellow one, often the answer to a click, comes first for 4 s.
+    Equal news within 10 s joins ("3 tanks lost"). "The enemy took X" is larger and stays 14 s. When the station changes, its limit counts at once (Crew, Ship 1; Power 2; others 3).
+17. The state of a thing is always its health in %, not its damage. Broken is "Broken".
 
 ## Stations
 | Key | Station | Mouse | What the player does |
 |---|---|---|---|
 | Esc / E | Bridge | captured | Walk, look at a console, E to use it |
-| 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). Any W, S, A, D ends the autopilot |
+| 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). The view turns first to the island of the goal, and F takes that one while it is on the screen. Any W, S, A, D ends the autopilot |
 | 2 | Map | pointer | The command view. See below |
-| 3 | Hangar | pointer | Build units, choose the weapon of the next unit on its card, see the deck. A Yard ship shows two units in work |
-| 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
+| 3 | Hangar | pointer | Build units: each card has one button Build with the price. When it cannot build, the button says why and how long. A click on a weapon only chooses it, for the next unit. See the deck. A Yard ship shows two units in work |
+| 4 | Weapons | captured | Left = deck gun, V = zoom. W, S, A, D = lever and rudder like at the helm, shown small over the weapons. Broken or no power: one line with the cure, no other hints. R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
-| 6 | Power | pointer | Power and repair |
+| 6 | Power | pointer | Power and repair. The pointer on a cell shows before the click which cells go out, and the effect with numbers. A broken system gives its power first |
 | 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one. See "Posts" below |
 | 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
 
@@ -59,12 +69,18 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 - Messages on Crew and Ship are low and wide, so that they cover no button. On Ship the reason of the goal goes away for as long as there is a message.
 
 ## The start and the goals
-- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim, the first job. The time stands still until a click or Enter.
+- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim with the clock of the shield (`Rules.LAST_BATTLE`), the first job. The time stands still until a click or Enter.
 - **Goals** (`ui/goals.gd`): each step has `text` and `why`. A step can have other words for a station (`"ship": ...`), at the place (`near`) and in its panel (`panel`),
   so the goal never names a key that does something else there. A step with `wait` stands aside while it makes no sense (the engineers still work, no wreck is known),
-  comes back later, and goes away after 3 minutes.
+  comes back later, and goes away after 3 minutes. A step with `most` goes away after so many seconds: the gun tower on Foundry, one more ship part, driving a tank.
 - **First upgrade:** when 3 things are built and there is Steel for it, one goal names a place and the reason. It goes away with the first upgrade or after 3 minutes.
 - **At the helm** the plate with the reason stands in the window, under the screens.
+- **The first minute:** one enemy gunboat comes at the ship (`Setup.raid`, only in a new war with a player). The ship alone sinks it, so nobody can fail.
+- **The goal line never asks for something impossible.** A lost island: "Take Foundry back" with the way to do it. Tanks on their way: "Your tanks swim to Foundry". Autopilot: "Your ship sails to Cinder".
+  No tanks: build some. An enemy who stops the building: who it is, and what to send. In the last 5 minutes of the shield the line counts down. Code: `UiGoals._tell()`.
+- **People in the water** (`ui/swimmers.gd`, docs/RESCUE.md): the first time in a war the goal line says how to send a boat. It stands aside when the case is over.
+- **Save:** `Sim.notes` keeps the step and `used`. A war without it finds the step from the islands that were taken.
+- **End screen:** who sank the ship, how the islands stood, one piece of advice, up to 7 moments of the war and the names of the dead. Data: `sim/war_log.gd`.
 - **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).
   A small orange bar on Ship = the engineers have no job, and there is something that they can do (`Ui.idle_engineers()`).
 - **Helm:** a ship with too much weight shows its top speed next to the speed.
@@ -78,6 +94,11 @@ Bottom: one row of cards for the units, in groups by type, also those on board. 
 ## Driving
 - Tank and gunboat: W/S throttle, A/D turn the hull. The gun follows the mouse on its own. Camera behind, smooth.
 - Planes: the aircraft flies to where the mouse looks (also up and down). W/S = faster, slower. No rudder work.
+
+- A hit on the driven vehicle: red edge, red arc on the side of the attacker, shake, sound. Hits on the carrier shake the view less when it is far away.
+- After a loss the view stays at the wreck and says what was lost and who did it. After 3.5 s it offers the nearest other vehicle (Tab) and the map.
+  Nothing jumps alone.
+- "E use" stands at 68% of the height, under the sign that the player looks at. No island names during a talk.
 
 ## Look
 Blocky low-poly like Carrier Command 2. Grey ships with orange (#e07b2a) for the player, dark red (#9c2420) for the enemy.

@@ -5,6 +5,7 @@ extends RefCounted
 
 const AA_PADS := [2, 4] ## building places of the anti-air guns
 const TOWER_PADS := [0, 3, 5, 6]
+const RAID := [330.0, 0.35] ## metres from the ship, and the angle from its bow, a little to the right
 
 
 static func islands(s: Sim) -> void:
@@ -66,6 +67,15 @@ static func start(s: Sim) -> void:
 	CrewRules.start(s)
 	RefitRules.start(s)
 	SalvageRules.start(s)
+
+
+## One gunboat comes at the ship. Game calls it in a new war with a player, so a war between two computers stays as it was.
+static func raid(s: Sim) -> void:
+	var c := s.carrier(0)
+	var a: float = c.a + RAID[1]
+	var u := s.add_unit("gunboat", 1, c.x + cos(a) * RAID[0], c.z + sin(a) * RAID[0], a + PI)
+	s.order([u], {"t": "attack", "target": c.id})
+	s.raid = u.id
 
 
 static func _carrier(s: Sim, side: int, x: float, z: float, a: float) -> Ent:

@@ -4,11 +4,15 @@ extends Control
 
 const T := preload("res://ui/theme.gd")
 const D := preload("res://ui/draw.gd")
+const PROMPT := 0.68 ## height on the screen of "E use": under the sign that the player looks at
+const HIT := Color("f0301c") ## the vehicle of the player was hit
 const GAS := [["Back", -0.3], ["Stop", 0.0], ["Slow", 0.33], ["Half", 0.66], ["Full", 1.0]]
 
 var ui: Ui
 var hit_t := 9.0
 var hit_dead := false
+var struck: Array = [] ## hits on the driven vehicle: [heading to the attacker, seconds since then]
+var struck_t := 9.0
 var _mode := ""
 var _since := 0.0
 var _seen := {}
@@ -16,6 +20,9 @@ var _last := 0.0
 var _yaw := 0.0
 var _rects: Array[Rect2] = []
 var _way_at := Vector3.ZERO ## the mark on the way glides from door to door
+
+
+var plate := Rect2() ## the plate at the bottom, empty when there is none. The messages keep clear of it
 
 
 func _ready() -> void:
@@ -27,6 +34,13 @@ func event(e: Dictionary) -> void:
 	if e.type == "hit":
 		hit_t = 0
 		hit_dead = e.get("dead", false)
+	elif e.type == "struck":
+		struck_t = 0.0
+		var u = ui.view.get("driven")
+		if e.at != null and u != null:
+			var a := atan2(e.at.y - u.z, e.at.x - u.x)
+			struck = struck.filter(func(q: Array) -> bool: return absf(Rules.turn_diff(q[0], a)) > 0.3)
+			struck.append([a, 0.0])
 
 
 func _draw() -> void:
@@ -34,8 +48,12 @@ func _draw() -> void:
 		return
 	var dt := ui.time - _last
 	_last = ui.time
+	plate = Rect2()
 	hit_t += dt
+	struck_t += dt
 	if ui.mode != _mode:
+		struck.clear()
+		struck_t = 9.0
 		_mode = ui.mode
 		_since = 0
 		_seen[_mode] = _seen.get(_mode, 0) + 1
@@ -46,7 +64,7 @@ func _draw() -> void:
 		_yaw = atan2(f.z, f.x)
 	var c := size / 2
 	var spot = ui.view.get("top", {}).get("spot")
-	if not (ui.mode == "vehicles" and spot is Dictionary) and ui.view.get("outside", true):
+	if not (ui.mode == "vehicles" and spot is Dictionary) and ui.view.get("outside", true) and not ui.talk.open():
 		_islands()
 		_wrecks()
 	match ui.mode:
@@ -63,6 +81,7 @@ func _draw() -> void:
 			else:
 				_vehicle(c)
 	_threat(c)
+	_struck(c, dt)
 	if hit_t < 0.3:
 		for s in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			draw_line(c + s * 8, c + s * 18, T.DANGER if hit_dead else Color.WHITE, 3, true)
@@ -112,6 +131,7 @@ func _plate(w: float, h: float, keys := true) -> Rect2:
 		x = minf(x, ui.keycard.panel.position.x - w - 12)
 	var r := Rect2(roundf(x), roundf(y), roundf(w), roundf(h))
 	draw_rect(r, T.PANEL)
+	plate = r
 	if keys and _help() and ui.view.get("aim_target") == null and Keys.HINTS.has(ui.keys_page()):
 		_keys(Vector2(size.x / 2, r.position.y - 72 * T.k), Keys.HINTS[ui.keys_page()])
 	return r
@@ -248,6 +268,26 @@ func _threat(c: Vector2) -> void:
 		draw_colored_polygon(PackedVector2Array([p + v * 22, p + s * 15, p + v * 5, p - s * 15]), Color(T.DANGER, k))
 
 
+## The driven vehicle was hit: a red edge, and a red arc on the side of the attacker.
+func _struck(c: Vector2, dt: float) -> void:
+	if struck_t > 0.8:
+		return
+	var color := Color(HIT, 0.6 * (1.0 - struck_t / 0.8))
+	var none := Color(HIT, 0.0)
+	var w := size.y * 0.13
+	var outer := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var inner := [Vector2(w, w), Vector2(size.x - w, w), size - Vector2(w, w), Vector2(w, size.y - w)]
+	for i in 4:
+		var j := (i + 1) % 4
+		draw_polygon(PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]), PackedColorArray([color, color, none, none]))
+	for q: Array in struck:
+		q[1] += dt
+		var a := Rules.turn_diff(_yaw, q[0]) - PI / 2
+		draw_arc(c, 112, a - 0.42, a + 0.42, 24, Color(0, 0, 0, 0.4 * (1.0 - q[1] / 0.8)), 15, true)
+		draw_arc(c, 112, a - 0.4, a + 0.4, 24, Color(HIT, 1.0 - q[1] / 0.8), 10, true)
+	struck = struck.filter(func(q: Array) -> bool: return q[1] < 0.8)
+
+
 func _compass(yaw: float) -> void:
 	var w := 380.0
 	var y := T.u(T.TOP) + 10
@@ -282,18 +322,19 @@ func _bridge(c: Vector2) -> void:
 		var y := size.y * 0.24
 		draw_rect(Rect2(c.x - w / 2, y - 26 * T.k, w, 52 * T.k), Color(T.PANEL_SOFT, T.PANEL_SOFT.a * a))
 		D.text(self, Vector2(c.x, y), room, 30, Color(T.TEXT, a), "num", 0.5)
+	var at := Vector2(c.x, size.y * PROMPT)
 	var id: String = ui.view.get("station_near", "")
 	if id != "" and ui.talk.near == null:
 		var name := id.capitalize()
 		for s in Ui.STATIONS:
 			if s[0] == id:
 				name = s[1]
-		_keys(c + Vector2(0, 54), [["{use}", name]])
+		_keys(at, [["{use}", name]])
 	elif ui.view.get("lift_near", -1) >= 0 and ui.talk.near == null:
-		_keys(c + Vector2(0, 54), [["{use}", "Lift"]])
+		_keys(at, [["{use}", "Lift"]])
 	elif ui.view.get("slot_near", "") != "" and ui.talk.near == null and ui.refit():
-		var at: String = ui.view.slot_near
-		_keys(c + Vector2(0, 54), [["{use}", "%s: %s" % [RefitRules.SLOTS[at].name, _slot_words(at)]]])
+		var slot: String = ui.view.slot_near
+		_keys(at, [["{use}", "%s: %s" % [RefitRules.SLOTS[slot].name, _slot_words(slot)]]])
 	elif _help():
 		_keys(Vector2(size.x / 2, size.y - 100 * T.k), Keys.HINTS.bridge)
 
@@ -358,14 +399,7 @@ func _helm() -> void:
 	x = _cell(x, r, "Speed", "%d kn" % roundi(absf(c.sp) * 2), 78 * T.k)
 	x = _cell(x, r, "Course", "%03d°" % (roundi(fposmod(rad_to_deg(c.a) + 90, 360)) % 360), 82 * T.k)
 	D.text(self, Vector2(x, r.position.y + 17 * T.k), "Rudder", 16, T.MUTED)
-	var rw := 130.0 * T.k
-	var ry := r.position.y + 41 * T.k
-	draw_rect(Rect2(x, ry - 3, rw, 6), T.LINE)
-	draw_rect(Rect2(x + rw / 2 - 1, ry - 8, 2, 16), T.MUTED)
-	var rud := clampf(ui.view.get("rudder", 0.0), -1, 1)
-	var rx := x + rw / 2 + rud * (rw / 2 - 5)
-	draw_rect(Rect2(minf(rx, x + rw / 2), ry - 3, absf(rx - x - rw / 2), 6), T.ORANGE)
-	draw_rect(Rect2(rx - 4, ry - 9, 8, 18), T.TEXT)
+	_rudder(Vector2(x, r.position.y + 41 * T.k), 130.0 * T.k)
 	_helm_line(Vector2(size.x / 2, r.position.y - 24 * T.k))
 	_too_heavy(Vector2(size.x / 2, r.position.y - 64 * T.k))
 
@@ -397,7 +431,10 @@ func _helm_line(p: Vector2) -> void:
 	elif auto != "":
 		D.chip(self, p, "Sails to %s" % auto, "helm", T.TEAL, 17)
 	elif look:
-		_keys(p, [["{autopilot}", "Sail to %s" % look.name]])
+		var list := [["{autopilot}", "Sail to %s" % look.name]]
+		if _seen.get(_mode, 0) <= 3 and not ui.keys_on: # the first times: also how to do it by hand
+			list.append_array(Keys.HINTS.helm.slice(0, 2))
+		_keys(p, list)
 	elif _help():
 		_keys(p, Keys.HINTS.helm)
 
@@ -487,7 +524,7 @@ func _aim(c: Vector2, u: Ent, t: Ent) -> void:
 			draw_polyline(line, ring, 2.5, true)
 	_cross(c, T.MUTED if far or blocked else T.DANGER if t else T.TEXT)
 	if blocked:
-		D.chip(self, c + Vector2(0, 62), "Blocked by the ship", "", T.ORANGE_HI, 17, T.PANEL_SOFT)
+		D.chip(self, c + Vector2(0, 62), Keys.fill("Blocked by the ship. Turn it with {left} {right}"), "", T.ORANGE_HI, 17, T.PANEL_SOFT)
 	elif far and t == null and not hit.air and u.type == "carrier":
 		D.chip(self, c + Vector2(0, 62), "Too far. The gun reaches %d m" % roundi(AimRules.reach(u)), "", T.MUTED, 17, T.PANEL_SOFT)
 	# the barrel
@@ -508,23 +545,26 @@ func _weapons(c: Vector2) -> void:
 	var s := ui.carrier()
 	_compass(_yaw)
 	var t = ui.view.get("aim_target")
-	_aim(c, s, t)
 	var broken: bool = s.sys.guns.out or s.sys.guns.power == 0
-	if s.cd > 0.05:
+	if broken: # one line with the cure, and nothing else around the crosshair
+		_cross(c, T.MUTED)
+		D.chip(self, c + Vector2(0, 62), _cure(s), "warning", T.DANGER, 17, T.DANGER_BG)
+	else:
+		_aim(c, s, t)
+	if s.cd > 0.05 and not broken:
 		_ring(c, 33, 1 - s.cd / s.spec.reload)
 	if t:
-		_target(t, s, true, 66)
-	if broken:
-		D.chip(self, c + Vector2(0, 120), Keys.fill("The weapons have no power. Press {to_engine}") if s.sys.guns.power == 0 else "The weapons are broken", "warning", T.DANGER, 17, T.DANGER_BG)
+		_target(t, s, not broken, 66 if not broken else 110)
 	var tubes := ui.missing("tubes")
 	var list := [
-		["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0, ui.missing("launcher")],
+		["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0, ui.missing("launcher").replace("Not built", "No launcher")],
 		["torpedo", "Torpedoes", _num(s, "eels", 2), Keys.label("torpedo"), _num(s, "eel_wait", 0) > 0 or _num(s, "eels", 2) < 1 and _num(s, "eel_load", 0) > 0, tubes],
 		["flares", "Decoys", s.flares, Keys.label("decoys"), false, ""]]
 	var cw := 158.0 * T.k
 	var gun := _gun()
 	var gw := (maxf(D.width(gun[1], 17, "bold"), D.width(gun[2], 16)) + 66.0) if gun.size() else 0.0
-	var r := _plate(cw * 3 + 12 + gw, 72 * T.k)
+	var r := _plate(cw * 3 + 12 + gw, 72 * T.k, not broken)
+	_steer(s, Vector2(r.get_center().x, r.position.y - 24 * T.k))
 	var my := r.get_center().y
 	if gun.size():
 		var gx := r.position.x + 18
@@ -545,6 +585,51 @@ func _weapons(c: Vector2) -> void:
 		D.text(self, Vector2(x + 36, my - 11 * T.k), str(int(l[2])), 24, T.DANGER if none else T.TEXT, "num")
 		D.text(self, Vector2(x + 36, my + 14 * T.k), "Loading" if l[4] else l[1], 16, T.ORANGE_HI if l[4] else T.MUTED)
 		_key(Vector2(x + 36 + 24 * T.k, my - 11 * T.k), l[3])
+
+
+## Why the guns are silent, and what to do.
+func _cure(s: Ent) -> String:
+	if s.sys.guns.power == 0:
+		return Keys.fill("The weapons have no power. Press {to_engine}")
+	var crew: ShipCrew = ui.me().crew
+	var now: String = crew.fixing if crew != null else "guns"
+	if now == "guns":
+		var wait: float = (25.0 - s.sys.guns.hp) / (1.3 * CarrierRules.rate(s, "repair") + 0.15) # like CarrierRules._repair_systems()
+		return Keys.fill("The weapons are broken. Ready in about %d s. Faster: more power for Repair ({to_engine})" % maxi(5, ceili(wait / 5.0) * 5))
+	if now != "":
+		return Keys.fill("The weapons are broken. The engineers repair %s first. Change it: {to_crew}" % Rules.SYSTEMS[now].name)
+	return Keys.fill("The weapons are broken, and nobody repairs them. See {to_crew}")
+
+
+## The ship in the weapons station, small: lever, speed and rudder.
+func _steer(s: Ent, p: Vector2) -> void:
+	var gas: float = ui.view.get("gas", 0.0)
+	var step: Array = GAS[1]
+	for one: Array in GAS:
+		if absf(one[1] - gas) < absf(step[1] - gas):
+			step = one
+	var land := _land_ahead(s) if absf(s.sp) > 0.5 else 0
+	var words := "%d kn" % roundi(absf(s.sp) * 2) if land == 0 else "Shallow water in %d m" % land
+	var a := maxf(D.width("Slow", 16, "num"), D.width("Back", 16, "num")) + 14
+	var bar := 84.0 * T.k
+	var w := 36.0 + a + bar + 16 + maxf(D.width(words, 16, "num"), 44 * T.k) + 10
+	var h := 32.0 * T.k
+	var r := Rect2(roundf(p.x - w / 2), roundf(p.y - h / 2), w, h)
+	draw_rect(r, T.PANEL if land == 0 else T.DANGER_BG)
+	D.icon(self, Vector2(r.position.x + 19, p.y), "helm", 18, T.MUTED)
+	var x := r.position.x + 36
+	D.text(self, Vector2(x, p.y), step[0], 16, T.DANGER if step[1] < 0.0 else T.TEXT, "num")
+	x += a
+	_rudder(Vector2(x, p.y), bar)
+	D.text(self, Vector2(x + bar + 16, p.y), words, 16, T.TEXT if land == 0 else T.DANGER, "num")
+
+
+func _rudder(p: Vector2, w: float) -> void:
+	draw_rect(Rect2(p.x, p.y - 3, w, 6), T.LINE)
+	draw_rect(Rect2(p.x + w / 2 - 1, p.y - 8, 2, 16), T.MUTED)
+	var x := p.x + w / 2 + clampf(ui.view.get("rudder", 0.0), -1, 1) * (w / 2 - 5)
+	draw_rect(Rect2(minf(x, p.x + w / 2), p.y - 3, absf(x - p.x - w / 2), 6), T.ORANGE)
+	draw_rect(Rect2(x - 4, p.y - 9, 8, 18), T.TEXT)
 
 
 ## The deck gun: [icon, name, range, colour]. Empty in a war without shipbuilding.
@@ -569,7 +654,7 @@ func _vehicle(c: Vector2) -> void:
 	var u = ui.view.get("driven")
 	_vehicles(u)
 	if u == null:
-		D.chip(self, c, Keys.fill("You have no vehicle. Build one in the hangar ({to_hangar})"), "", T.TEXT, 18)
+		_lost(c)
 		return
 	var d := Ui.spec(u)
 	var air: bool = d.get("air", 0.0) > 1
@@ -590,6 +675,8 @@ func _vehicle(c: Vector2) -> void:
 		cells.append([{"bomb": "Bombs", "torpedo": "Torpedo"}.get(u.kit, "Rockets"), "%d of %d" % [int(u.ammo), int(d.ammo)], u.ammo / d.ammo, T.ORANGE])
 	elif gun:
 		cells.append(["Gun", "Ready" if u.cd <= 0.1 else "Loading", 1 - clampf(u.cd / maxf(0.1, d.reload), 0, 1), T.ORANGE])
+	if struck_t < 0.8:
+		cells[0][3] = T.DANGER
 	cells.append(["Speed", "%d kn" % roundi(u.v * 2), -1.0, T.TEAL])
 	if air:
 		cells.append(["Height", "%d m" % roundi(u.alt), -1.0, T.TEAL])
@@ -597,7 +684,7 @@ func _vehicle(c: Vector2) -> void:
 	var r := _plate(cw * cells.size() + 12, 72 * T.k)
 	var x := r.position.x + 16
 	for q in cells:
-		x = _cell(x, r, q[0], q[1], cw, T.DANGER if q[2] >= 0 and q[2] < 0.25 and q[0] != "Gun" else T.TEXT, q[2], q[3])
+		x = _cell(x, r, q[0], q[1], cw, T.DANGER if q[2] >= 0 and q[2] < 0.25 and q[0] != "Gun" or q[0] == "Hull" and struck_t < 0.8 else T.TEXT, q[2], q[3])
 	var state := ""
 	if u.lock:
 		state = "Automatic %s" % ("take-off" if u.ph in ["taxi", "turn", "run"] else "landing")
@@ -609,6 +696,25 @@ func _vehicle(c: Vector2) -> void:
 		state = Keys.fill("On the deck. Press {forward} to take off")
 	if state != "":
 		D.chip(self, Vector2(size.x / 2, r.position.y - 24 * T.k), state, "", T.ORANGE_HI, 17)
+
+
+## The driven vehicle is gone: what happened, and a little later what the player can do.
+func _lost(c: Vector2) -> void:
+	var l: Dictionary = ui.view.get("lost", {})
+	if l.is_empty():
+		return
+	D.chip(self, c - Vector2(0, 60), l.text, "warning" if "lost" in l.text else "", T.DANGER if "lost" in l.text else T.TEXT, 22, T.PANEL)
+	if not l.ready:
+		return
+	var keys := [["{to_map}", "Map"], ["{use}", "leave"]]
+	if l.next != null:
+		keys.push_front(["{next}", "%s, %d m" % [Ui.title(l.next), roundi(l.far / 10.0) * 10]])
+	else:
+		var words := "No other vehicle is outside. %d in the ship: send them on the map" % l.inside if l.inside > 0 else "You have no other vehicle. Build one in the hangar"
+		D.chip(self, c - Vector2(0, 16), words, "", T.TEXT, 17, T.PANEL)
+		if l.inside == 0:
+			keys.push_front(["{to_hangar}", "Hangar"])
+	_keys(c + Vector2(0, 32), keys)
 
 
 ## The vehicles that the player can take, as a slim list at the left.

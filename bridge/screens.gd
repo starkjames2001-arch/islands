@@ -336,7 +336,7 @@ func engine(c: Control) -> void:
 		txt(c, Rules.SYSTEMS[key].name.to_upper(), 40, Y - 14, 66, DANGER if out and blink() else TEXT)
 		bar(c, Rect2(40, Y + 30, 330, 14), hp, col)
 		for n in 4: c.draw_rect(Rect2(430 + n * 84, Y - 34, 72, 68), HOT if n < int(v(y, "power", 0)) else DIM)
-		txt(c, "OUT" if out else "%d%%" % roundi(hp * 100), W - 36, Y, 66, col, 2)
+		txt(c, "BROKEN" if out else "%d%%" % roundi(hp * 100), W - 36, Y, 50 if out else 66, col, 2)
 		i += 1
 
 

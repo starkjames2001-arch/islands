@@ -17,8 +17,8 @@ var start_btn: Button
 static func lines() -> Array:
 	return [
 		["carrier", "You", "You are the captain of an old cargo ship with %d people. The navy is gone." % RefitRules.BEDS],
-		["take", "Your aim", "Take islands: they give you goods. Take Kettle to drop the shield of the enemy carrier. Then sink that carrier."],
-		["star", "Your first job", "Your ship is a wreck. Walk to the %s and clear the scrap. An orange mark shows the way." % RefitRules.SLOTS.port_room.name.to_lower()],
+		["take", "Your aim", "Sink the enemy carrier. The island Kettle powers its shield: take Kettle. After %d minutes the shield fails by itself, and the carrier comes for you." % int(Rules.LAST_BATTLE / 60.0)],
+		["star", "Your first job", Keys.fill("An enemy gunboat comes. Press {to_weapons} and fire. Then repair your ship.")],
 	]
 
 

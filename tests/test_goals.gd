@@ -66,14 +66,11 @@ func test_goals_from_start_to_end() -> void:
 	_pump(s, "cinder")
 	_goal(u, "supplies", "the Supplies list")
 	u.used.supplies = true
-	_goal(u, "next", "no wreck is known: no goal about it")
+	_goal(u, "train", "no wreck is known: no goal about it")
 	s.wrecks[0].known = true
 	_goal(u, "wreck", "a wreck is known")
 	r.found = 1
-	_goal(u, "next", "the wreck is empty")
-	s.sides[0].steel = 100.0
-	t.same(RefitRules.order(s, "bow_mount", "build", "tubes"), "", "a second thing")
-	_goal(u, "train", "tanks")
+	_goal(u, "train", "the wreck is empty: tanks")
 	s.sides[0].built = 2
 	_goal(u, "scout", "scout")
 	s.island("foundry").known = 2
@@ -81,8 +78,15 @@ func test_goals_from_start_to_end() -> void:
 	_own(s, ["foundry"])
 	_goal(u, "pump2", "its depot")
 	_pump(s, "foundry")
+	_goal(u, "tower", "a gun against the next attack")
+	t.check("gun tower on Foundry" in u.goals.text or "Click Foundry" in u.goals.text, u.goals.text)
+	s.place("tower", 0, s.island("foundry"), 3, true)
+	_goal(u, "next", "the ship again")
+	s.sides[0].steel = 100.0
+	t.same(RefitRules.order(s, "bow_mount", "build", "tubes"), "", "a second thing")
 	_own(s, ["saltmarsh"])
 	_goal(u, "farm", "Saltmarsh")
+	t.check(u.goals.text == "Build a supply depot on Saltmarsh", u.goals.text)
 	_pump(s, "saltmarsh")
 	_goal(u, "six", "more islands")
 	t.check(u.goals.text.ends_with("You have 3"), u.goals.text)
@@ -102,7 +106,7 @@ func test_goals_wreck_has_an_end() -> void:
 	var u := _ui(s)
 	_goal(u, "wreck", "a loaded war with a depot: no lesson about the list")
 	s.t += UiGoals.MOST + 1.0
-	_goal(u, "next", "the player does not want the wreck")
+	_goal(u, "train", "the player does not want the wreck")
 	_free(u)
 
 
@@ -112,7 +116,11 @@ func test_goals_find_their_place() -> void:
 	_pump(s, "cinder")
 	_pump(s, "foundry")
 	var u := _ui(s)
-	_goal(u, "farm", "a loaded war")
+	_goal(u, "tower", "a loaded war")
+	s.t += UiGoals.MOST + 1.0
+	_goal(u, "next", "the gun tower does not stop the player for ever")
+	s.t += 241.0
+	_goal(u, "farm", "the ship does not either")
 	_own(s, ["kettle", "saltmarsh"])
 	_pump(s, "saltmarsh")
 	_goal(u, "sink", "Kettle is ours")
@@ -195,3 +203,268 @@ func test_helm_too_heavy() -> void:
 	s.carrier(0).ship.engine = 0.5
 	var l := UiHud.heavy(s.carrier(0))
 	t.check(l.size() == 2 and absi(l[0] * 2 - l[1]) <= 1, "half of the speed: %s" % [l])
+
+
+func _take(s: Sim, id: String, side: int) -> void:
+	IslandRules._change_owner(s, s.island(id), side)
+
+
+## One gunboat comes in the first minute. A player who only looks loses nearly nothing.
+func test_raid_does_no_harm() -> void:
+	t.same(Sim.new("easy", 7).raid, 0, "a war between computers has no raid")
+	for level: String in Save.LEVELS:
+		for k in 4:
+			var s := Sim.new(level, 7 + k * 77)
+			Setup.raid(s)
+			var c := s.carrier(0)
+			var boat := s.ent(s.raid)
+			t.near(boat.dist_to(c), 330.0, 1.0, "it is far")
+			var sunk: float = t.until(s, 60.0, func() -> bool: return s.ent(s.raid) == null)
+			t.check(sunk > 10.0 and sunk < 40.0, "%s: the ship alone sinks it after %.1f s" % [level, sunk])
+			t.check(c.hp > c.hp_max * 0.97, "%s: hull %.0f" % [level, c.hp])
+			t.check(s.sides[0].crew.people.all(func(p: Person) -> bool: return p.alive()), "nobody dies")
+
+
+func test_goal_of_the_raid() -> void:
+	var s := Sim.new("easy", 7)
+	Setup.raid(s)
+	var u := _ui(s)
+	_goal(u, "raid", "the first goal")
+	t.check(u.goals.slot == "" and "Press 4" in u.goals.text, u.goals.text)
+	u.mode = "weapons"
+	_goal(u, "raid", "at the gun")
+	t.check("Press 4" not in u.goals.text, u.goals.text)
+	u.mode = "bridge"
+	Combat.kill(s, s.ent(s.raid))
+	_goal(u, "room", "it is sunk")
+	_free(u)
+
+
+func test_goals_know_losses() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s)
+	_take(s, "cinder", 0)
+	_goal(u, "pump", "ours")
+	var c := s.island("cinder")
+	s.add_unit("gunboat", 1, c.x + 100.0, c.z, 0.0)
+	_goal(u, "pump", "an enemy boat does not stop the work")
+	t.check(u.goals.text.begins_with("Build a supply depot"), u.goals.text)
+	var foe := s.add_unit("tank", 1, c.x + 60.0, c.z, 0.0)
+	_goal(u, "pump", "an enemy tank stops it")
+	t.check("tank is near Cinder" in u.goals.text, u.goals.text)
+	Combat.kill(s, foe)
+	_take(s, "cinder", 1)
+	_goal(u, "pump", "lost")
+	t.check(u.goals.text.begins_with("Take Cinder back: open the map"), u.goals.text)
+	u.mode = "map"
+	var bay: Array[Ent] = s.carrier(0).bay.duplicate()
+	s.carrier(0).bay.clear()
+	_goal(u, "pump", "nobody can go")
+	t.check(u.goals.text.begins_with("You have no tanks"), u.goals.text)
+	s.carrier(0).bay = bay
+	_goal(u, "pump", "lost, on the map")
+	t.same(u.goals.text, "Take Cinder back: click it, then click Send tanks", "the way to do it")
+	t.same(s.command(0, s.carrier(0).bay.duplicate(), c.x, c.z), "", "tanks go")
+	_goal(u, "pump", "on the way")
+	t.same(u.goals.text, "Your tanks swim to Cinder", "they wait in the ship")
+	t.run(s, 8.0)
+	_goal(u, "pump", "on the way")
+	t.same(u.goals.text, "Your tanks swim to Cinder", "they are in the water")
+	for id: String in ["cinder", "foundry", "saltmarsh", "tern"]:
+		_take(s, id, 0)
+	for id: String in ["cinder", "foundry", "saltmarsh"]:
+		_pump(s, id)
+	u.goals.now = u.goals._at("six")
+	_goal(u, "six", "four islands")
+	t.same(u.goals.text, "Hold 6 islands. You have 4", "nothing is lost")
+	_take(s, "tern", 1)
+	_take(s, "foundry", 1)
+	_goal(u, "six", "two are lost")
+	t.same(u.goals.text, "Take Foundry back: click it, then click Send tanks. You hold 2 of 6 islands", "the last one")
+	t.same(u.goals.isle, "foundry", "and its mark")
+	_take(s, "foundry", 0)
+	_goal(u, "six", "one is lost")
+	t.check(u.goals.text.begins_with("Take Tern back"), u.goals.text)
+	_free(u)
+
+
+func test_goal_of_the_autopilot() -> void:
+	var s := Sim.new("easy", 7)
+	RefitRules.order(s, "port_room", "clear")
+	var u := _ui(s)
+	u.used.helm = true
+	u.mode = "helm"
+	_goal(u, "sail", "sail")
+	t.check("press F" in u.goals.text, u.goals.text)
+	u.view = {"autopilot": "Cinder"}
+	_goal(u, "sail", "it sails")
+	t.check(u.goals.text.begins_with("Your ship sails to Cinder"), u.goals.text)
+	_free(u)
+
+
+func test_goal_to_drive() -> void:
+	var s := Sim.new("easy", 7)
+	_own(s, ["cinder"])
+	_pump(s, "cinder")
+	s.sides[0].built = 2
+	s.island("foundry").known = 2
+	var u := _ui(s)
+	_goal(u, "foundry", "no tank is there")
+	var f := s.island("foundry")
+	var tank := s.add_unit("tank", 0, f.x - 200.0, f.z, 0.0)
+	_goal(u, "drive", "a tank comes near")
+	u.mode = "vehicles"
+	u.view = {"driven": tank}
+	_goal(u, "drive", "he drives")
+	t.check("Drive with W, A, S, D" in u.goals.text, u.goals.text)
+	s.t += 11.0
+	_goal(u, "foundry", "he knows it")
+	_free(u)
+	u = _ui(s)
+	u.goals.now = 0
+	s.notes = {}
+	_goal(u, "drive", "again")
+	s.t += 46.0
+	_goal(u, "foundry", "nobody must do it")
+	_free(u)
+
+
+func test_goals_go_on_after_loading() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s)
+	RefitRules.order(s, "port_room", "clear")
+	u.used.helm = true
+	_goal(u, "sail", "before the save")
+	var back := Save.unpack(JSON.parse_string(JSON.stringify(Save.pack(s))))
+	var u2 := _ui(back)
+	_goal(u2, "sail", "after loading")
+	t.check(u2.used.has("helm"), "what he did")
+	back.sides[0].refit.queue.clear()
+	back.sides[0].refit.slots.port_room.state = "empty"
+	_goal(u2, "first", "a step that stood aside is still there")
+	_free(u2)
+	# later: Foundry was lost after its depot
+	t.remove_guns(s, s.island("foundry"))
+	for id: String in ["cinder", "foundry"]:
+		_take(s, id, 0)
+		_pump(s, id)
+	u.used.supplies = true
+	_goal(u, "tower", "Foundry")
+	s.t += 100.0
+	_take(s, "foundry", 1)
+	back = Save.unpack(Save.pack(s))
+	u2 = _ui(back)
+	_goal(u2, "tower", "the same step")
+	t.check(u2.goals.text.begins_with("Take Foundry back"), u2.goals.text)
+	back.t += 81.0
+	_goal(u2, "next", "its time goes on")
+	_free(u2)
+	back = Save.unpack(Save.pack(s))
+	back.notes = {}
+	u2 = _ui(back)
+	_goal(u2, "pump2", "Foundry is lost")
+	back.t += 301.0
+	_goal(u2, "next", "it does not stand there for ever")
+	_free(u2)
+	# a war from 0.8: no notes, no story
+	back.notes = {}
+	back.story.clear()
+	u2 = _ui(back)
+	_goal(u2, "pump2", "a war without the step")
+	t.check(u2.goals.text.begins_with("Take Foundry back"), u2.goals.text)
+	_take(back, "cinder", 1)
+	back.sides[0].refit.taken.erase("foundry")
+	back.notes = {}
+	back.story.clear()
+	_free(u2)
+	u2 = _ui(back)
+	_goal(u2, "pump", "only Cinder was ours")
+	t.check(u2.goals.text.begins_with("Take Cinder back"), u2.goals.text)
+	_free(u2)
+	for id: String in ["saltmarsh", "tern", "maren", "anvil"]:
+		_take(back, id, 0)
+	back.notes = {}
+	u2 = _ui(back)
+	_goal(u2, "six", "many islands, but not the first one")
+	_free(u2)
+	_free(u)
+
+
+func test_clock_of_the_shield() -> void:
+	t.check(str(int(Rules.LAST_BATTLE / 60.0)) + " minutes" in UiOpening.lines()[1][2], UiOpening.lines()[1][2])
+	var s: Sim = t.quiet()
+	var u := _ui(s)
+	var said := []
+	for at: float in [1190.0, 1490.0, 1670.0]:
+		s.t = at
+		t.run(s, 20.0)
+		said.append_array(t.took_events(s, "say").filter(func(e: Dictionary) -> bool: return "shield" in e.text).map(func(e: Dictionary) -> String: return e.text))
+	t.same(said, ["9 minutes", "4 minutes", "1 minute"].map(func(q: String) -> String: return "The shield of the enemy carrier fails in %s. Then it comes for you." % q), "three messages")
+	s.t = Rules.LAST_BATTLE - 252.0
+	u.goals.update(u)
+	t.check(u.goals.text.ends_with("fails in 4:12"), u.goals.text)
+	s.t = Rules.LAST_BATTLE - 301.0
+	u.goals.update(u)
+	t.check("fails in" not in u.goals.text, u.goals.text)
+	s.last_battle = true
+	_goal(u, "sink", "the last battle")
+	s.t = 1700.0
+	s.last_battle = false
+	s.clock_said = INF
+	t.run(s, 1.0)
+	t.same(t.took_events(s, "say").filter(func(e: Dictionary) -> bool: return "shield" in e.text), [], "no old news after loading")
+	_free(u)
+
+
+func test_end_tells_the_reason() -> void:
+	var s := Sim.new("easy", 7)
+	var c := s.carrier(0)
+	s.t = 100.0
+	Combat.hit(s, c, 500.0, s.add_unit("striker", 1, 0.0, 0.0, 0.0).id)
+	_take(s, "cinder", 0)
+	s.t = 667.0
+	_take(s, "cinder", 1)
+	var tank := s.add_unit("tank", 1, 0.0, 0.0, 0.0)
+	var boat := s.add_unit("gunboat", 1, 0.0, 0.0, 0.0)
+	Combat.hit(s, c, 30.0, boat.id)
+	Combat.hit(s, c, 40.0, tank.id)
+	t.same(WarLog.defeat(s)[0], "Tanks and gunboats sank your ship. You had no island since 11:07.", "both")
+	t.check("gun towers on your islands" in WarLog.defeat(s)[1], WarLog.defeat(s)[1])
+	_take(s, "tern", 0)
+	Combat.hit(s, c, 400.0, s.carrier(1).id)
+	t.same(WarLog.defeat(s)[0], "Cruise missiles sank your ship. You still held 1 island.", "the carrier has its shield")
+	t.check("decoys" in WarLog.defeat(s)[1], WarLog.defeat(s)[1])
+	s.last_battle = true
+	s.harm.clear()
+	Combat.hit(s, c, 400.0, s.carrier(1).id)
+	t.check(WarLog.defeat(s)[0].begins_with("The enemy carrier sank"), WarLog.defeat(s)[0])
+
+
+func test_log_of_the_war() -> void:
+	var s := Sim.new("easy", 7)
+	Setup.raid(s)
+	s.t = 20.0
+	Combat.kill(s, s.ent(s.raid))
+	for row: Array in [["cinder", 0], ["foundry", 0], ["harrow", 0], ["foundry", 1], ["foundry", 0], ["tern", 0], ["saltmarsh", 0], ["tern", 1], ["kettle", 0]]:
+		s.t += 100.0
+		_take(s, row[0], row[1])
+	s.sides[0].crew.people[3].hp = 0.0
+	s.sides[0].crew.people[3].since = 300.0
+	s.sides[0].crew.lost.append({"name": "Jun Park", "job": "pilot", "t": 200.0})
+	s = Save.unpack(Save.pack(s))
+	var l := WarLog.moments(s)
+	t.same(l.size(), 7, "seven moments")
+	for i in range(1, l.size()):
+		t.check(l[i].t >= l[i - 1].t, "in order")
+	var words := " / ".join(l.map(func(q: Dictionary) -> String: return q.text))
+	for part: String in ["the first enemy gunboat", "Cinder, your first island", "Harrow. Prize: fast robots", "The enemy took Foundry", "You took Kettle. The shield is down"]:
+		t.check(part in words, "%s in: %s" % [part, words])
+	t.same(WarLog.dead(s).map(func(q: Dictionary) -> float: return q.t), [200.0, 300.0], "the dead")
+	t.same(WarLog.dead(s)[0].job, "pilot", "and their jobs")
+
+
+## The ship can go to each wreck. The trawler is not on the way to Cinder: the goal about a wreck waits until the ship has seen one.
+func test_wrecks_can_be_reached() -> void:
+	var s := Sim.new("easy", 7)
+	for w: Dictionary in s.wrecks:
+		t.check(s.nav_big.water_point(w.x, w.z).distance_to(Vector2(w.x, w.z)) < SalvageRules.REACH, "the ship can go to the %s" % w.name)

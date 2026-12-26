@@ -62,6 +62,7 @@ var talk: UiTalk
 var build: UiBuild
 var lift: UiLift
 var supplies: UiSupplies
+var swim: UiSwimmers ## people who wait for a boat
 var opening: UiOpening ## the card at the start of a new war
 
 var _tick := 0.0
@@ -128,7 +129,10 @@ func _build() -> void:
 	engine = UiEngine.new()
 	crew = UiCrew.new()
 	ship = UiShip.new()
+	var old := toasts
 	toasts = UiToasts.new()
+	if old:
+		toasts.log = old.log
 	strip = UiStrip.new()
 	top = UiTop.new()
 	menu = UiMenu.new()
@@ -136,6 +140,7 @@ func _build() -> void:
 	talk = UiTalk.new()
 	build = UiBuild.new()
 	lift = UiLift.new()
+	swim = UiSwimmers.new()
 	var open := supplies != null and supplies.open
 	supplies = UiSupplies.new()
 	supplies.open = open
@@ -146,7 +151,7 @@ func _build() -> void:
 	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
 	lift.opened.connect(func(on: bool) -> void: pointer.emit(on))
 	lift.go.connect(func(stop: int) -> void: ride.emit(stop))
-	for c in [map, hud, talk, engine, crew, ship, strip, build, lift, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
+	for c in [map, hud, swim, talk, engine, crew, ship, strip, build, lift, hangar, tray, side, toasts, keycard, supplies, top, opening, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -255,6 +260,9 @@ func back() -> bool:
 	if supplies.open:
 		supplies.toggle()
 		return true
+	if toasts.page.panel.visible:
+		toasts.page.close()
+		return true
 	if mode == "ship" and ship.back() or mode == "crew" and crew.back():
 		return true
 	if menu.visible and menu.page != "":
@@ -294,6 +302,7 @@ func sync(dt: float, new_view: Dictionary) -> void:
 		_tick = 0.2
 		refresh()
 	talk.sync(dt)
+	swim.sync()
 	if mode == "map":
 		map.sync(dt)
 	elif hud.visible:
@@ -644,25 +653,25 @@ func event(e: Dictionary) -> void:
 			if e.get("side", 1) == 0 and e.get("unit", "") not in ["carrier", "robot", "missile"]:
 				var u: String = e.get("unit", "")
 				var n: String = Rules.UNITS.get(u, Rules.BUILDINGS.get(u, {"name": u})).name
-				toast("%s lost." % n, "danger", e if e.has("x") else null)
+				toasts.several(n, "lost.", "danger", place_of(e if e.has("x") else null))
 			hud.event(e)
 		"hit":
 			hud.event(e)
 		"made":
 			if e.get("side", 1) == 0:
 				var n: String = Rules.UNITS.get(e.get("unit", "tank"), {"name": "Unit"}).name
-				toast("%s ready." % n, "good", thing if thing and not thing.deck else null)
+				toasts.several(n, "ready.", "good", place_of(thing if thing and not thing.deck else null))
 		"built":
 			if e.get("side", 1) == 0 and thing:
-				toast("%s ready on %s." % [name, sim.island(thing.island).name], "good", thing)
+				toasts.several(name, "ready on %s." % sim.island(thing.island).name, "good", place_of(thing))
 		"capture":
 			var i: Object = sim.island(e.island)
 			if e.side == 0:
 				toast("You took %s." % i.name, "good", i)
 			elif e.get("old", -1) == 0:
-				toast("The enemy took %s." % i.name, "danger", i)
+				toasts.add("The enemy took %s." % i.name, "danger", place_of(i), true)
 			elif i.known != null:
-				toast("The enemy took %s." % i.name, "warn", i)
+				toasts.add("The enemy took %s." % i.name, "warn", place_of(i), true)
 		"found":
 			if sim.t > 3:
 				var i: Object = sim.island(e.island)
@@ -680,6 +689,8 @@ func event(e: Dictionary) -> void:
 		"fixed":
 			if e.side == 0:
 				toast("%s: working again.%s" % [Rules.SYSTEMS[e.key].name, " %s did it." % e.name if e.get("name", "") != "" else ""], "good")
+		"swim_call", "rescue", "swim_lost":
+			swim.hear(e)
 		"crew_hurt", "crew_dead", "crew_saved", "fire", "fire_out", "hired":
 			crew.hear(e)
 		"aground":
@@ -687,7 +698,7 @@ func event(e: Dictionary) -> void:
 				toast(Keys.fill("The carrier touches the ground. Press {back} to go back."), "danger")
 		"aboard":
 			if e.get("side", 1) == 0 and e.has("unit"):
-				toast("%s on board." % Rules.UNITS[e.unit].name, "info")
+				toasts.several(Rules.UNITS[e.unit].name, "on board.", "info")
 		"dropped":
 			if e.get("side", 1) == 0:
 				toast("The lifter put a tank down.", "info", thing)

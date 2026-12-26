@@ -13,6 +13,7 @@ const LIST := {
 	"use": ["Use, or leave", KEY_E, KEY_NONE],
 	"pause": ["Stop the time", KEY_SPACE, KEY_NONE],
 	"help": ["Show the keys", KEY_H, KEY_NONE],
+	"zoom": ["Zoom on, off", KEY_V, KEY_NONE],
 	"autopilot": ["Autopilot", KEY_F, KEY_NONE],
 	"missile": ["Cruise missile", KEY_R, KEY_NONE],
 	"torpedo": ["Torpedo", KEY_G, KEY_NONE],
@@ -29,13 +30,13 @@ const WALK := "{forward} {left} {back} {right}"
 const PAGES := {
 	"all": ["Everywhere", [["{stations}", "open a station"], ["{use}", "use, or leave a station"], ["Esc", "one step back"], ["{pause}", "stop the time"], ["{decoys}", "decoys against missiles"], ["{supplies}", "supplies: what comes in and goes out"], ["{help}", "show the keys"]]],
 	"bridge": ["Bridge", [[WALK, "walk"], ["{run}", "walk faster"], ["Mouse", "look around"], ["{use}", "use a console, talk, build, take the lift"]]],
-	"helm": ["Helm", [["{forward} {back}", "engine"], ["{left} {right}", "steer"], ["{autopilot}", "sail to the island in view"], ["Right mouse", "zoom"]]],
+	"helm": ["Helm", [["{forward} {back}", "engine"], ["{left} {right}", "steer"], ["{autopilot}", "sail to the island in view"], ["{zoom}", "zoom on, off"], ["Pinch", "zoom"], ["Hold right", "zoom for a moment"]]],
 	"map": ["Map", [["Click, drag", "select"], ["Right click", "give an order"], ["Shift", "add to it"], ["Two fingers", "move the map"], ["Pinch, wheel", "zoom"], ["{home}", "bring the selected units home"], ["{missile}", "missile, then click an enemy"]]],
-	"weapons": ["Weapons", [["Click", "deck gun"], ["Right mouse", "zoom"], ["{missile}", "cruise missile"], ["{torpedo}", "torpedo"], ["{decoys}", "decoys"]]],
-	"vehicles": ["Vehicles", [[WALK, "drive"], ["Click", "fire"], ["Right mouse", "zoom"], ["{next}", "next vehicle"], ["{home}", "bring it home"], ["{missile}", "missile at the enemy in view"]]],
-	"plane": ["Planes", [["Mouse", "fly there"], ["{forward} {back}", "faster, slower"], ["Click", "fire"], ["Right click", "camera under the plane"], ["{missile}", "missile at the enemy in view"], ["{next}", "next vehicle"], ["{home}", "bring it home"]]],
-	"camera": ["Camera under a plane", [["Click", "deck gun, on a target"], ["{missile}", "cruise missile"], ["Pinch, wheel", "zoom"], ["Right click", "camera off"], ["{home}", "bring it home"]]],
-	"hangar": ["Hangar", [["Click a card", "build"], ["Click a weapon", "for the next unit"], ["{to_map}", "map, to send units"]]],
+	"weapons": ["Weapons", [["Click", "deck gun"], ["{zoom}", "zoom on, off"], ["Pinch", "zoom"], ["Hold right", "zoom for a moment"], ["{forward} {back}", "engine of the ship"], ["{left} {right}", "turn the ship"], ["{missile}", "cruise missile"], ["{torpedo}", "torpedo"], ["{decoys}", "decoys"]]],
+	"vehicles": ["Vehicles", [[WALK, "drive"], ["Click", "fire"], ["{zoom}", "zoom on, off"], ["Pinch", "zoom"], ["Hold right", "zoom for a moment"], ["{next}", "next vehicle"], ["{home}", "bring it home"], ["{missile}", "missile at the enemy in view"]]],
+	"plane": ["Planes", [["Mouse", "fly there"], ["{forward} {back}", "faster, slower"], ["Click", "fire"], ["Right click", "camera under the plane"], ["{zoom}", "zoom on, off"], ["{missile}", "missile at the enemy in view"], ["{next}", "next vehicle"], ["{home}", "bring it home"]]],
+	"camera": ["Camera under a plane", [["Click", "deck gun, on a target"], ["{missile}", "cruise missile"], ["{zoom}", "zoom on, off"], ["Pinch, wheel", "zoom"], ["Right click", "camera off"], ["{home}", "bring it home"]]],
+	"hangar": ["Hangar", [["Click Build", "a new unit"], ["Click a weapon", "for the next unit"], ["{to_map}", "map, to send units"]]],
 	"engine": ["Power", [["Click, drag", "set the power"]]],
 	"crew": ["Crew", [["Click", "give an order or hire"]]],
 	"ship": ["Ship", [["Click", "a place, then what to build"], [WALK, "from place to place"], ["Enter", "into the list, build it"]]],
@@ -44,9 +45,9 @@ const PAGES := {
 const HINTS := {
 	"bridge": [[WALK, "walk"], ["{use}", "use a console, talk"], ["{help}", "all keys"]],
 	"helm": [["{forward} {back}", "engine"], ["{left} {right}", "steer"], ["{autopilot}", "sail to an island"]],
-	"weapons": [["Click", "fire"], ["Right mouse", "zoom"], ["{use}", "leave"]],
-	"vehicles": [["{next}", "next vehicle"], ["{home}", "bring it home"], ["{use}", "leave"]],
-	"plane": [["Right click", "camera"], ["{next}", "next vehicle"], ["{home}", "bring it home"]],
+	"weapons": [["Click", "fire"], ["{zoom}", "zoom"], [WALK, "steer the ship"]],
+	"vehicles": [["{zoom}", "zoom"], ["{home}", "bring it home"], ["{use}", "leave"]],
+	"plane": [["Right click", "camera"], ["{zoom}", "zoom"], ["{home}", "bring it home"]],
 }
 
 static var own := {} ## action -> key. Only those that the player changed
@@ -79,6 +80,9 @@ static func key(act: String) -> Key:
 static func action(k: Key) -> String:
 	for act in LIST:
 		if LIST[act][2] == k and k != KEY_NONE:
+			return act
+	for act: String in own: # a new action of a later version must not take the key that the player chose
+		if own[act] == k:
 			return act
 	for act in actions():
 		if key(act) == k:

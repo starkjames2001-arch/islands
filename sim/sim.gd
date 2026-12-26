@@ -5,6 +5,7 @@ extends RefCounted
 ## The rules are in the other files of this folder. They are static functions that get the Sim as `s`.
 
 const DT := Rules.DT
+const STORY := ["capture", "prize", "dead", "refit", "flee", "rescue"] ## events that WarLog hears
 
 var level := "normal"
 var numbers: Dictionary ## the row of Rules.LEVELS
@@ -18,6 +19,8 @@ var torps: Array[Ent] = []
 var noise: Array[Dictionary] = [] ## noisemakers in the water: id, side, x, z, life
 var islands: Array[Island] = []
 var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
+var rafts: Array[Dictionary] = [] ## people of lost units who wait for a boat. See SwimRules
+var swim := {"n": 0, "call": -99.0, "first": 0, "saved": 0, "lost": 0} ## the same: numbers of the whole war
 var nature := {} ## what happens on the islands now. See Nature
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
@@ -29,6 +32,13 @@ var marks := {} ## id -> time. The camera of a plane sees these enemies
 var salvo := {} ## the deck gun fires at a far target: side, target, x, z, left, at
 var shells: Array[Dictionary] = [] ## in the air: at, x, z, side
 var shots: Array[Dictionary] = [] ## in the air: at, target, dmg, from, side
+
+var story: Array[Dictionary] = [] ## the large moments: {t, do, isle and so on}. See WarLog
+var harm := {} ## who hurt the ship of the player in the last attack: type -> damage
+var harm_t := -999.0 ## time of the last hit on it
+var clock_said := INF ## the last message about the end of the shield: seconds before it
+var raid := 0 ## id of the gunboat that opens a war with a player
+var notes := {} ## for the UI: the step of the goals. The rules do not read it
 
 var leaders: Array[Leader] = [] ## one for each side that a computer commands
 var brains: Array[Brain] = []
@@ -105,6 +115,8 @@ func emit(type: String, data := {}) -> void:
 	data.type = type
 	data.t = t
 	events.append(data)
+	if data.type in STORY:
+		WarLog.hear(self, data)
 
 
 ## A text for the player. at: null, or a thing with x and z.
@@ -244,11 +256,22 @@ func has_pump(place: Island) -> bool:
 ## Enemy tanks are on the island or at its coast. Nobody can build in a battle. A boat out at sea does not stop the work.
 func siege(place: Island, side: int) -> bool:
 	for u in units:
-		if u.side == side or u.type != "tank" or u.base.dmg <= 0.0:
-			continue
-		if place.dist_to(u) < place.r + 25.0:
+		if _besieges(u, place, side):
 			return true
 	return false
+
+
+## The nearest of these enemies, or null.
+func besieger(place: Island, side: int) -> Ent:
+	var best: Ent = null
+	for u in units:
+		if _besieges(u, place, side) and (best == null or place.dist_to(u) < place.dist_to(best)):
+			best = u
+	return best
+
+
+static func _besieges(u: Ent, place: Island, side: int) -> bool:
+	return u.side != side and u.type == "tank" and u.base.dmg > 0.0 and place.dist_to(u) < place.r + 25.0
 
 
 ## Number of units, also those on board. type "robots" = only tanks with robots.
@@ -611,6 +634,11 @@ func change_job(who: int, job: String) -> String:
 	return CrewRules.change_job(self, who, job)
 
 
+## Sends the unit that is first at these people from a lost unit. id: of a row in rafts
+func rescue(id: int) -> String:
+	return SwimRules.send(self, id)
+
+
 func take_hand(u: Ent) -> String:
 	return HandRules.take(self, u)
 
@@ -675,6 +703,7 @@ func step() -> void:
 	IslandRules.step(self)
 	Nature.step(self)
 	CrewRules.step(self)
+	SwimRules.step(self)
 	SalvageRules.step(self)
 	RefitRules.step(self)
 	if ticks() % 5 == 0:
@@ -695,6 +724,7 @@ func _think() -> void:
 	for brain in brains:
 		brain.think()
 	squads.step()
+	WarLog.step(self)
 
 
 ## Remember what the player has seen.

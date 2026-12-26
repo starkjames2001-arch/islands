@@ -8,6 +8,8 @@ const KEYS := ["engine", "repair", "radar", "guns"] ## from the stern to the bow
 const ICON := {"engine": "engine", "repair": "repair", "radar": "radar", "guns": "weapons"}
 const RATE := {"engine": [0.15, 0.7, 1, 1.18, 1.35], "radar": [90, 200, 300, 400, 500], "guns": [0, 0.65, 1, 1.3, 1.6], "repair": [0, 0.5, 1, 1.7, 2.6]}
 
+const WARN := Color("e8c25a")
+
 var ui: Ui
 var panel: PanelContainer
 var ship: Ship
@@ -35,7 +37,7 @@ func _ready() -> void:
 		pips.add_child(r)
 	ship = Ship.new()
 	ship.own = self
-	ship.custom_minimum_size = Vector2(1040, 250)
+	ship.custom_minimum_size = Vector2(1040, 250) * maxf(1.0, 1.0 + (T.k - 1.0) * 0.5) # so wide that the columns do not move when the words change
 	var h := K.row(20)
 	for k in KEYS:
 		h.add_child(_col(k))
@@ -46,8 +48,8 @@ func _ready() -> void:
 	place()
 
 
-func _draw() -> void: # the console behind shows the same values: only a glow of it remains
-	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.86))
+func _draw() -> void: # the console behind has the same values in large words: nobody should read them there
+	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, T.COVER))
 
 
 func place() -> void:
@@ -58,6 +60,7 @@ func place() -> void:
 func _col(k: String) -> Control:
 	var name := K.label(Rules.SYSTEMS[k].name, 20, T.TEXT, "title")
 	var value := K.label("", 26, T.TEXT, "num")
+	value.custom_minimum_size.y = T.u(36) # the arrow comes from a higher font
 	var what := K.label(Rules.SYSTEMS[k].text, 16, T.MUTED)
 	what.text = {"engine": "Top speed", "repair": "Repair speed", "radar": "The ship sees", "guns": "Loading speed"}[k]
 	var bar := Power.new()
@@ -95,20 +98,29 @@ func refresh() -> void:
 	var sys: Dictionary = ui.carrier().sys
 	var sight: float = ui.sim.weather().sight
 	var sum := 0
+	var after := _after() # what a click at the pointer would do
+	var takes := PackedStringArray()
 	for k in KEYS:
 		var y: Dictionary = sys[k]
 		var hands: float = ui.carrier().hands.get(k, 1.0) * gear_rate(k) # fewer people work slower, and the equipment helps
 		var c: Dictionary = cols[k]
 		var p := int(y.power)
 		sum += p
-		c.bar.put(p, y.out)
-		K.put(c.value, "Broken" if y.out else effect(k, p, y, sight, hands))
-		K.tint(c.value, T.DANGER if y.out else T.TEXT)
-		var over: int = c.bar.hover
-		var want := over if over >= 0 and over != p else p + 1
-		K.put(c.next, "%d power: %s" % [want, effect(k, want, y, sight, hands)] if want <= 4 and not y.out else "")
+		var then := int(after.get(k, p))
+		var lost := then < p
+		c.bar.put(p, y.out, then)
+		var now := effect(k, p, y, sight, hands)
+		var new := effect(k, then, y, sight, hands)
+		K.put(c.value, "Broken" if y.out else now if then == p or now == new else _change(now, new))
+		K.tint(c.value, T.DANGER if y.out else WARN if lost else T.GOOD if then > p else T.TEXT)
+		K.put(c.next, "No use: broken" if y.out and then > p else "Loses %d power" % (p - then) if lost else "%d power" % then if then > p else
+			"%d power: %s" % [p + 1, effect(k, p + 1, y, sight, hands)] if after.is_empty() and p < 4 and not y.out else "")
+		K.tint(c.next, WARN if lost or y.out else T.MUTED)
+		if lost and c.bar.hover < 0:
+			var name: String = Rules.SYSTEMS[k].name
+			takes.append("%s: %s" % [name, "broken, it loses nothing now" if y.out else _change(now, new)])
 		c.hp.put(y.hp / 100.0, K.hp_color(y.hp / 100.0))
-		K.put(c.hurt, "No damage" if y.hp > 99 else "Broken, in repair" if y.out else "Damage %d%%" % roundi(100 - y.hp))
+		K.put(c.hurt, "Health %d%%" % ceili(y.hp))
 	var all := Rules.POWER
 	var stopped := ""
 	if ui.refit():
@@ -117,13 +129,27 @@ func refresh() -> void:
 		sum = all - now.free
 		if not now.stops.is_empty():
 			stopped = RefitRules.ITEMS[ui.refit().slots[now.stops[0]].item].name
-	K.put(free, "No power for the %s: take some from a system" % stopped.to_lower() if stopped != "" else "%d power is free. Click a cell to give it" % (all - sum) if sum < all else "All %d power in use. More for one system takes it from another" % all)
-	K.tint(free, T.DANGER if stopped != "" else T.MUTED)
+	K.put(free, "A click takes power. %s" % ", ".join(takes) if not takes.is_empty() else "No power for the %s: take some from a system" % stopped.to_lower() if stopped != "" else "%d power is free. Click a cell to give it" % (all - sum) if sum < all else "All %d power in use. More for one system takes it from another" % all)
+	K.tint(free, WARN if not takes.is_empty() else T.DANGER if stopped != "" else T.MUTED)
 	for i in pips.get_child_count():
 		(pips.get_child(i) as ColorRect).visible = i < maxi(all, sum)
 		(pips.get_child(i) as ColorRect).color = T.LINE if i >= sum else T.ORANGE
 	_equipment()
 	ship.look(sys)
+
+
+## "40 → 34 kn"
+static func _change(now: String, new: String) -> String:
+	return "%s → %s" % [now.get_slice(" ", 0), new]
+
+
+## {system: power} after a click at the pointer. Empty when it is on no cell.
+func _after() -> Dictionary:
+	for k: String in KEYS:
+		var bar: Power = cols[k].bar
+		if bar.hover > 0:
+			return CarrierRules.power_after(ui.carrier(), k, bar.target(bar.hover))
+	return {}
 
 
 ## One card for each thing on the ship that takes or gives power.
@@ -172,13 +198,14 @@ func set_to(k: String, want: int) -> void:
 	refresh()
 
 
-## Four large cells. Click or drag sets the power. A click on the last lit cell takes it away.
+## Four large cells. While the pointer is on one, the cells that a click would light or put out, in all systems, have a mark. Click or drag sets the power. A click on the last lit cell takes it away.
 class Power:
 	extends Control
 	var own: UiEngine
 	var key := ""
 	var value := -1
 	var out := false
+	var then := -1 ## the power after a click at the pointer, maybe on another bar
 	var hover := -1
 	var _drag := false
 
@@ -186,11 +213,16 @@ class Power:
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		mouse_exited.connect(func(): hover = -1; own.refresh(); queue_redraw())
 
-	func put(v: int, broken: bool) -> void:
-		if v != value or broken != out:
+	func put(v: int, broken: bool, next: int) -> void:
+		if v != value or broken != out or next != then:
 			value = v
 			out = broken
+			then = next
 			queue_redraw()
+
+	## What a click on cell n does: the last lit cell goes out.
+	func target(n: int) -> int:
+		return n - 1 if n == value and not _drag else n
 
 	func _at(x: float) -> int:
 		return clampi(int(floorf(x / (size.x / 4))) + 1, 0, 4)
@@ -210,6 +242,8 @@ class Power:
 			if e.pressed:
 				var n := _at(e.position.x)
 				own.set_to(key, n - 1 if n == value else n)
+			else:
+				own.refresh()
 
 	func _draw() -> void:
 		var w := (size.x - 18) / 4
@@ -217,11 +251,16 @@ class Power:
 			var r := Rect2(i * (w + 6), 0, w, size.y)
 			var on := i < value
 			var c := (T.DANGER.darkened(0.3) if out else T.ORANGE) if on else T.RAISED
-			if hover > 0 and i < hover:
-				c = c.lightened(0.12)
 			draw_rect(r, c)
-			if not on:
-				draw_rect(r, T.FAINT if hover > 0 and i < hover else T.LINE, false, 1)
+			if on and i >= then: # it goes out
+				draw_rect(r, Color(T.BG, 0.72))
+				draw_rect(r.grow(-1.5), WARN, false, 3)
+				draw_line(r.position + Vector2(w * 0.35, r.size.y / 2), r.position + Vector2(w * 0.65, r.size.y / 2), WARN, 4)
+			elif not on and i < then: # it lights
+				draw_rect(r, Color(T.ORANGE, 0.35))
+				draw_rect(r.grow(-1.0), T.ORANGE_HI, false, 2)
+			elif not on:
+				draw_rect(r, T.LINE, false, 1)
 
 
 ## The side view. The bow is at the right. Each system stands over its own column.

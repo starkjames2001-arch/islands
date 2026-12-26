@@ -213,4 +213,5 @@ func test_build() -> void:
 	t.same(s.build(0, at, "factory"), "You need 12 Steel.", "no steel")
 	s.sides[0].steel = 200.0
 	s.add_unit("tank", 1, at.x, at.z + 40.0, 0.0)
-	t.same(s.build(0, at, "factory"), "Enemy tanks are too near. Shoot them first.", "battle")
+	t.same(s.build(0, at, "factory"), "You cannot build: an enemy tank is too near. Send your tanks.", "battle")
+	t.check("gunboats" in Orders.too_near(s.add_unit("gunboat", 1, at.x + 90.0, at.z, 0.0)), "a gunboat needs another answer")

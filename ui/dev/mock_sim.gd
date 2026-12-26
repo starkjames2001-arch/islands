@@ -250,6 +250,7 @@ func count(side: int, type := "") -> int:
 			n += 1
 	return n
 func cap(_side: int) -> int: return 26
+func queued(_side: int) -> int: return 0
 func has_pump(i: Object) -> bool:
 	for b in buildings:
 		if b.island == i.id and b.type == "pump" and b.prog >= 1:
@@ -289,20 +290,7 @@ func hire(job: String) -> String:
 	calls.append(["hire", job])
 	return ""
 func set_power(side: int, key: String, d: int) -> bool:
-	var y: Dictionary = sides[side].carrier.sys
-	if y[key].power + d < 0 or y[key].power + d > 4:
-		return false
-	var sum := 0
-	for k in y:
-		sum += y[k].power
-	if d > 0 and sum >= Rules.POWER:
-		var o = null
-		for k in y:
-			if k != key and y[k].power > 0 and (o == null or y[k].power > o.power):
-				o = y[k]
-		o.power -= 1
-	y[key].power += d
-	return true
+	return CarrierRules.set_power(sides[side].carrier, key, d)
 func why_no_build(_side: int, _i: Object, type: String) -> String:
 	return "You need %d Steel." % Rules.BUILDINGS[type].steel if sides[0].steel < Rules.BUILDINGS[type].steel else ""
 func fit_place(i: Object, _type: String, x: float, z: float, a, _reach: float) -> Array:
