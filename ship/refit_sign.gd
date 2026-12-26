@@ -96,7 +96,7 @@ func show_refit(r: ShipRefit) -> void:
 	var c := "free"
 	var item: String = RefitRules.ITEMS[one.item].name if one.item != "" else ""
 	match one.state:
-		"junk": text = "Rests lie here"
+		"junk": text = "Full of scrap"
 		"locked": text = "The door is stuck"
 		"ok":
 			text = item + ("" if one.on else ": off") + (", damaged" if one.hp < RefitModels.DAMAGED else "")

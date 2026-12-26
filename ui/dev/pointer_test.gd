@@ -137,6 +137,7 @@ func _run() -> void:
 	await tick()
 	await click(centre(ui.menu.col.get_child(4)))
 	check("a level starts a war", got.level in ["easy", "normal", "hard"])
+	await _ship_station()
 	await _keys()
 	await _groups()
 	await _sizes()
@@ -147,6 +148,101 @@ func _run() -> void:
 		ui.sync(0.016, view)
 	print("map sync without drawing: %.2f ms" % ((Time.get_ticks_usec() - t0) / 100000.0))
 	print("FAILED: %d" % bad if bad else "all ok")
+
+
+## The Ship station on the real rules: choose, order, cancel, switch, remove, and the panel at a place.
+func _ship_station() -> void:
+	var s := war()
+	var r: ShipRefit = s.sides[0].refit
+	r.steel = RefitRules.ITEMS.mast.steel + 2.0
+	var had := r.steel
+	ui.mode = "ship"
+	await tick()
+	await click(centre(ui.ship.cards.deck_mount))
+	check("a click on a card opens the place", ui.ship.slot == "deck_mount" and ui.ship.place_ui.rows.size() == 4)
+	await click(ui.ship.cut.global_position + ui.ship.cut.box("engine").get_center())
+	check("a click on the place in the ship opens it", ui.ship.slot == "engine")
+	ui.ship.key(KEY_RIGHT)
+	check("the keys go to the next place", ui.ship.slot == "aft_star")
+	ui.ship.key(KEY_W)
+	check("and to the other row", ui.ship.slot == "aft_port")
+	await click(centre(ui.ship.cards.deck_mount))
+	await click(centre(ui.ship.place_ui.rows[1].card))
+	check("a grey choice orders nothing", r.queue.is_empty())
+	move(centre(ui.ship.place_ui.rows[3].card))
+	await tick()
+	check("the totals show how it would be", ui.ship.totals.engine[0].text == "9 of 8")
+	await click(centre(ui.ship.place_ui.rows[3].card))
+	check("one click orders", r.queue.size() == 1 and r.queue[0].item == "mast" and r.steel == 2.0)
+	await click(centre(ui.ship.place_ui.rows[-1].card))
+	check("cancel gives the goods back", r.queue.is_empty() and r.steel == had and r.slots.deck_mount.state == "empty")
+	ui.ship.key(KEY_ENTER)
+	check("Enter goes into the list first", ui.ship.place_ui.focus == 0 and r.queue.is_empty())
+	check("Esc goes out of the list", ui.back() and ui.ship.place_ui.focus == -1)
+	ui.ship.key(KEY_ENTER)
+	ui.ship.key(KEY_ENTER)
+	check("Enter orders", r.queue.size() == 1 and r.queue[0].item == "flak")
+	await click(centre(ui.ship.cards.aft_star))
+	await click(centre(ui.ship.place_ui.rows[0].card))
+	check("a second job waits", r.queue.size() == 2 and ui.ship.chips.get_child(1) is UiCard)
+	await click(ui.ship.chips.get_child(1).global_position + Vector2(40, 20))
+	check("a click on its chip makes it the first", r.queue[0].slot == "aft_star")
+	RefitRules.cancel(s, "aft_star")
+	RefitRules.cancel(s, "deck_mount")
+	await click(centre(ui.ship.cards.roof_mount))
+	await click(centre(ui.ship.place_ui.rows[0].card))
+	check("switch off", not r.slots.roof_mount.on)
+	await click(centre(ui.ship.place_ui.rows[0].card))
+	check("switch on", r.slots.roof_mount.on)
+	await click(centre(ui.ship.place_ui.rows[-1].card))
+	check("Remove asks one time", r.queue.is_empty() and ui.ship.place_ui.sure)
+	await click(centre(ui.ship.place_ui.rows[-1].card))
+	check("the second click removes", r.queue.size() == 1 and r.queue[0].do == "clear")
+	RefitRules.cancel(s, "roof_mount")
+	for id: String in ui.ship.cards:
+		var b: Rect2 = ui.ship.cut.box(id)
+		check("the place is in the picture: " + id, Rect2(Vector2.ZERO, ui.ship.cut.size).encloses(b) and not b.intersects(ui.ship.cards[id].get_rect()))
+	check("the panels do not cover the strip", not ui.ship.wait.get_global_rect().intersects(ui.strip.panel.get_global_rect()) and not ui.ship.right.get_global_rect().intersects(ui.strip.panel.get_global_rect()))
+	# at the place
+	ui.mode = "bridge"
+	view.slot_near = "deck_mount"
+	ui.build.open("deck_mount")
+	await tick()
+	check("the panel at a place shows the pointer", ui.pointer_free() and ui.build.panel.visible)
+	ui.build.key(KEY_1)
+	check("a number orders", r.queue.size() == 1 and r.queue[0].item == "flak")
+	await tick()
+	check("the panel is on the screen", ui.root.get_rect().encloses(ui.build.panel.get_global_rect()))
+	check("Esc closes it", ui.back() and not ui.build.panel.visible and not ui.pointer_free())
+	view.slot_near = ""
+	if "wrecks" in s: # a wreck on the map: one right click sends the ship
+		var c := s.carrier(0)
+		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": c.x + 150.0, "z": c.z + 40.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+		ui.mode = "map"
+		above(c.x, c.z, 500)
+		await tick()
+		var p = ui.project(c.x + 150.0, 4.0, c.z + 40.0)
+		await click(p)
+		check("a click on a wreck selects the ship", ui.sel.has(c.id))
+		ui.select([])
+		await click(p, MOUSE_BUTTON_RIGHT)
+		check("a right click on a wreck sends the ship", c.order.t in ["move", "go"])
+		s.wrecks.clear()
+	# from the other screens
+	ui.mode = "hangar"
+	await tick()
+	got.station = ""
+	await click(centre(ui.hangar.need))
+	check("the missile card leads to the place of the launcher", got.station == "ship" and RefitRules.SLOTS[ui.ship.slot].kind == "mount" and r.slots[ui.ship.slot].state in ["empty", "build"])
+	for m in ["ship", "engine"]:
+		ui.mode = m
+		await tick()
+		var small := []
+		for c in ui.root.find_children("*", "", true, false):
+			if (c is BaseButton or c is UiCard) and c.is_visible_in_tree() and (c.size.y < 40.5 or c.size.x < 40.5):
+				small.append("%s %s" % [c.tooltip_text, c.size])
+		check("all things to click are large enough: %s %s" % [m, small], small.is_empty())
+	ui.setup(sim)
 
 
 func key(k: Key) -> void:
@@ -190,7 +286,7 @@ func _keys() -> void:
 			if "{" in Keys.fill(r[0]): check("a hint names an unknown action " + r[0], false)
 	for q in ui.goals.steps:
 		if "{" in Keys.fill(q.text): check("a goal names an unknown action " + q.text, false)
-	for m in ["helm", "map", "hangar", "engine", "weapons", "vehicles"]:
+	for m in ["helm", "map", "hangar", "engine", "weapons", "vehicles", "crew"]:
 		ui.mode = m
 		ui.show_keys(true)
 		await tick()

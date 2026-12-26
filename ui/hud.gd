@@ -15,6 +15,7 @@ var _seen := {}
 var _last := 0.0
 var _yaw := 0.0
 var _rects: Array[Rect2] = []
+var _way_at := Vector3.ZERO ## the mark on the way glides from door to door
 
 
 func _ready() -> void:
@@ -47,6 +48,7 @@ func _draw() -> void:
 	var spot = ui.view.get("top", {}).get("spot")
 	if not (ui.mode == "vehicles" and spot is Dictionary) and ui.view.get("outside", true):
 		_islands()
+		_wrecks()
 	match ui.mode:
 		"bridge":
 			_bridge(c)
@@ -152,6 +154,31 @@ func _islands() -> void:
 		_isle(ui.sim.island(ui.goals.isle), o, false)
 
 
+## A wreck near the ship: its name, its Steel, and how much of it is on board.
+func _wrecks() -> void:
+	if ui.mode not in ["bridge", "helm"]:
+		return
+	var s := ui.carrier()
+	for w: Dictionary in ui.wrecks():
+		var d := Rules.dist(s.x, s.z, w.x, w.z)
+		if d > 600.0:
+			continue
+		var p = ui.project(w.x, 16, w.z)
+		if p == null or p.x < 60 or p.x > size.x - 60:
+			continue
+		var got: float = w.get("found", 0.0)
+		var words := "%s, %d Steel   %d m" % [w.get("name", "Wreck"), roundi(w.get("steel", 0.0)), roundi(d / 10) * 10]
+		if d < 90.0:
+			words = "Takes the Steel  %d%%" % int(got * 100.0) if absf(s.sp) < 5.0 else "Stop here to take %d Steel" % roundi(w.get("steel", 0.0))
+		var at := Vector2(p.x, clampf(p.y, T.u(T.TOP) + 90, size.y * 0.66))
+		if at.distance_to(size / 2) < 60.0:
+			at.y = size.y / 2 - 70.0
+		var r := D.chip(self, at, words, "steel", T.TEXT, 17, T.PANEL_SOFT)
+		_rects.append(r)
+		if got > 0.0:
+			D.bar(self, Rect2(r.position.x, r.end.y + 2, r.size.x, 5), got, T.TEAL)
+
+
 func _isle(i: Object, o: Vector2, bold: bool) -> void:
 	var p = ui.project(i.x, 34, i.z)
 	if p == null or p.x < 60 or p.x > size.x - 60:
@@ -212,8 +239,9 @@ func _compass(yaw: float) -> void:
 
 # ---------- the bridge and the helm ----------
 func _bridge(c: Vector2) -> void:
-	if ui.talk.open():
+	if ui.talk.open() or ui.build.slot != "":
 		return
+	_way()
 	_dot(c)
 	var room: String = ui.view.get("room", "")
 	if room != "": # the name of the room that the player comes into
@@ -229,8 +257,47 @@ func _bridge(c: Vector2) -> void:
 			if s[0] == id:
 				name = s[1]
 		_keys(c + Vector2(0, 54), [["{use}", name]])
+	elif ui.view.get("slot_near", "") != "" and ui.talk.near == null and ui.refit():
+		var at: String = ui.view.slot_near
+		_keys(c + Vector2(0, 54), [["{use}", "%s: %s" % [RefitRules.SLOTS[at].name, _slot_words(at)]]])
 	elif _help():
 		_keys(Vector2(size.x / 2, size.y - 100 * T.k), Keys.HINTS.bridge)
+
+
+func _slot_words(id: String) -> String:
+	var one: Dictionary = ui.refit().slots[id]
+	var j := UiPlace.job(ui.refit(), id)
+	if not j.is_empty():
+		return "in work, %d%%" % int(j.done * 100.0)
+	return {"empty": "build", "junk": "clear the scrap", "locked": "open the door", "wreck": "repair or clear"}.get(one.state, RefitRules.ITEMS.get(one.item, {"name": ""}).name.to_lower())
+
+
+## The way to the place of the goal: a mark at the next door or stairs, with an arrow at the edge when it is out of the picture.
+func _way() -> void:
+	var w: Dictionary = ui.view.get("way", {})
+	if w.is_empty():
+		_way_at = Vector3.ZERO
+		return
+	var to: Vector3 = w.at + Vector3(0, 1.4, 0)
+	_way_at = to if _way_at == Vector3.ZERO or _way_at.distance_to(to) > 25.0 else _way_at.lerp(to, 0.12)
+	var ship: Transform3D = ui.view.get("ship", Transform3D())
+	var q := ship * _way_at
+	var p = ui.project(q.x, q.y, q.z)
+	var words := "%s, %d m" % [RefitRules.SLOTS[ui.goals.slot].name, roundi(w.far)]
+	var edge := Rect2(Vector2.ZERO, size).grow_individual(-70, -T.u(T.TOP) - 70, -70, -130)
+	var color := T.ORANGE_HI
+	if p == null or not edge.has_point(p):
+		var cam: Camera3D = ui.view.get("camera")
+		var v := cam.global_basis.inverse() * (q - cam.global_position)
+		var d := Vector2(v.x, -v.y if v.z < 0.0 else absf(v.x) * 0.2 + 1.0).normalized()
+		p = (size / 2 + d * size.length()).clamp(edge.position, edge.end)
+		var s := d.orthogonal()
+		draw_colored_polygon(PackedVector2Array([p + d * 26, p + s * 18, p + d * 6, p - s * 18]), color)
+		D.chip(self, Vector2(clampf(p.x, 150, size.x - 150), p.y - 42 * T.k), words, "", T.TEXT, 17, T.PANEL)
+		return
+	var up := 4.0 * sin(ui.time * 4.0)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, 12 + up), p + Vector2(-11, -4 + up), p + Vector2(0, 1 + up), p + Vector2(11, -4 + up)]), color)
+	D.chip(self, p + Vector2(0, -24 * T.k + up), words, "", T.TEXT, 17, T.PANEL)
 
 
 func _helm() -> void:
@@ -392,24 +459,51 @@ func _weapons(c: Vector2) -> void:
 	_aim(c, s, t)
 	var broken: bool = s.sys.guns.out or s.sys.guns.power == 0
 	if s.cd > 0.05:
-		_ring(c, 33, 1 - s.cd / Rules.UNITS.carrier.reload)
+		_ring(c, 33, 1 - s.cd / s.spec.reload)
 	if t:
 		_target(t, s, true, 66)
 	if broken:
 		D.chip(self, c + Vector2(0, 120), Keys.fill("The weapons have no power. Press {to_engine}") if s.sys.guns.power == 0 else "The weapons are broken", "warning", T.DANGER, 17, T.DANGER_BG)
-	var list := [["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0], ["torpedo", "Torpedoes", _num(s, "eels", 2), Keys.label("torpedo"), _num(s, "eel_wait", 0) > 0 or _num(s, "eels", 2) < 1 and _num(s, "eel_load", 0) > 0], ["flares", "Decoys", s.flares, Keys.label("decoys"), false]]
+	var tubes := ui.missing("tubes")
+	var list := [
+		["missile", "Missiles", s.missiles, Keys.label("missile"), s.tube > 0, ui.missing("launcher")],
+		["torpedo", "Torpedoes", _num(s, "eels", 2), Keys.label("torpedo"), _num(s, "eel_wait", 0) > 0 or _num(s, "eels", 2) < 1 and _num(s, "eel_load", 0) > 0, tubes],
+		["flares", "Decoys", s.flares, Keys.label("decoys"), false, ""]]
 	var cw := 158.0 * T.k
-	var r := _plate(cw * 3 + 12, 72 * T.k)
+	var gun := _gun()
+	var gw := (maxf(D.width(gun[1], 17, "bold"), D.width(gun[2], 16)) + 66.0) if gun.size() else 0.0
+	var r := _plate(cw * 3 + 12 + gw, 72 * T.k)
+	var my := r.get_center().y
+	if gun.size():
+		var gx := r.position.x + 18
+		D.icon(self, Vector2(gx + 13, my), gun[0], 26, gun[3])
+		D.text(self, Vector2(gx + 36, my - 11 * T.k), gun[1], 17, gun[3], "bold")
+		D.text(self, Vector2(gx + 36, my + 14 * T.k), gun[2], 16, T.MUTED)
+		draw_rect(Rect2(r.position.x + gw + 4, r.position.y + 12, 1, r.size.y - 24), T.LINE)
 	for i in 3:
 		var l: Array = list[i]
-		var x := r.position.x + 18 + i * cw
-		var y := r.get_center().y
-		var none: bool = l[2] < 1
-		var col := T.FAINT if none else T.TEXT
-		D.icon(self, Vector2(x + 13, y), l[0], 26, col)
-		D.text(self, Vector2(x + 36, y - 11 * T.k), str(int(l[2])), 24, T.DANGER if none else T.TEXT, "num")
-		D.text(self, Vector2(x + 36, y + 14 * T.k), "Loading" if l[4] else l[1], 16, T.ORANGE_HI if l[4] else T.MUTED)
-		_key(Vector2(x + 36 + 24 * T.k, y - 11 * T.k), l[3])
+		var x := r.position.x + gw + 18 + i * cw
+		var no: bool = l[5] != ""
+		var none: bool = l[2] < 1 or no
+		D.icon(self, Vector2(x + 13, my), l[0], 26, T.FAINT if none else T.TEXT)
+		if no: # the ship cannot do it: say why, in place of the number
+			D.text(self, Vector2(x + 36, my - 11 * T.k), l[1], 17, T.FAINT, "bold")
+			D.text(self, Vector2(x + 36, my + 14 * T.k), l[5], 16, Color("e8c25a"))
+			continue
+		D.text(self, Vector2(x + 36, my - 11 * T.k), str(int(l[2])), 24, T.DANGER if none else T.TEXT, "num")
+		D.text(self, Vector2(x + 36, my + 14 * T.k), "Loading" if l[4] else l[1], 16, T.ORANGE_HI if l[4] else T.MUTED)
+		_key(Vector2(x + 36 + 24 * T.k, my - 11 * T.k), l[3])
+
+
+## The deck gun: [icon, name, range, colour]. Empty in a war without shipbuilding.
+func _gun() -> Array:
+	var r := ui.refit()
+	if r == null:
+		return []
+	var one: Dictionary = r.slots.bow_gun
+	if one.state != "ok":
+		return ["ring", "No deck gun", "Build one ({to_ship})".replace("{to_ship}", Keys.label("to_ship")), T.FAINT]
+	return [one.item, RefitRules.ITEMS[one.item].name, "Reaches %d m" % roundi(AimRules.reach(ui.carrier())), T.TEXT if one.on else T.FAINT]
 
 
 static func _num(e: Object, key: String, other: float) -> float:

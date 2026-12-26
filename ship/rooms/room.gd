@@ -409,7 +409,7 @@ func slot_sign(p: Vector3, slot: String, l: String) -> void:
 	k.bolts(p + Vector3(-0.045, -0.14, -0.39), p + Vector3(-0.045, -0.14, 0.39), 2, 0.022)
 	var name: String = RefitRules.SLOTS[slot].name.to_upper()
 	sign_at(p + Vector3(-0.045, 0.075, -0.06), 0.0, name, 0.12, CREAM, DARK)
-	var item_name: String = RefitRules.ITEMS[ShipFit.item_of(l)].name.to_upper() if ShipFit.item_of(l) != "" else {"junk": "FULL OF RESTS", "locked": "LOCKED", "empty": "FREE"}[s]
+	var item_name: String = RefitRules.ITEMS[ShipFit.item_of(l)].name.to_upper() if ShipFit.item_of(l) != "" else {"junk": "FULL OF SCRAP", "locked": "LOCKED", "empty": "FREE"}[s]
 	sign_at(p + Vector3(-0.045, -0.07, -0.06), 0.0, item_name, 0.09, 0x1a1c18 if s == "empty" else CREAM, OCHRE if s == "empty" else 0x1d3a44)
 	k.rod(p + Vector3(-0.03, 0.0, 0.36), p + Vector3(-0.07, 0.0, 0.36), 0.05, LIGHT, 10)
 	var g: BridgeKit = glow if color != 0x5b6164 else k

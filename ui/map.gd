@@ -15,6 +15,7 @@ var mouse := Vector2(-1, -1)
 var inside := false
 var hover: Ent = null
 var hover_isle: Object = null
+var hover_wreck := {}
 var marks: Array[Dictionary] = [] ## own and enemy things on the screen now: {e, p, n, list}
 var blocks: Array[Dictionary] = [] ## buildings with an icon now: {b, p, p0}
 var labels := {} ## island id -> Rect2
@@ -52,6 +53,7 @@ func sync(dt: float) -> void:
 	else:
 		hover = null
 		hover_isle = null
+		hover_wreck = {}
 	queue_redraw()
 
 
@@ -165,6 +167,7 @@ func _reach(e: Ent) -> float:
 func _find() -> void:
 	hover = null
 	hover_isle = null
+	hover_wreck = {}
 	var best := 1.0
 	for m in marks:
 		var d: float = m.p.distance_to(mouse) / _reach(m.e)
@@ -176,6 +179,11 @@ func _find() -> void:
 	for q in blocks:
 		if ppm >= 0.9 and q.p.distance_to(mouse) < maxf(14, q.b.r * ppm):
 			hover = q.b
+			return
+	for w: Dictionary in ui.wrecks():
+		var p = ui.project(w.x, 4.0, w.z)
+		if p != null and p.distance_to(mouse) < 24.0:
+			hover_wreck = w
 			return
 	for id in labels:
 		if labels[id].has_point(mouse):
@@ -292,6 +300,8 @@ func _click(add: bool) -> void:
 		ui.open_island(hover.island)
 	elif hover_isle:
 		ui.open_island(hover_isle.id)
+	elif hover_wreck: # the ship is what goes there: select it, then a right click sends it
+		ui.select([ui.carrier().id])
 	elif not add:
 		ui.select([])
 
@@ -327,6 +337,11 @@ func _order(add: bool) -> void:
 		ui.armed = ""
 		return
 	if ui.sel.is_empty():
+		_collect()
+		_find()
+		if hover_wreck and hover == null: # only the ship can use a wreck
+			_sail(hover_wreck)
+			return
 		ui.result("Select units first: click them, or drag a box.")
 		return
 	_collect()
@@ -336,8 +351,19 @@ func _order(add: bool) -> void:
 		ui.command(hover.x, hover.z, hover, add)
 	elif hover_isle and (g == null or labels.has(hover_isle.id) and labels[hover_isle.id].has_point(mouse)):
 		ui.command(hover_isle.x, hover_isle.z, null, add)
+	elif hover_wreck and ui.sel.has(ui.carrier().id):
+		_sail(hover_wreck)
 	elif g != null:
 		ui.command(g.x, g.y, null, add)
+
+
+## The ship stops next to the wreck, on its own side of it.
+func _sail(w: Dictionary) -> void:
+	var c := ui.carrier()
+	var d := Vector2(c.x - w.x, c.z - w.z).limit_length(38.0)
+	if ui.result(ui.sim.sail_to(w.x + d.x, w.z + d.y)):
+		ui.used["order"] = true
+		mark(w.x, w.z, false, [c])
 
 
 ## What a right click does here: [text, icon, colour]
@@ -347,6 +373,8 @@ func intent() -> Array:
 			return ["Fire at the %s" % Ui.title(hover).to_lower(), "missile", T.DANGER]
 		return ["Click an enemy", "missile", T.MUTED]
 	var l := ui.selected()
+	if hover_wreck and hover == null and (l.is_empty() or ui.sel.has(ui.carrier().id)):
+		return ["Right click: sail there, about %d Steel" % roundi(hover_wreck.get("steel", 0.0)), "steel", T.TEAL]
 	if l.is_empty():
 		return []
 	var air := false
@@ -398,6 +426,8 @@ func _draw() -> void:
 		_tie(m)
 	for q in blocks:
 		_building(q.b, q.p)
+	for w: Dictionary in ui.wrecks():
+		_wreck(w)
 	_selected()
 	for i in ui.sim.islands:
 		_label(i)
@@ -571,6 +601,24 @@ func _building(b: Ent, p: Vector2) -> void:
 		D.bar(self, Rect2(p.x - 13, p.y + 13, 26, 4), b.prog, T.TEAL)
 	elif hurt:
 		D.bar(self, Rect2(p.x - 13, p.y + 13, 26, 4), b.hp / b.hp_max, UiKit.hp_color(b.hp / b.hp_max))
+
+
+func _wreck(w: Dictionary) -> void:
+	var p = ui.project(w.x, 4.0, w.z)
+	if p == null or not Rect2(Vector2.ZERO, size).grow(30).has_point(p):
+		return
+	var hot: bool = not hover_wreck.is_empty() and hover_wreck.x == w.x and hover_wreck.z == w.z
+	var r := Rect2((p - Vector2(13, 13)).round(), Vector2(26, 26))
+	draw_rect(r, Color(T.BG, 0.9))
+	draw_rect(r, T.TEXT if hot else T.MUTED, false, 1.5)
+	D.icon(self, p, "wreck", 18, T.TEXT)
+	var got: float = w.get("found", 0.0)
+	if got > 0.0:
+		D.bar(self, Rect2(p.x - 13, p.y + 16, 26, 5), got, T.TEAL)
+	if ppm > 0.55 or hot:
+		var y: float = p.y + (32.0 if got > 0.0 else 26.0)
+		D.text(self, Vector2(p.x, y), w.get("name", "Wreck"), 16, T.TEXT, "cond", 0.5, 0.5, true)
+		D.text(self, Vector2(p.x, y + 17 * T.k), "about %d Steel" % roundi(w.get("steel", 0.0)), 16, T.MUTED, "cond", 0.5, 0.5, true)
 
 
 func _shot(m: Variant, c: Color) -> void:

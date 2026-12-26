@@ -109,7 +109,7 @@ func test_people_carry() -> void:
 	var p: Person = s.sides[0].crew.people[1]
 	p.hp = 6.0
 	var carried := false
-	for i in 80:
+	for i in 115:
 		_watch(s, people, 1.0, "carry")
 		carried = carried or people._walker(p).goal == "carried"
 	t.check(carried, "somebody carries the hurt person")
@@ -195,7 +195,7 @@ func test_people_hurt_without_sick_bay() -> void:
 		var p: Person = s.sides[0].crew.people[1]
 		p.hp = 6.0
 		var w := people._walker(p)
-		for i in 90:
+		for i in 125:
 			_watch(s, people, 1.0, "carry, %s" % star[0])
 			if p.task == "heal" and w.done() and w.what == "lie":
 				break

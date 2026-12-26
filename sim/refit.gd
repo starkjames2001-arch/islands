@@ -239,7 +239,7 @@ static func can(s: Sim, slot: String, do: String, item := "") -> String:
 			item = one.item
 		"build":
 			if one.state != "empty":
-				return {"junk": "Clear the rests first.", "locked": "Open the door first.", "wreck": "Clear the wreck first.", "ok": "Remove the old equipment first."}.get(one.state, "This place is not free.")
+				return {"junk": "Clear the scrap first.", "locked": "Open the door first.", "wreck": "Clear the wreck first.", "ok": "Remove the old equipment first."}.get(one.state, "This place is not free.")
 			var d: Dictionary = ITEMS[item]
 			if SLOTS[slot].kind not in d.fits:
 				return "It does not fit here."
@@ -539,7 +539,7 @@ static func _finish(s: Sim, r: ShipRefit, job: Dictionary) -> void:
 			one.state = "junk"
 			one.find = _find(s, job.slot)
 			text = "%s: the door is open." % place
-			text += " Rests, and %s. Clear them." % FINDS[one.find].name if one.find != "" else " Only rests. Clear them."
+			text += " Scrap, and %s. Clear them." % FINDS[one.find].name if one.find != "" else " Only scrap. Clear them."
 	refresh(s)
 	s.emit("refit", {"slot": job.slot, "do": job.do, "item": job.item, "text": text})
 

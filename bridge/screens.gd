@@ -289,15 +289,17 @@ func hangar(c: Control) -> void:
 	var W := c.size.x
 	var H := c.size.y
 	var bay: Array = v(s, "bay", [])
+	var places: int = CarrierRules.bay_size(sim, 0) if sim is Sim else Rules.BAY
+	var high := 108.0 if places <= 12 else 81.0
 	txt(c, "ON BOARD", 36, 44, 46, MUTED)
-	txt(c, "%d / %d" % [bay.size(), Rules.BAY], W * 0.5 - 30, 44, 60, TEXT, 2)
-	for i in Rules.BAY: # the places in the hangar
-		var r := Rect2(36 + (i % 4) * 105, 86 + (i / 4) * 108, 95, 98)
+	txt(c, "%d / %d" % [bay.size(), places], W * 0.5 - 30, 44, 60, TEXT, 2)
+	for i in places:
+		var r := Rect2(36 + (i % 4) * 105, 86 + (i / 4) * high, 95, high - 10)
 		c.draw_rect(r, DIM)
 		if i < bay.size():
 			c.draw_rect(r, Color("1d4a46"))
 			mark(c, r.position + r.size * 0.5 - Vector2(0, 14), str(v(bay[i], "type", "")), 0, -PI / 2, 22.0)
-			txt(c, unit_name(v(bay[i], "type", "")).split(" ")[0].to_upper(), r.position.x + 47, r.position.y + 80, 26, MUTED, 1, 88)
+			txt(c, unit_name(v(bay[i], "type", "")).split(" ")[0].to_upper(), r.position.x + 47, r.position.y + high - 28, 26, MUTED, 1, 88)
 	var x := W * 0.5 + 16
 	c.draw_rect(Rect2(x - 20, 24, 2, H - 48), LINE)
 	var q: Array = v(s, "queue", [])

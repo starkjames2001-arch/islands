@@ -157,6 +157,82 @@ func use(i: int, mode: String) -> void:
 	want(g.feet.distance_to(p) < 0.1, "stands in the %s again" % c[0])
 
 
+## The Ship station, and the same choice at the place itself.
+func _ship() -> void:
+	var r: ShipRefit = g.sim.sides[0].refit
+	r.steel = 60.0
+	g.sim.sides[0].parts += 20.0
+	var look := Vector2(g.yaw, g.pitch)
+	await tap(KEY_8)
+	await settle("ship")
+	g.ui.ship.open("deck_mount")
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
+	want(r.queue.size() == 1 and r.queue[0].item == "flak", "Enter orders a gun for the deck mount")
+	await shot("ship")
+	RefitRules.cancel(g.sim, "deck_mount")
+	want(r.queue.is_empty() and r.steel >= 59.0, "cancel gives all back")
+	await tap(KEY_D)
+	want(g.ui.ship.slot == "bow_gun" and g.mode == "ship", "D goes to the next place")
+	await tap(KEY_E)
+	await settle("bridge")
+	# at each place: the sign can be reached, and the player who looks at it can build
+	for id: String in ShipSlots.AT:
+		var s: Array = ShipSlots.AT[id].stand
+		g.feet = Vector3(s[0], ShipPlan.ROOMS[ShipSlots.AT[id].room].y, s[1])
+		g.yaw = s[2]
+		g.pitch = -0.1
+		await frames(3)
+		want(g.near_slot == id, "%s: at the place: %s%s" % [id, g.near_slot, g.near])
+	await shot("ship_hull")
+	var s0: Array = ShipSlots.AT.port_room.stand
+	g.feet = Vector3(s0[0], ShipPlan.ROOMS[ShipSlots.AT.port_room.room].y, s0[1])
+	g.yaw = s0[2]
+	await frames(3)
+	await shot("ship_place")
+	await tap(KEY_E)
+	want(g.ui.build.slot == "port_room", "E opens the choice at the port room")
+	var at := g.feet
+	await hold(KEY_W, true)
+	await frames(20)
+	await hold(KEY_W, false)
+	want(g.feet == at, "he stays there")
+	await shot("ship_panel")
+	await tap(KEY_1)
+	want(r.queue.size() == 1 and r.queue[0].do == "clear" and g.mode == "bridge", "key 1 clears the rests")
+	await tap(KEY_ESCAPE)
+	want(g.ui.build.slot == "" and g.mode == "bridge", "Esc closes the panel")
+	for n in 40:
+		if r.queue.is_empty():
+			break
+		await war(5)
+	want(r.slots.port_room.state == "empty", "the engineers clear it")
+	await tap(KEY_E)
+	await tap(KEY_1)
+	await tap(KEY_E)
+	want(r.queue.size() == 1 and r.queue[0].item == "sick_bay" and g.ui.build.slot == "", "orders a sick bay there")
+	await frames(16)
+	want(g.ui.goals.now >= 3, "the goals go on: " + g.ui.goals.text)
+	# the way from the bridge to the port room
+	g.feet = Game.START
+	await frames(3)
+	var far: float = g.way_to("port_room").far
+	want(far > 20.0 and far < 120.0, "the way from the bridge: %d m" % far)
+	for n in 40:
+		var w := g.way_to("port_room")
+		if w.last:
+			break
+		g.feet = w.at
+		await frames(1)
+	want(g.way_to("port_room").last, "the mark leads to the port room")
+	await frames(2)
+	await shot("ship_way")
+	g.feet = Game.START
+	g.yaw = look.x
+	g.pitch = look.y
+	await frames(3) # the camera is back on the bridge
+
+
 func _aboard() -> void:
 	want(await walk("st_bridge"), "through the door of the bridge")
 	want(g.inside.here == "stairs", "in the stairs: " + g.inside.here)
@@ -190,14 +266,19 @@ func _aboard() -> void:
 
 func _play() -> void:
 	await frames(5)
-	await war(5 if parts == ["walk"] else 30)
+	await war(5 if parts in [["walk"], ["ship"]] else 30)
 	await shot("title")
 	g.start("easy")
 	await settle("bridge")
 	await shot("bridge")
+	if parts == ["ship"]:
+		await shot("ship_goal")
+		await _ship()
+		return
 	if parts == ["walk"]: # only the rooms of the ship
 		await _aboard()
 		return
+	await _ship()
 	# talk to a person of the crew, who is put in front of the camera here
 	var w := g.people.walkers[0]
 	var eye := g.people.global_transform.affine_inverse() * g.cam.global_transform

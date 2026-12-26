@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Everything that is flat on the screen. Game sets `mode`, calls sync() each picture and event() for each event of the Sim.
 ## Orders go to the Sim from here. The reason that the Sim returns becomes a toast.
 
-signal station(id: String) ## a click on the station strip: bridge helm map hangar weapons vehicles engine crew
+signal station(id: String) ## a click on the station strip: bridge helm map hangar weapons vehicles engine crew ship
 signal start(level: String)
 signal resume_game
 signal continue_saved
@@ -14,14 +14,15 @@ signal drive(ent: Ent)
 signal look_at(x: float, z: float)
 signal map_pan(delta_px: Vector2) ## the camera moves by this many pixels over the ground
 signal map_zoom(factor: float, at: Vector2) ## more than 1 = nearer. The point of the ground at `at` stays there
+signal pointer(free: bool) ## a panel over the 3D view needs the pointer, or needs it no more
 signal setting(key: String, value: Variant)
 signal sound(name: String) ## click order no ready good alarm
 
 const T := preload("res://ui/theme.gd")
-const POINTER := ["title", "map", "hangar", "engine", "crew", "pause", "end"]
+const POINTER := ["title", "map", "hangar", "engine", "crew", "ship", "pause", "end"]
 const HUD := ["bridge", "helm", "weapons", "vehicles"]
 const SHELL := ["title", "pause", "end"]
-const STATIONS := [["helm", "Helm", "Helm"], ["map", "Map", "Map"], ["hangar", "Hangar", "Hangar"], ["weapons", "Weapons", "Weapons"], ["vehicles", "Vehicles", "Vehicles"], ["engine", "Power", "Power"], ["crew", "Crew", "Crew"]]
+const STATIONS := [["helm", "Helm", "Helm"], ["map", "Map", "Map"], ["hangar", "Hangar", "Hangar"], ["weapons", "Weapons", "Weapons"], ["vehicles", "Vehicles", "Vehicles"], ["engine", "Power", "Power"], ["crew", "Crew", "Crew"], ["ship", "Ship", "Ship"]]
 const SAME := 10.0 ## seconds in which the same message is not shown again
 
 var sim: Object
@@ -51,10 +52,12 @@ var side: UiSide
 var hangar: UiHangar
 var engine: UiEngine
 var crew: UiCrew
+var ship: UiShip
 var toasts: UiToasts
 var menu: UiMenu
 var keycard: UiKeyCard
 var talk: UiTalk
+var build: UiBuild
 
 var _tick := 0.0
 var _t := -1.0
@@ -114,13 +117,16 @@ func _build() -> void:
 	hangar = UiHangar.new()
 	engine = UiEngine.new()
 	crew = UiCrew.new()
+	ship = UiShip.new()
 	toasts = UiToasts.new()
 	strip = UiStrip.new()
 	top = UiTop.new()
 	menu = UiMenu.new()
 	keycard = UiKeyCard.new()
 	talk = UiTalk.new()
-	for c in [map, hud, talk, engine, crew, strip, hangar, tray, side, toasts, keycard, top, menu]:
+	build = UiBuild.new()
+	build.opened.connect(func(on: bool) -> void: pointer.emit(on))
+	for c in [map, hud, talk, engine, crew, ship, strip, build, hangar, tray, side, toasts, keycard, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -184,6 +190,9 @@ func _set_mode(m: String) -> void:
 	hangar.visible = m == "hangar"
 	engine.visible = m == "engine"
 	crew.visible = m == "crew"
+	ship.visible = m == "ship"
+	if m != "bridge":
+		build.close()
 	strip.visible = not shell
 	top.visible = not shell
 	toasts.visible = not shell
@@ -199,7 +208,7 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, crew, toasts, top, keycard, talk]:
+	for c in [strip, tray, side, hangar, engine, crew, ship, toasts, top, keycard, talk, build]:
 		c.place()
 
 
@@ -207,6 +216,11 @@ func _layout() -> void:
 func back() -> bool:
 	if talk.open():
 		talk.close()
+		return true
+	if build.slot != "":
+		build.close()
+		return true
+	if mode == "ship" and ship.back():
 		return true
 	if menu.visible and menu.page != "":
 		menu.open("settings" if menu.page == "keys" else "")
@@ -222,7 +236,7 @@ func back() -> bool:
 
 
 func pointer_free() -> bool:
-	return mode in POINTER
+	return mode in POINTER or build != null and build.slot != ""
 
 
 func sync(dt: float, new_view: Dictionary) -> void:
@@ -268,6 +282,9 @@ func refresh() -> void:
 		engine.refresh()
 	elif mode == "crew":
 		crew.refresh()
+	elif mode == "ship":
+		ship.refresh()
+	build.refresh()
 	keycard.refresh()
 
 
@@ -278,6 +295,59 @@ func me() -> Object:
 
 func carrier() -> Ent:
 	return sim.sides[0].carrier
+
+
+## What is built on the ship, or null when this war has no shipbuilding.
+func refit() -> ShipRefit:
+	return sim.sides[0].get("refit") if sim else null
+
+
+## People of this job who are alive
+func people(job: String) -> int:
+	var c: ShipCrew = me().crew
+	return c.people.filter(func(p: Person) -> bool: return p.job == job and p.alive()).size() if c else 0
+
+
+## All units of power that are in use: the four systems and the equipment.
+func power_used(stats: Dictionary) -> int:
+	var n: int = stats.used
+	for y: Dictionary in carrier().sys.values():
+		n += int(y.power)
+	return n
+
+
+## "" = the ship has this thing. Else the short reason for the player.
+func missing(item: String) -> String:
+	var r := refit()
+	if r == null or RefitRules.has(sim, 0, item) > 0.0:
+		return ""
+	var state := ""
+	for id: String in r.slots:
+		if r.slots[id].item == item:
+			state = r.slots[id].state if r.slots[id].on else "off"
+	return {"": "Not built", "build": "In work", "wreck": "Destroyed", "off": "Switched off"}.get(state, "No power")
+
+
+## Wrecks at sea that the player knows and that are not empty
+func wrecks() -> Array:
+	var l = sim.get("wrecks")
+	return l.filter(func(w: Dictionary) -> bool: return w.get("known", true) and w.get("found", 0.0) < 1.0) if l is Array else []
+
+
+## Opens the Ship station at the place where this item stands, or at the best place for it.
+func go_build(item: String) -> void:
+	var r := refit()
+	if r == null:
+		return
+	var best := ""
+	for id: String in RefitRules.SLOTS:
+		if r.slots[id].item == item:
+			best = id
+			break
+		if RefitRules.SLOTS[id].kind in RefitRules.ITEMS[item].fits and (best == "" or r.slots[id].state == "empty" and r.slots[best].state != "empty"):
+			best = id
+	ship.slot = best
+	station.emit("ship")
 
 
 func _list_mine() -> void:
@@ -559,7 +629,37 @@ func event(e: Dictionary) -> void:
 			var p = i.get("prize")
 			if p is Dictionary and p.size():
 				toast("Prize: %s. %s" % [p.name, p.text] if e.side == 0 else p.foe, "good" if e.side == 0 else "warn", i)
+		"refit":
+			toast(_refit_words(e), "good", null)
+		"refit_lost":
+			toast(e.get("text", "%s: the %s is destroyed." % [_place_name(e), _item_name(e)]), "danger")
+		"power_out":
+			toast(e.get("text", "Too little power. The %s stops." % _item_name(e)), "warn")
+		"steel":
+			if e.get("from", "") != "ship": # the message of the work names it already
+				toast(e.get("text", "%d Steel came on board." % e.get("amount", 0.0)), "good", e if e.has("x") and e.get("from", "") != "wreck" else null)
+		"wreck_found":
+			toast(e.get("text", "A wreck: %s. Stop next to it to take its Steel." % e.get("name", "an old ship")), "info", e if e.has("x") else null)
 		"shield":
 			toast("Kettle powers the shield of the enemy carrier. Take Kettle first.", "warn", sim.island("kettle"))
 		"last":
 			toast("The enemy carrier comes for you. Sink it.", "danger")
+
+
+static func _place_name(e: Dictionary) -> String:
+	return RefitRules.SLOTS.get(e.get("slot", ""), {"name": "The ship"}).name
+
+
+static func _item_name(e: Dictionary) -> String:
+	return RefitRules.ITEMS.get(e.get("item", ""), {"name": "equipment"}).name.to_lower()
+
+
+static func _refit_words(e: Dictionary) -> String:
+	if e.get("text", "") != "":
+		return e.text
+	match e.get("do", ""):
+		"open":
+			return "%s: the door is open. Clear the scrap." % _place_name(e)
+		"clear":
+			return "%s: the place is free." % _place_name(e)
+	return "%s: the %s is ready." % [_place_name(e), _item_name(e)]

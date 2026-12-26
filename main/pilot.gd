@@ -463,8 +463,8 @@ func spot_view() -> Variant:
 	if e:
 		if g.sim.shielded(e):
 			words = "Shield. Take Kettle first"
-		elif e.dist_to(c) > SpotRules.RANGE:
-			words = "Too far for the deck gun: %d of %d m" % [e.dist_to(c), SpotRules.RANGE]
+		elif e.dist_to(c) > c.spec.far:
+			words = "Too far for the deck gun: %d of %d m" % [e.dist_to(c), c.spec.far]
 		elif c.gun_load > 0.0:
 			words = "The deck gun loads: %d s" % ceili(c.gun_load)
 	return {"zoom": tan(deg_to_rad(CAM_WIDE / 2)) / tan(deg_to_rad(g.cam.fov / 2)), "aim": spot_aim, "target": e, "dist": spot_dist, "text": words}

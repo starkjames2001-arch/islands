@@ -1,6 +1,6 @@
 class_name UiCrew
 extends Control
-## The crew: 24 people in five groups, what each of them does now, and three orders for all. Fires and damage are at the top.
+## The crew: all people in five groups, what each of them does now, and three orders for all. Fires and damage are at the top.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
@@ -69,14 +69,19 @@ func _group(job: String) -> Control:
 	var c := K.col(5, [K.row(8, [K.grow(K.label(GROUP[job], 20, T.TEXT, "title")), count])])
 	c.custom_minimum_size.x = 252
 	var rows: Array[Row] = []
+	groups[job] = {"count": count, "rows": rows, "col": c}
 	for i in int(CrewRules.JOBS[job].count):
-		var r := Row.new()
-		r.own = self
-		r.job = job
-		rows.append(r)
-		c.add_child(r)
-	groups[job] = {"count": count, "rows": rows}
+		_row(job)
 	return c
+
+
+## One more row: with bunks on the ship there are more people.
+func _row(job: String) -> void:
+	var r := Row.new()
+	r.own = self
+	r.job = job
+	groups[job].rows.append(r)
+	groups[job].col.add_child(r)
 
 
 func _order(what: String) -> Control:
@@ -119,6 +124,10 @@ func refresh() -> void:
 	var gone := false
 	for job in GROUP:
 		var n := 0
+		while groups[job].rows.size() < by[job].size():
+			_row(job)
+		for i in groups[job].rows.size():
+			groups[job].rows[i].visible = i < by[job].size()
 		for i in by[job].size():
 			var p: Person = by[job][i]
 			n += 1 if p.alive() else 0
@@ -126,7 +135,7 @@ func refresh() -> void:
 			groups[job].rows[i].put(p, ui.sim.t)
 		K.put(groups[job].count, "%d" % n if n == by[job].size() else "%d of %d" % [n, by[job].size()])
 		K.tint(groups[job].count, T.MUTED if n == by[job].size() else T.DANGER)
-	K.put(fit, "A new person can take the Food of 1 unit for 3 minutes" if gone else "All 24 are fit" if well == 24 else "%d of 24 are fit" % well)
+	K.put(fit, "A new person can take the Food of 1 unit for 3 minutes" if gone else "All %d are fit" % crew.people.size() if well == crew.people.size() else "%d of %d are fit" % [well, crew.people.size()])
 	_show_alerts(crew)
 	_fit_height()
 	for what in picks:
@@ -171,7 +180,7 @@ func _show_alerts(crew: ShipCrew) -> void:
 
 static func does(p: Person) -> String:
 	if p.task == "carried":
-		return "Carried to the sick bay"
+		return "Carried to the %s" % CrewRules.PLACES[p.goal].name if p.goal in CrewRules.PLACES else "Carried"
 	if p.to != "":
 		return "%s to the %s" % ["Runs" if p.run else "Goes", CrewRules.PLACES[p.goal].name]
 	match p.task:
@@ -180,9 +189,11 @@ static func does(p: Person) -> String:
 		"saved":
 			return "Saved, on the way back"
 		"heal":
-			return "In the sick bay"
+			return "Hurt, in the %s" % CrewRules.PLACES[p.place].name if p.place != "sick_bay" else "In the sick bay"
 		"repair":
 			return "Repairs the %s" % NOUN[p.thing]
+		"build":
+			return "Gets steel" if p.target == 1 else "Builds in the %s" % CrewRules.PLACES[p.place].name
 	return "%s, %s" % [DOES.get(p.task, "Works"), CrewRules.PLACES[p.place].name]
 
 
@@ -216,9 +227,9 @@ func tell() -> void:
 		return
 	if not _dead.is_empty():
 		if _dead.size() == 1:
-			ui.toast("%s is dead. Hire a new %s (7)." % [_dead[0].name, _job(_dead[0].job)], "danger")
+			ui.toast(Keys.fill("%s is dead. Hire a new %s ({to_crew}).") % [_dead[0].name, _job(_dead[0].job)], "danger")
 		else:
-			ui.toast("%s dead. Hire new people (7)." % _several(PackedStringArray(_dead.map(func(e): return e.name))), "danger")
+			ui.toast(Keys.fill("%s dead. Hire new people ({to_crew}).") % _several(PackedStringArray(_dead.map(func(e): return e.name))), "danger")
 		_dead.clear()
 	if not _hurt.is_empty():
 		ui.toast("%s hurt." % _several(_hurt), "warn")
@@ -272,7 +283,7 @@ class Row:
 	func put(p: Person, t: float) -> void:
 		var dead := not p.alive()
 		var bad := not dead and (p.hp < CrewRules.LIMIT or p.task in ["heal", "carried"])
-		var busy := p.task in ["repair", "fire", "shoot", "fuel", "arm"]
+		var busy := p.task in ["repair", "build", "fire", "shoot", "fuel", "arm"]
 		K.put(name_l, p.name)
 		K.put(what, ("New one in %d s" % maxi(1, ceili(p.relief - t)) if p.relief > 0.0 else "Dead") if dead else UiCrew.does(p))
 		btn.visible = dead and p.relief == 0.0
