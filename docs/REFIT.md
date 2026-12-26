@@ -68,7 +68,16 @@ All have `text`: a finished sentence for the player. No `say` comes with them. A
 | `power_out` | slot, item: it stops because of too little power |
 
 ### Balance
-`godot --headless --path . --script tests/balance.gd -- normal 1 16`: the computer plays both sides and builds with `ShipBrain`. `bare_normal`: it does not build. Results: BALANCE_TABLE
+`godot --headless --path . --script tests/balance.gd -- normal 1 16`: the computer plays both sides and builds with `ShipBrain`. `bare_normal`: it does not build. Results: 
+
+| Level | Won | Usual length | Places in use at the end |
+|---|---|---|---|
+| easy | 14 of 16 | 12 to 22 min | 3 to 11 |
+| normal | 28 of 48 | 15 to 32 min, average about 28 | 8 on average, 10 in wins |
+| hard | 4 of 16 | 10 to 37 min | 2 to 12 |
+| normal, builds nothing | 5 of 16 | 15 to 32 min | |
+
+Seeds 1 to 32 of normal were used to choose the numbers (19 won). Seeds 33 to 48 were only measured (9 won). With 16 wars a result can be wrong by 12 points or more.
 
 ## On the ship (`ship/slots.gd`)
 `ShipSlots.AT`: the box of each place, and where the player stands to choose. At each place there is a sign with its name. E opens the choice for this place.
