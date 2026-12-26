@@ -33,6 +33,8 @@ var fx := Fx.new()
 var decks: RefitDecks ## what is built in the places of the ship of the player, outside
 var wrecks: SeaWrecks ## old ships that stick out of the sea
 
+var nature: NatureFx ## eruptions, tides and falling rocks
+
 var _views := {} ## id -> View
 var _hidden := {}
 var _wrecks: Array[View] = []
@@ -185,6 +187,9 @@ func setup(s: Variant) -> void:
 	land = IsleLife.new()
 	_root.add_child(land)
 	land.setup(self)
+	nature = NatureFx.new()
+	_root.add_child(nature)
+	nature.setup(self)
 	sea.setup(isles.values(), _noise)
 	sync(1.0, 0.0)
 
@@ -337,6 +342,7 @@ func sync(alpha: float, dt: float) -> void:
 	for mark: Landmarks in marks.values():
 		mark.sync(dt, night, cam)
 	land.sync(dt, cam)
+	nature.sync(dt, cam)
 	_shells()
 	wrecks.sync(dt, sim.get("wrecks"), sea, fx, cam)
 
@@ -1042,6 +1048,8 @@ func _middle(v: View) -> Vector3:
 
 func event(e: Dictionary) -> void:
 	match e.type:
+		"nature":
+			nature.event(e)
 		"shot":
 			_shot(e)
 		"shell":

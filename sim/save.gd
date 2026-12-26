@@ -120,6 +120,9 @@ static func _wake(sim: Sim) -> void:
 		for b in one.buildings:
 			b.x = one.pads[b.pad].x
 			b.z = one.pads[b.pad].z
+			Traits.fit(b)
+	if sim.nature.is_empty(): # a war from before things happened on the islands
+		Nature.start(sim)
 	var all: Array[Ent] = sim.units + sim.buildings + sim.missiles
 	for side in sim.sides:
 		all.append_array(side.carrier.bay)

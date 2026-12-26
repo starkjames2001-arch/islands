@@ -42,6 +42,16 @@ static func of(type: String, kit := "", long_air := false, more_air := false) ->
 	return found
 
 
+## The same building with a gun that reaches further.
+static func high(type: String, k: float) -> Spec:
+	var key := type + "|high"
+	if not _known.has(key):
+		var out := _make(type, "", false, false)
+		out.range *= k
+		_known[key] = out
+	return _known[key]
+
+
 static func _make(type: String, kit: String, long_air: bool, more_air: bool) -> Spec:
 	var out := Spec.new()
 	var building: bool = Rules.BUILDINGS.has(type)

@@ -259,6 +259,9 @@ func _island() -> void:
 	else:
 		box.add_child(K.label(makes, 16, T.MUTED))
 		_guns(i)
+	var rule := Traits.of(i.id)
+	if rule.name != "":
+		box.add_child(K.row(10, [K.icon("nature", 20, T.TEAL), K.grow(K.col(0, [K.label(rule.name, 16, T.TEXT, "bold"), K.wrap(rule.text, 16)]))]))
 	var cap := UiBar.make(7, T.ORANGE)
 	var cap_text := K.label("", 16, T.TEXT, "medium")
 	var cap_box := K.col(5, [cap_text, cap])
