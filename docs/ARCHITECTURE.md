@@ -73,11 +73,11 @@ show_part(part, on)               # the ship of the player: "shell", "house", "d
 night: float 0..1, shake: float (Game reads it)
 ```
 ## Bridge
-A child of the player carrier. Game sets `bridge.global_transform = world.carrier_xf()`. The room is at the top of the house, origin of the floor at `Bridge.FLOOR`.
+The top floor of the house. Its floor is at `Bridge.FLOOR` of the ship (`bridge.global_transform = carrier_xf() * FLOOR`). The other rooms: `ShipInside`, see `docs/SHIP.md`.
 ```
 STATIONS: Array[Dictionary] {id, name, text, key, eye: Transform3D (local camera place when you use it), ...}
 setup(sim), sync(dt, state)       # state: {rudder, gas, alarm, chart: Texture2D or null}
-walk(pos: Vector2, move: Vector2) -> Vector2, facing(cam_local: Transform3D) -> String (station id, or "")
+walk(pos: Vector2, move: Vector2) -> Vector2 (uses ShipWalk), facing(cam_local: Transform3D) -> String (station id, or "")
 ```
 ## Audio
 `setup(sim)`, `event(e)`, `sync(dt, listener: Transform3D, state)`, `ui(name)` (click, order, no, ready, good, alarm), `volume(bus, 0..1)`.

@@ -2,12 +2,15 @@ class_name Game
 extends Node3D
 ## Joins the war, the 3D world, the bridge, the sound and the UI. Owns the input, the camera and the state.
 
-const INDOOR := ["bridge", "helm", "engine", "crew"] ## the camera is in the room
+const INDOOR := ["bridge", "helm", "engine", "crew"] ## the camera is in a room of the ship. "bridge" is: the player is on foot, anywhere on the ship
 const LOOK := ["bridge", "helm", "weapons", "vehicles"] ## the mouse turns the view
 const GAS: Array[float] = [-0.3, 0.0, 0.33, 0.66, 1.0] ## steps of the engine lever
 const SAVE_FILE := "user://war.json"
-const GLIDE := 0.32 ## seconds of the way between the bridge and a console
+const GLIDE := 0.32 ## seconds of the way between the player and a console
+const GLIDE_FAR := 14.0 ## a console further away: the picture is dark for a moment instead
 const TURN := 0.0022 ## radians for one point of mouse movement
+const ENGINE_NOISE := {"engine_room": 1.0, "dock": 0.35, "hangar": 0.2, "stairs": 0.2} ## how loud the engine is in a room
+const START := Bridge.FLOOR + Vector3(Bridge.START.x, 0, Bridge.START.y)
 const MAP_FOV := 42.0
 const MAP_NEAR := 90.0
 const MAP_FAR := 2150.0
@@ -17,25 +20,31 @@ var demo := true ## the war behind the title
 var mode := "title"
 var world := World.new()
 var bridge := Bridge.new()
+var inside := ShipInside.new() ## the other rooms of the ship
 var audio := Audio.new()
 var ui := Ui.new()
 var cam := Camera3D.new()
 var veil := ColorRect.new() ## a short dark moment when the camera changes its place
 var pilot: Pilot
 
-# the player on the bridge
-var feet := Bridge.START
-var yaw := 0.0 ## in the room: from the bow. Outside: heading in the world
+# the player on foot
+var feet := START ## in the coordinates of the ship
+var yaw := 0.0 ## on foot: from the bow. Outside: heading in the world
 var pitch := -0.06
 var room_yaw := 0.0
 var walk_speed := Vector2.ZERO
 var bob := 0.0
-var near := "" ## the console that the player looks at
+var near := "" ## the station of the console that the player looks at
+var near_desk: Array = [] ## that console, if it is not on the bridge: a row of ShipPlan.CONSOLES
+var desk: Array = [] ## the console that is in use now, if it is not on the bridge
+var _back := {} ## where the player stood when he used a console with the hand: {feet, yaw, pitch}. Empty: he goes back to the bridge
+var _room := "" ## the name of the room that was shown last
+var _room_for := 0.0 ## seconds that the name still stays on the screen
 
 # the camera
 var zoomed := false
 var fov := 62.0
-var _from := Transform3D() ## the start of a glide, in the room
+var _from := Transform3D() ## the start of a glide, in the ship
 var _glide := 1.0
 var _next := "" ## the mode after the glide
 var map_at := Vector2.ZERO
@@ -66,6 +75,9 @@ func _ready() -> void:
 	pilot = Pilot.new(self)
 	add_child(world)
 	add_child(bridge)
+	inside.bridge = bridge
+	add_child(inside)
+	world.sky.sun.light_cull_mask = 0xFFFFF & ~inside.dark_layers()
 	add_child(audio)
 	add_child(cam)
 	cam.far = 9000.0
@@ -135,6 +147,7 @@ func _use(s: Sim) -> void:
 	sim = s
 	world.setup(s)
 	bridge.setup(s)
+	inside.setup(s)
 	audio.setup(s)
 	ui.setup(s)
 	pilot.reset()
@@ -171,11 +184,20 @@ func load_war() -> void:
 	demo = false
 	_use(s)
 	_begin()
+	var walk = data.get("walk")
+	if walk is Array and walk.size() == 4:
+		var p := ShipWalk.on_floor(Vector3(walk[0], walk[1], walk[2]))
+		if ShipWalk.clear(p):
+			feet = p
+			yaw = walk[3]
 
 
 func _begin() -> void:
 	var c := sim.carrier(0)
-	feet = Bridge.START
+	feet = START
+	desk = []
+	_back = {}
+	_room = "Bridge"
 	room_yaw = -0.35
 	pitch = -0.08
 	map_at = Vector2(c.x, c.z)
@@ -195,7 +217,9 @@ func save_war() -> void:
 	var f := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify(Save.pack(sim)))
+	var data := Save.pack(sim)
+	data.walk = [feet.x, feet.y, feet.z, yaw if mode == "bridge" else 0.0]
+	f.store_string(JSON.stringify(data))
 	f.close()
 	DirAccess.rename_absolute(SAVE_FILE + ".tmp", SAVE_FILE)
 
@@ -235,8 +259,9 @@ func resume() -> void:
 		_set_mode(_paused_mode)
 
 
-## Go to a station, or back to the bridge. The camera glides through the room, so the player knows the place.
-func enter(id: String) -> void:
+## Go to a station, or back on foot. The camera glides through the room, so the player knows the place.
+## by_hand: the player uses the console that he looks at, and later he stands there again. Else he comes back to the bridge.
+func enter(id: String, by_hand := false) -> void:
 	if sim == null or demo or sim.over != null or mode in ["title", "end", "over"]:
 		return
 	if mode == "pause":
@@ -246,12 +271,21 @@ func enter(id: String) -> void:
 	audio.ui("click")
 	pilot.leave(mode)
 	if mode in INDOOR and _next == "":
-		_from = _room_cam()
+		_from = _ship_cam()
 		_glide = 0.0
-		_next = id
 		if id == "bridge":
 			_stand_at(mode)
+		else:
+			desk = near_desk if by_hand else []
+			_back = {"feet": feet, "yaw": yaw, "pitch": pitch} if by_hand else {}
+		_next = id
+		if _from.origin.distance_to(_eye(id).origin) > GLIDE_FAR or absf(_from.origin.y - _eye(id).origin.y) > 1.5:
+			veil.modulate.a = 1.0
+			_arrive()
 		return
+	if id != "bridge":
+		desk = []
+		_back = {}
 	_next = id
 	_arrive()
 
@@ -280,13 +314,22 @@ func _arrive() -> void:
 	_set_mode(id)
 
 
-## The player stands in front of the console that was in use.
+## The player stands where he was before he used the console, or on the bridge in front of the station.
 func _stand_at(id: String) -> void:
+	desk = []
+	if _back:
+		feet = _back.feet
+		yaw = _back.yaw
+		pitch = _back.pitch
+		_back = {}
+		return
 	var s := Bridge.station(id)
 	if s.is_empty():
 		return
-	feet = bridge.walk(s.at, Vector2.ZERO)
-	var d: Vector3 = s.look - Vector3(feet.x, Bridge.EYE, feet.y)
+	var at := bridge.walk(s.at, Vector2.ZERO)
+	feet = Bridge.FLOOR + Vector3(at.x, 0, at.y)
+	_room = "Bridge"
+	var d: Vector3 = s.look - Vector3(at.x, Bridge.EYE, at.y)
 	yaw = atan2(d.z, d.x)
 	pitch = -0.12
 
@@ -328,7 +371,7 @@ func _input(ev: InputEvent) -> void:
 				zoomed = ev.pressed
 		elif ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
 			if mode == "bridge" and near != "":
-				enter(near)
+				enter(near, true)
 				_hold_fire = 0.3
 			else:
 				pilot.click()
@@ -372,7 +415,7 @@ func _key(k: Key) -> bool:
 			if mode != "bridge":
 				enter("bridge")
 			elif near != "":
-				enter(near)
+				enter(near, true)
 			else:
 				audio.ui("no")
 			return true
@@ -550,18 +593,66 @@ func _walk(dt: float) -> void:
 	var want := Vector2(cos(yaw), sin(yaw)) * k.y + Vector2(-sin(yaw), cos(yaw)) * k.x
 	walk_speed = walk_speed.lerp(want.limit_length(1.0) * top, 1.0 - exp(-dt * 12.0))
 	var before := feet
-	feet = bridge.walk(feet, walk_speed * dt)
+	feet = ShipWalk.move(feet, walk_speed * dt, _on_deck())
 	bob += before.distance_to(feet)
-	near = bridge.facing(_room_cam())
+	var eye := _ship_cam()
+	near_desk = []
+	near = bridge.facing(Transform3D(eye.basis, eye.origin - Bridge.FLOOR)) if inside.here == "bridge" else ""
+	if near == "":
+		near_desk = _facing_desk(eye)
+		if near_desk:
+			near = near_desk[1]
+	# the name of a room that the player comes into
+	var name: String = ShipPlan.ROOMS[inside.here].name
+	if name != "" and name != _room:
+		_room = name
+		_room_for = 2.4
+	_room_for -= dt
 
 
-func _room_cam() -> Transform3D:
+## The aircraft on the flight deck, for the feet: [height, Rect2]
+func _on_deck() -> Array:
+	var out := []
+	if feet.y < ShipPlan.FLIGHT - 1.0 or feet.y > ShipPlan.FLIGHT + 1.0:
+		return out
+	for u in sim.units:
+		if u.side == 0 and u.deck and not u.below:
+			var half := Vector2(absf(cos(u.la)) * 3.2 + absf(sin(u.la)) * 1.1, absf(sin(u.la)) * 3.2 + absf(cos(u.la)) * 1.1)
+			out.append([ShipPlan.FLIGHT, Rect2(Vector2(u.lx, u.lz) - half, half * 2.0)])
+	return out
+
+
+## The console in another room that the player looks at, or an empty list
+func _facing_desk(eye: Transform3D) -> Array:
+	var f := Vector2(-eye.basis.z.x, -eye.basis.z.z).normalized()
+	for c: Array in ShipPlan.CONSOLES:
+		if absf(ShipPlan.ROOMS[c[0]].y - feet.y) > 0.6:
+			continue
+		var d := Vector2(c[2] + cos(c[4]) * 0.9 - feet.x, c[3] + sin(c[4]) * 0.9 - feet.z)
+		if d.length() < 2.4 and absf(d.angle_to(f)) < 0.7 and absf(d.angle_to(Vector2.from_angle(c[4]))) < 1.2:
+			return c
+	return []
+
+
+## The view of the player while he uses a station, in the ship
+func _eye(id: String) -> Transform3D:
+	if id == "bridge":
+		return Transform3D(_look(yaw, pitch), feet + Vector3(0, Bridge.EYE, 0))
+	if desk and desk[1] == id:
+		var d := Vector3(cos(desk[4]), 0, sin(desk[4]))
+		var at := Vector3(desk[2], ShipPlan.ROOMS[desk[0]].y, desk[3])
+		return Bridge.view(at + Vector3(0, 1.66, 0) - d * 0.2, at + Vector3(0, 0.95 if id == "map" else 1.28, 0) + d * 0.9)
+	return Transform3D(Basis(), Bridge.FLOOR) * Bridge.station(id).eye
+
+
+## The camera in a room, in the ship
+func _ship_cam() -> Transform3D:
+	var t := _eye(mode)
 	if mode == "bridge":
-		var lift := sin(bob * 4.4) * 0.018 * clampf(walk_speed.length() / 3.0, 0.0, 1.0)
-		return Transform3D(_look(yaw, pitch), Vector3(feet.x, Bridge.EYE + lift, feet.y))
-	if mode == "helm":
-		return Transform3D(_look(yaw, pitch), Bridge.station("helm").eye.origin)
-	return Bridge.station(mode).eye
+		t.origin.y += sin(bob * 4.4) * 0.018 * clampf(walk_speed.length() / 3.0, 0.0, 1.0)
+	elif mode == "helm":
+		t.basis = _look(yaw, pitch)
+	return t
 
 
 ## A camera that looks along a heading of our rules (0 = +x)
@@ -571,20 +662,18 @@ static func _look(head: float, up: float) -> Basis:
 
 func _camera(dt: float) -> void:
 	var ship := world.carrier_xf()
-	var room := ship * Transform3D(Basis(), Bridge.FLOOR)
-	bridge.global_transform = room
+	bridge.global_transform = ship * Transform3D(Basis(), Bridge.FLOOR)
+	inside.global_transform = ship
 	var want_fov := base_fov
 	var smooth := 12.0
 	cam.near = 0.5
 	if _next != "": # on the way to a console
 		var k := smoothstep(0.0, 1.0, _glide)
-		var goal: Transform3D = Bridge.station(_next).eye if _next != "bridge" else Transform3D(_look(yaw, pitch), Vector3(feet.x, Bridge.EYE, feet.y))
-		var from := _from
-		cam.global_transform = room * from.interpolate_with(goal, k)
+		cam.global_transform = ship * _from.interpolate_with(_eye(_next), k)
 		cam.near = 0.05
 		want_fov = Bridge.FOV if _next in ["map", "hangar", "engine", "crew"] else base_fov
 	elif mode in INDOOR:
-		cam.global_transform = room * _room_cam()
+		cam.global_transform = ship * _ship_cam()
 		cam.near = 0.05
 		if mode in ["engine", "crew"]:
 			want_fov = Bridge.FOV
@@ -696,22 +785,45 @@ func ground_ray(o: Vector3, d: Vector3, far: float) -> Variant:
 
 # ---------- what the others need to know ----------
 
+## Hides the parts of the ship model that are in the way, and the whole world while no window and no open door can be seen.
+func _open_ship(on: bool) -> void:
+	world.indoors = on and ShipPlan.closed(inside.here)
+	world.visible = not on or inside.sees_out
+	inside.tint(world.sky.env)
+	var off := ShipInside.hidden_parts(inside.here, inside.seen) if on else PackedStringArray()
+	if world.has_method("show_part"):
+		for part: String in ShipInside.PARTS:
+			world.call("show_part", part, false if part in off else null)
+	elif on or _ship_off: # the old model has no such parts
+		_ship_off = on and ShipPlan.closed(inside.here) and inside.here != "bridge"
+		world.set_hidden(sim.carrier(0).id, _ship_off)
+
+
+var _ship_off := false
+
+
+
 func _feed(dt: float, stop: bool) -> void:
 	var c := sim.carrier(0)
-	var indoor := mode in INDOOR or _next != ""
-	bridge.visible = indoor or mode == "pause" and _paused_mode in INDOOR
-	bridge.highlight(near if mode == "bridge" and _next == "" else "")
+	var aboard := mode in INDOOR or _next != "" ## the camera is on the ship, at the height of the eyes
+	var shown := aboard or mode == "pause" and _paused_mode in INDOOR
+	bridge.highlight(near if mode == "bridge" and _next == "" and near_desk.is_empty() else "")
 	if mode != "bridge":
 		near = ""
+		near_desk = []
 	var alarm := not demo and sim.t - c.hurt < 7.0
 	for m in sim.missiles:
 		alarm = alarm or m.side == 1 and not demo and sim.visible(m) and m.dist_to(c) < 700.0
 	var gas: float = c.helm.gas if c.helm != null else c.sp / Rules.UNITS.carrier.speed
+	inside.sync(dt, {"on": shown, "decks": world.has_method("show_part"), "at": world.carrier_xf().affine_inverse() * cam.global_position - Vector3(0, Bridge.EYE, 0), "night": world.night, "alarm": alarm, "gas": gas})
+	bridge.visible = shown and "bridge" in inside.seen
+	_open_ship(shown)
+	var indoor := aboard and ShipPlan.closed(inside.here)
 	if not demo:
-		bridge.sync(dt, {"rudder": c.rud, "gas": gas, "alarm": alarm, "chart": null, "night": world.night, "inside": bridge.visible})
-	audio.sync(dt, cam.global_transform, {"inside": indoor, "alarm": alarm and mode != "title", "walk": walk_speed.length() if mode == "bridge" and _next == "" else 0.0, "paused": stop or demo or speed == 0})
+		bridge.sync(dt, {"rudder": c.rud, "gas": gas, "alarm": alarm, "chart": null, "night": world.night, "inside": bridge.visible, "also": inside.screens() if shown else PackedStringArray()})
+	audio.sync(dt, cam.global_transform, {"inside": indoor, "deck": aboard and not indoor, "engine": ENGINE_NOISE.get(inside.here, 0.0) if aboard else 0.0, "alarm": alarm and mode != "title", "walk": walk_speed.length() if mode == "bridge" and _next == "" else 0.0, "paused": stop or demo or speed == 0})
 	ui.sync(dt, {
 		"camera": cam, "driven": pilot.driven(), "aim_target": pilot.aimed, "look_island": look_island() if not demo else null,
-		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "autopilot": autopilot_name() if not demo else "",
+		"gas": gas, "rudder": c.rud, "zoom": zoomed, "speed": speed, "console": mode == "helm" and not zoomed and absf(yaw) < 0.45 and pitch < 0.12, "station_near": near if _next == "" else "", "room": _room if _room_for > 0.0 else "", "room_for": _room_for, "outside": not indoor or inside.here == "bridge", "autopilot": autopilot_name() if not demo else "",
 		"ground": ground, "project": project, "height": world.ground_y, "top": {"spot": pilot.spot_view()},
 	})

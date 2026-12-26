@@ -21,6 +21,7 @@ var calm := false: ## less flashing
 		calm = v
 		sky.calm = v
 var bridge_open := -1 ## -1: the outside of the bridge is hidden while the camera is in the room. 0 or 1: never or always hidden
+var indoors := false ## Game: the camera is in a closed room of the ship, so there is no rain
 var quality := 1
 var parts := {} ## parts of the ship of the player that the game shows or hides: see show_part()
 var isles := {} ## id -> IslandMesh
@@ -332,7 +333,7 @@ func sync(alpha: float, dt: float) -> void:
 		me.body.visible = parts.get("hull", true)
 		me.dark.visible = parts.get("dark", not walks)
 		me.dock.visible = parts.get("dock", not walks and me.open.max() > 0.0)
-	sky.frame(dt, sim.t, w, cam, inside)
+	sky.frame(dt, sim.t, w, cam, inside or indoors)
 	night = sky.night
 	var now := sky.now
 	sea.swell = 1.0 + now.wave * 1.5

@@ -3,11 +3,11 @@ extends Node3D
 ## The room on the carrier where the player stands. x to the bow, z to the right, the floor is y = 0.
 ## Room shape: room.gd. Pictures on the screens: screens.gd.
 
-const FLOOR := Vector3(-36.5, 21.4, 0) ## the place of the floor on the ship
+const FLOOR := Vector3(-36.5, ShipPlan.BRIDGE, 0) ## the place of the floor on the ship
 const EYE := 1.7 ## height of the eyes of the player
 const START := Vector2(-5.2, 2.6) ## good first place, near the door
 const REACH := 3.2
-const BODY := 0.3 ## radius of the player
+const BODY := ShipWalk.BODY
 const FOV := 55.0 ## with this vertical angle the screens of map, hangar and engine fill the picture
 
 ## Keys 1 to 6 in this order. at: where to stand (x, z). look: middle of the console. half: half of its width, along the wall.
@@ -119,8 +119,14 @@ func sync(dt: float, state: Dictionary) -> void:
 	screens.time += dt
 	screens.state = state
 	var inside: bool = state.get("inside", true)
+	var t0 := screens.time
 	_wait_chart -= dt
-	if not inside: # only the chart lives on, for the UI
+	if not inside: # only the chart lives on, for the UI, and the screens that are also on a console in another room
+		for id: String in state.get("also", []):
+			if _due.has(id) and sim and t0 >= _due[id]:
+				_due[id] = t0 + PERIOD.get(id, 0.5)
+				screens.refresh(id)
+				break
 		if _wait_chart < 0.0 and sim:
 			_wait_chart = 0.34
 			screens.refresh("map")
@@ -182,39 +188,10 @@ func highlight(id: String) -> void:
 	if id: _hint.position = station(id).look + (Vector3(station(id).at.x, 1.9, station(id).at.y) - station(id).look) * 0.45
 
 
-## One movement on foot, x and z. Slides along walls and round corners
+## One movement on foot in this room, x and z. The rules of walking are in ShipWalk
 func walk(pos: Vector2, move: Vector2) -> Vector2:
-	var n := maxi(1, ceili(move.length() / 0.12))
-	for i in n:
-		pos += move / n
-		for j in 3:
-			var hit := false
-			for q in SOLID:
-				var p := _out(pos, q)
-				hit = hit or p != pos
-				pos = p
-			for s in STATIONS:
-				var p := _out(pos, s.block)
-				hit = hit or p != pos
-				pos = p
-			pos = pos.clamp(Vector2(-7.55, -5.6), Vector2(7.5, 5.6))
-			if not hit: break
-	return pos
-
-
-static func _out(p: Vector2, r: Rect2) -> Vector2:
-	var c := p.clamp(r.position, r.end)
-	var d := p - c
-	var l := d.length()
-	if l > 0.0001: return c + d / l * BODY if l < BODY else p
-	# inside the box: to the nearest side that is not a wall of the room
-	var best := INF
-	var o := p
-	for q in [Vector2(r.position.x - BODY, p.y), Vector2(r.end.x + BODY, p.y), Vector2(p.x, r.position.y - BODY), Vector2(p.x, r.end.y + BODY)]:
-		if absf(q.x) < 7.6 and absf(q.y) < 5.65 and p.distance_to(q) < best:
-			best = p.distance_to(q)
-			o = q
-	return o
+	var p := ShipWalk.move(FLOOR + Vector3(pos.x, 0, pos.y), move) - FLOOR
+	return Vector2(p.x, p.z)
 
 
 ## The station nearest to the middle of the view, not further away than REACH. "" = none. cam: place of the camera in the room
@@ -450,6 +427,7 @@ func _light(at: Vector3, color: Color, reach: float, parent: Node3D = self) -> O
 	l.omni_range = reach
 	l.omni_attenuation = 1.1
 	l.light_specular = 0.35
+	l.light_cull_mask = 1 | ShipInside.PEOPLE # not the rooms below
 	parent.add_child(l)
 	return l
 
@@ -465,6 +443,7 @@ func _make_lights() -> void:
 		s.spot_range = 3.4
 		s.light_color = warm
 		s.light_specular = 0.2
+		s.light_cull_mask = 1 | ShipInside.PEOPLE
 		add_child(s)
 		_spots.append(s)
 	for q in [[Vector3(0, 1.25, 0), 3.0, 1.3], [Vector3(6.0, 1.45, 0), 2.6, 1.0], [Vector3(6.0, 1.45, 4), 2.6, 1.0], [Vector3(6.0, 1.45, -4), 2.6, 1.0], [Vector3(-4.4, 1.6, -4.9), 3.0, 1.2], [Vector3(-4.4, 1.6, 4.9), 3.0, 1.0], [Vector3(-7.1, 1.8, -1.3), 2.8, 0.9]]:

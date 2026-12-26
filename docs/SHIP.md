@@ -35,6 +35,17 @@ They leave through the large doors in both sides of the dock (x -22 and x 2), ov
 - Parts that the world can show or hide (`World.show_part`): "shell" = outside of the bridge, "house" = walls of the floors below it, "hull" = all the rest, "dark" = black doorways for a look from far away, "dock" = what an open side door shows from outside. "dark" and "dock" are off while the camera is on the ship.
 - The lamps of the main deck light only things on render layer 2 (`layers = 3`), so that no light gets into the rooms.
 - Hull and house are thin and only look to the outside. The test `test_model_leaves_the_rooms_free` checks that nothing goes through a room.
-- `CargoShip.blocks("main" / "flight" / "bow")` = where people cannot walk. The stairs through the flight deck have a rail on three sides, open to z = +3.
+- `CargoShip.blocks("main" / "flight" / "bow")` = where people cannot walk.
 - Side doors: x -22 and 2, 8.4 m wide, y 2.5 to 7.4. `Ent.doors[i] > sim.t` = open. `Ent.ride` = a unit on the ramp, or an aircraft that goes straight up or down.
 - The deck gun turns 117 degrees to each side. Behind that `AimRules.no_shot` stops it: "Blocked by the ship".
+
+## Inside: how it works
+- **Plan.** Next to rooms, points and work places, `ShipPlan` has `DOORS`, `JOINS` (floors that go on without a wall), `EXTRA` (the bridge of steel in the engine room), `FLIGHTS`, `LANDINGS`, `DECK_SOLID` (what stands on the open decks, the same as `CargoShip.blocks()`), `CONSOLES` and `PARKING`.
+  From the `in` point of a place there is a straight free way to each work place. The points `up_...` are the turns of the stairs, so each link is a straight line on a floor or a flight.
+- **Stairs.** The large well at the back joins all floors from the engine room to the bridge. The front well joins hold, gun room, main deck and bow, and ends there. From the bow an open flight goes up to the front end of the flight deck (x 31.3 to 32.7, z -4.6 to -8.6).
+- **Rooms.** Each file in `ship/rooms/` fills a `ShipRoom` (a collector of shapes, no nodes, made in a worker thread). `ShipInside.MAKERS` says which file makes which room. After furniture moved: `godot --headless --path . --script ship/dev/solids.gd` writes `ship/solid.gd`, which `ShipWalk` reads. Then run the tests with `-- ship`.
+- **What is drawn.** `rooms_near` follows the view through the doors. `sees_out` is false when no window and no open door to the sea can be seen; then Game hides the whole world.
+- **Light.** Each closed room has its own render layer, and its lamps shine only on that layer and on `ShipInside.PEOPLE`. Things in a room: `layers = inside.layers_of(room)`. People: `layers = ShipInside.PEOPLE`. The sun leaves out `inside.dark_layers()`. Only two lamps in the room of the player make shadows.
+- **Hooks.** `inside.room(id)` is the node of a room (its id is its name). Fires in `crew.fires` make smoke, flames and a red light in their room; a damaged system throws sparks at its place in `CrewRules.HOME`. The shutters of the side doors follow `carrier.doors`. `ShipInside.hidden_parts(room, visible rooms)` names the parts of the ship model that are in the way.
+- **On foot.** `Game.feet` is a place in ship coordinates. `CONSOLES` are the consoles outside of the bridge: E uses them and brings the player back to the same place; the keys 1 to 7 bring him back to the bridge.
+- **Pictures.** `gshot . res://ship/dev/shots.tscn -- /tmp/x engine_room,mess [fire,alarm]` also prints draw calls and triangles.

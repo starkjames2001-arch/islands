@@ -167,8 +167,10 @@ func _shell() -> void:
 		k.rod(Vector3(-1.4, 1.02, s * 5.78), Vector3(7.6, 1.02, s * 5.78), 0.024, LIGHT)
 		for i in 6: k.rod(Vector3(-1.3 + i * 1.75, 1.02, s * 5.78), Vector3(-1.3 + i * 1.75, 0.9, s * 5.95), 0.014, LIGHT, 6)
 		k.mat = 0.5
-	k.box(0.3, H, 2 * Z + 0.3, -X - 0.15, 0, 0, WALL)
-	k.box(0.04, 0.12, 2 * Z, -X + 0.02, 0, 0, BLACK)
+	for q in [[-Z - 0.15, 2.0], [3.2, Z + 0.15]]: # the back wall, with a door to the stairs. The stairs begin right behind it
+		k.box(0.04, H, q[1] - q[0], -X + 0.02, 0, (q[0] + q[1]) / 2, WALL)
+		k.box(0.04, 0.12, q[1] - q[0], -X + 0.05, 0, (q[0] + q[1]) / 2, BLACK)
+	k.box(0.04, H - ShipPlan.DOOR_H, 1.2, -X + 0.02, ShipPlan.DOOR_H, 2.6, WALL)
 
 
 ## Marks and covers on the floor. All of it is flat, nobody has to walk around it
@@ -525,22 +527,10 @@ func _back_wall() -> void:
 		k.box(0.03, 0.14, 0.03, -0.53, 1.05, 3.55 + i * 0.68, LIGHT)
 	_label("FLARES", panel(Vector3(-0.53, 1.5, 3.75), 0), 0.06, CREAM, 0x7a2018)
 	_label("RAFTS", panel(Vector3(-0.53, 1.5, 4.43), 0), 0.06, CREAM, 0x7a2018)
-	# door at z = +3.6 in the room (local z = -3.6)
-	var z := -3.6
-	k.prism([Vector2(-0.1, 0), Vector2(0, 0), Vector2(0, 2.4), Vector2(-0.1, 2.4)], z - 0.66, z + 0.66, 0x647277)
-	for s in [-1, 1]: k.soft(0.24, 2.6, 0.14, -0.1, 0, z + s * 0.76, DARK, 0.03)
-	k.soft(0.24, 0.16, 1.66, -0.1, 2.44, z, DARK, 0.03)
-	k.box(0.3, 0.12, 1.4, -0.13, 0, z, DARK)
-	k.mat = 0.95
-	k.ring(Vector3(-0.24, 1.15, z), Vector3(1, 0, 0), 0.23, 0.02, LIGHT, 18)
-	for i in 3: k.block(Vector3(0.02, 0.46, 0.022), Vector3(-0.24, 1.15, z), LIGHT, Vector3(i * PI / 3, 0, 0))
-	k.rod(Vector3(-0.08, 1.15, z), Vector3(-0.26, 1.15, z), 0.05, LIGHT)
-	for q in [Vector2(0.35, 1.9), Vector2(-0.35, 1.9), Vector2(0.35, 0.45), Vector2(-0.35, 0.45)]: k.rod(Vector3(-0.13, 1.15 + (q.y - 1.15) * 0.25, z + q.x * 0.3), Vector3(-0.13, q.y, z + q.x * 1.5), 0.016, LIGHT, 6)
-	for y in [0.5, 1.9]: k.rod(Vector3(-0.16, y, z + 0.67), Vector3(-0.16, y + 0.2, z + 0.67), 0.035, LIGHT, 8)
-	k.mat = 0.5
-	k.rod(Vector3(-0.09, 1.95, z), Vector3(-0.13, 1.95, z), 0.17, DARK, 18)
-	glow.rod(Vector3(-0.12, 1.95, z), Vector3(-0.134, 1.95, z), 0.12, 0x9c7038, 18)
-	for i in 9: k.box(0.14, 0.006, 0.6, -0.42 - 0.0, 0, z - 0.6 + i * 0.15, BLACK if i % 2 else 0x9c7a22, 0.6)
+	# the door to the stairs is at z = +2.6. Its frame belongs to the stairs
+	for i in 9: k.box(0.14, 0.006, 0.6, -0.42, 0, -3.2 + i * 0.15, BLACK if i % 2 else 0x9c7a22, 0.6)
+	_label("STAIRS", panel(Vector3(-0.1, 2.32, -2.6), 0), 0.17, CREAM, 0x1d3a44)
+	var z := -5.4
 	# fire: extinguisher, hose, axe
 	k.mat = 0.6
 	k.cyl(0.085, 0.085, 0.48, -0.16, 0.5, z + 1.15, RED, 12)

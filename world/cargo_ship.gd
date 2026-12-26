@@ -48,11 +48,11 @@ const DOOR_LEAN := 0.112 ## the side of the hull leans out
 const RAMP := 2.6 ## the second part of the ramp slides out so far
 const OPEN := PI / 2 + 0.44
 
-const HATCH := Rect2(20.5, -3, 4, 6) ## the front stairs, through flight deck, main deck and bow deck
+const HATCH := Rect2(20.5, -3, 4, 6) ## the front stairs, through main deck and bow deck
 const HOUSE_X := -30.75 ## the front wall of the house
 const ROOF := 24.62 ## under the roof of the bridge
 const GUN := Vector3(37, 13.0, 0)
-const SMALL_GUNS := [Vector3(-41.5, 25.2, -5.1), Vector3(-41.5, 25.2, 5.1), Vector3(33.4, 12.1, -7.9)]
+const SMALL_GUNS := [Vector3(-41.5, 25.2, -5.1), Vector3(-41.5, 25.2, 5.1), Vector3(35.0, 12.1, -7.4)]
 
 ## On the main deck: [x, z, length, how many above each other, colour]
 const CONTAINERS := [
@@ -544,7 +544,7 @@ static func _flight_deck(k: Kit) -> void:
 	var y: float = d.y
 	var lane: float = d.lane
 	var low := 14.72
-	_floor(k, [[HOUSE_X, 15.0], [22.0, 15.0], [31.0, 11.0]], y, DECK, HATCH, low, 0x7c868c)
+	_floor(k, [[HOUSE_X, 15.0], [22.0, 15.0], [31.0, 11.0]], y, DECK, Rect2(), low, 0x7c868c)
 	# plates, seams, paint
 	var y1 := y + 0.015
 	for i in 12:
@@ -552,7 +552,7 @@ static func _flight_deck(k: Kit) -> void:
 			var h := (i * 7 + j * 13 + i * j * 3) % 7
 			var x := -30.7 + i * 5.1
 			var z := -14.9 + j * 5.0
-			if h > 3 or x > 15 and (absf(z + 2.5) > 9 or x < 25.0 and absf(z + 2.5) < 5.5):
+			if h > 3 or x > 15 and absf(z + 2.5) > 9:
 				continue
 			k.mark(x + 0.05, x + 5.05, z + 0.05, z + 4.75, y1, [DECK2, DECK3, 0x50595f, 0x484f52][h])
 	k.mark(-30.2, 30.6, lane - 4.6, lane - 1.05, y1 + 0.01, DECK3)
@@ -592,11 +592,6 @@ static func _flight_deck(k: Kit) -> void:
 				k.mark(s.x + a * 3.9 - 0.5, s.x + a * 3.9 + 0.5, s.y + b * 3.6 - 0.08, s.y + b * 3.6 + 0.08, y3, WHITE)
 				k.mark(s.x + a * 4.3 - 0.08, s.x + a * 4.3 + 0.08, s.y + b * 3.1 - 0.5, s.y + b * 3.1 + 0.5, y3, WHITE)
 				k.box(0.3, 0.05, 0.3, s.x + a * 2.6, y, s.y + b * 1.9, BLACK)
-	# the front stairs: a rim, and rails on three sides
-	for q: float in [-1.0, 1.0]:
-		k.box(4.4, 0.1, 0.2, HATCH.get_center().x, y, q * 3.1, YELLOW)
-		k.box(0.2, 0.1, 6.4, HATCH.get_center().x + q * 2.1, y, 0, YELLOW)
-	_fence(k, [[20.35, 2.0], [20.35, -3.15], [24.65, -3.15], [24.65, 2.0]], y, YELLOW)
 	# edge: rails, nets and lamps
 	for q: float in [-1.0, 1.0]:
 		_fence(k, [[HOUSE_X + 0.1, q * 14.8], [22.0, q * 14.8], [30.8, q * 10.9]], y)
@@ -609,7 +604,8 @@ static func _flight_deck(k: Kit) -> void:
 		k.beam(Vector3(-30.0, y - 0.55, q * 15.6), Vector3(22.0, y - 0.55, q * 15.6), 0.06, RAIL)
 		k.beam(Vector3(HOUSE_X, y - 0.2, q * 15.03), Vector3(22.0, y - 0.2, q * 15.03), 0.16, ORANGE)
 		k.beam(Vector3(22.0, y - 0.2, q * 15.03), Vector3(31.0, y - 0.2, q * 11.03), 0.16, ORANGE)
-	_fence(k, [[30.8, -10.9], [30.8, lane - 5.2]], y)
+	_fence(k, [[30.8, -10.9], [30.8, -10.1]], y) # between them: the open stairs to the bow
+	_fence(k, [[30.8, -8.5], [30.8, lane - 5.2]], y)
 	_fence(k, [[30.8, lane + 5.2], [30.8, 10.9]], y)
 	for i in 8: # a net in front of the runway
 		k.beam(Vector3(31.0, y - 0.3, lane - 4.9 + i * 1.4), Vector3(32.6, y - 0.7, lane - 4.9 + i * 1.4), 0.09, LOW)
