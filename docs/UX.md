@@ -8,7 +8,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
    The only thing that is always there is a thin top line: Parts, Fuel, Units, time, speed, danger.
 2. **One set of keys.** WASD moves (walk, steer, drive, pan the map). The mouse looks or points. Left click = act.
    Right mouse button = zoom in 3D views, order on the map. E = use, and leave. Esc = one step back, always.
-   1 to 7 = stations. Tab = next vehicle. Space = pause. B = bring it home. R = missile. H = show the keys of the station.
+   1 to 8 = stations. Tab = next vehicle. Space = pause. B = bring it home. R = missile. H = show the keys of the station.
    One key has one job in all stations. All else is a button on the screen of the station.
    The table is in `ui/keys.gd`. No other file names a key: texts write `{home}`, and `Keys.fill` puts in the present key of the player.
 3. **One order model.** Select, then right click on the target. The game picks the right order from what is under the
@@ -36,7 +36,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | 4 | Weapons | captured | Left = deck gun, right = zoom, R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
 | 6 | Power | pointer | Power and repair |
-| 7 | Crew | pointer | See the 24 people and what they do. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
+| 7 | Crew | pointer | See all people and what they do. Three orders: repair first, guns, ready first. Hire a new person for a dead one |
+| 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places. Click a place, click what to build. The same choice opens with E at the place itself (`ui/build.gd`) |
 
 ## Map: one zoom from chart to battle
 The real 3D world seen from above, with one continuous zoom. Far away it reads like a chart (icons, names, range circles).

@@ -142,6 +142,10 @@ func _wait() -> void:
 			chips.add_child(K.row(9, [K.icon("repair", 20, T.FAINT), K.label("The engineers have nothing to build. Choose a place", 17, T.MUTED)]))
 		for i in r.queue.size():
 			chips.add_child(_chip(r.queue[i], i))
+		if r.queue.size() in range(1, 4): # one chip is not as wide as the whole line
+			var free := K.grow(K.gap())
+			free.size_flags_stretch_ratio = 4 - r.queue.size()
+			chips.add_child(free)
 	if r.queue.size() and chips.get_child_count():
 		var c := chips.get_child(0)
 		if c.has_meta("bar"):
@@ -257,9 +261,9 @@ class Spot:
 	func _ready() -> void:
 		super()
 		pad = Vector2(9, 5)
-		name_l = K.label(UiPlace.title(slot), 16, T.MUTED, "cond")
-		words = K.label("", 19, T.TEXT, "num")
-		icon = K.icon("free", 22)
+		name_l = K.label(UiPlace.title(slot), 16.0 * minf(1.0, 1.08 / T.k), T.MUTED, "cond")
+		words = K.label("", 19.0 * minf(1.0, 1.08 / T.k), T.TEXT, "num") # the cards do not grow with the text
+		icon = K.icon("free", 22.0 / maxf(1.0, T.k))
 		ring = Ring.new()
 		ring.custom_minimum_size = Vector2(28, 28)
 		ring.add_child(icon)

@@ -182,7 +182,7 @@ func _ship_station() -> void:
 	check("Enter orders", r.queue.size() == 1 and r.queue[0].item == "flak")
 	await click(centre(ui.ship.cards.aft_star))
 	await click(centre(ui.ship.place_ui.rows[0].card))
-	check("a second job waits", r.queue.size() == 2 and ui.ship.chips.get_child_count() == 2)
+	check("a second job waits", r.queue.size() == 2 and ui.ship.chips.get_child(1) is UiCard)
 	await click(ui.ship.chips.get_child(1).global_position + Vector2(40, 20))
 	check("a click on its chip makes it the first", r.queue[0].slot == "aft_star")
 	RefitRules.cancel(s, "aft_star")
@@ -213,6 +213,19 @@ func _ship_station() -> void:
 	check("the panel is on the screen", ui.root.get_rect().encloses(ui.build.panel.get_global_rect()))
 	check("Esc closes it", ui.back() and not ui.build.panel.visible and not ui.pointer_free())
 	view.slot_near = ""
+	if "wrecks" in s: # a wreck on the map: one right click sends the ship
+		var c := s.carrier(0)
+		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": c.x + 150.0, "z": c.z + 40.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+		ui.mode = "map"
+		above(c.x, c.z, 500)
+		await tick()
+		var p = ui.project(c.x + 150.0, 4.0, c.z + 40.0)
+		await click(p)
+		check("a click on a wreck selects the ship", ui.sel.has(c.id))
+		ui.select([])
+		await click(p, MOUSE_BUTTON_RIGHT)
+		check("a right click on a wreck sends the ship", c.order.t in ["move", "go"])
+		s.wrecks.clear()
 	# from the other screens
 	ui.mode = "hangar"
 	await tick()

@@ -292,8 +292,8 @@ func _way() -> void:
 		var d := Vector2(v.x, -v.y if v.z < 0.0 else absf(v.x) * 0.2 + 1.0).normalized()
 		p = (size / 2 + d * size.length()).clamp(edge.position, edge.end)
 		var s := d.orthogonal()
-		draw_colored_polygon(PackedVector2Array([p + d * 18, p + s * 13, p + d * 4, p - s * 13]), color)
-		D.chip(self, Vector2(clampf(p.x, 150, size.x - 150), p.y - 34 * T.k), words, "", T.TEXT, 17, T.PANEL)
+		draw_colored_polygon(PackedVector2Array([p + d * 26, p + s * 18, p + d * 6, p - s * 18]), color)
+		D.chip(self, Vector2(clampf(p.x, 150, size.x - 150), p.y - 42 * T.k), words, "", T.TEXT, 17, T.PANEL)
 		return
 	var up := 4.0 * sin(ui.time * 4.0)
 	draw_colored_polygon(PackedVector2Array([p + Vector2(0, 12 + up), p + Vector2(-11, -4 + up), p + Vector2(0, 1 + up), p + Vector2(11, -4 + up)]), color)

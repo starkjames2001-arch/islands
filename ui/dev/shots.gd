@@ -232,11 +232,16 @@ func _ship() -> void:
 	await shot("ship_bay")
 	# the other screens
 	r.slots.deck_mount = one("empty", "")
+	var more := CrewRules.make(9).people # four more people live in the bunks
+	for i: int in [0, 6, 14, 18]:
+		s.sides[0].crew.people.append(more[i])
 	for m in ["engine", "hangar", "crew", "weapons"]:
 		ui.mode = m
 		await shot("ship_" + m)
 	if "wrecks" in s and ui.wrecks().is_empty():
-		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 330.0, "z": 760.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 420.0, "z": 610.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+	ui.mode = "helm"
+	await shot("ship_helm")
 	ui.mode = "map"
 	above(s.carrier(0).x, s.carrier(0).z, 500)
 	await shot("ship_map")

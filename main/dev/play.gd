@@ -162,6 +162,7 @@ func _ship() -> void:
 	var r: ShipRefit = g.sim.sides[0].refit
 	r.steel = 60.0
 	g.sim.sides[0].parts += 20.0
+	var look := Vector2(g.yaw, g.pitch)
 	await tap(KEY_8)
 	await settle("ship")
 	g.ui.ship.open("deck_mount")
@@ -227,6 +228,9 @@ func _ship() -> void:
 	await frames(2)
 	await shot("ship_way")
 	g.feet = Game.START
+	g.yaw = look.x
+	g.pitch = look.y
+	await frames(3) # the camera is back on the bridge
 
 
 func _aboard() -> void:
