@@ -55,8 +55,8 @@ func _ready() -> void:
 	place()
 
 
-func _draw() -> void: # like Engineering: only a glow of the room remains
-	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.8))
+func _draw() -> void: # the console behind has large words: only a glow of it remains
+	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.94))
 
 
 func place() -> void:
