@@ -238,12 +238,12 @@ func set_quality(q: int) -> void:
 	sky.env.glow_hdr_threshold = 1.1
 	if is_inside_tree():
 		var vp := get_viewport()
-		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
-		# a screen with very many points gets a smaller picture, except at the highest level
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][quality]
+		# a screen with very many points gets a smaller picture. On a Mac with 3024 points the full size took 17 ms
 		var w := float(vp.get_visible_rect().size.x)
 		if vp is Window:
 			w = (vp as Window).size.x
-		vp.scaling_3d_scale = clampf([1300.0, 1900.0, 1e9][quality] / maxf(w, 1.0), 0.5, 1.0)
+		vp.scaling_3d_scale = clampf([1300.0, 1900.0, 2400.0][quality] / maxf(w, 1.0), 0.5, 1.0)
 
 
 # ---------- each frame ----------

@@ -124,7 +124,7 @@ func _h1(text: String, size := 44.0) -> void:
 
 func _title() -> void:
 	_h1("Standing Orders", 92)
-	col.add_child(K.label("One carrier. Twelve islands. Sink the other one.", 21, T.TEXT))
+	col.add_child(K.label("One old ship. Twelve islands. One enemy carrier.", 21, T.TEXT))
 	col.add_child(K.gap(34))
 	if ui.can_continue:
 		_btn("Continue", "play", func(): ui.continue_saved.emit(), true)

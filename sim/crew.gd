@@ -62,10 +62,12 @@ const LEARN := 1.0 / 480.0 ## skill for each second of real work
 const FLOOR := 0.3 ## the ship still works at this rate when nobody of a job is left
 const HELPER := 0.5 ## a soldier who does the work of an engineer
 
-const CLIMB_IN := 4.0 ## seconds until a pilot or a soldier sits in the unit: the last steps, and up
-const NO_PILOT := 12.0 ## an aircraft waits this long for a pilot. Then it flies without one
+const CLIMB_IN := 2.5 ## seconds until a pilot or a soldier sits in the unit: the last steps, and up
+const NO_PILOT := 12.0 ## an aircraft waits this long for its pilot. Then it flies without
 const RIDERS := 2 ## soldiers for each tank with robots
 const RIDERS_WAIT := 12.0 ## the tank waits this long for them
+const RIDE := ["pilot", "soldier"] ## jobs that go with units
+const NOBODY := 3.0 ## the wait when nobody is on the way to it
 const GUARDS := 2 ## this many soldiers always stay on the ship
 const SAVE_NEAR := 250.0 ## a lifter, a gunboat or the ship itself saves people of a lost unit from this distance
 const SAVE_TIME := 45.0 ## seconds until they are on board again
@@ -246,7 +248,8 @@ static func missing(crew: ShipCrew, job: String) -> int:
 	return n
 
 
-## A new person for a dead one. It eats the Food of one unit for some time.
+## A new person for a dead one. It eats the Food of one unit for some time. Pilots and soldiers do not:
+## the unit that was lost with them left its Food.
 static func hire(s: Sim, job: String) -> String:
 	var crew := s.sides[0].crew
 	if not JOBS.has(job) or missing(crew, job) == 0:
@@ -256,7 +259,8 @@ static func hire(s: Sim, job: String) -> String:
 	for p in crew.people:
 		if p.job == job and not p.alive() and p.relief == 0.0:
 			p.relief = s.t + HIRE_TIME
-			crew.meals.append(s.t + HIRE_FOOD)
+			if job not in RIDE:
+				crew.meals.append(s.t + HIRE_FOOD)
 			break
 	return ""
 
@@ -336,7 +340,7 @@ static func _manned(s: Sim, u: Ent, limit: float) -> bool:
 		return true
 	if not crew.calls.has(u.id):
 		crew.calls[u.id] = s.t
-	if s.t - crew.calls[u.id] < limit:
+	if s.t - crew.calls[u.id] < (limit if n > 0 else NOBODY):
 		return false
 	crew.calls.erase(u.id)
 	for p in crew.people: # too late
@@ -376,7 +380,7 @@ static func _man_units(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> void
 			continue
 		_board(s, _nearest(free.pilot, "deck", 1)[0], u)
 	if short != null:
-		FlightRules.radio(s, 0, "pilot", "Deck: no pilot is free. The %s waits %d seconds, then it flies on autopilot." % [short.base.low_name, int(NO_PILOT)], 60.0, true)
+		FlightRules.radio(s, 0, "pilot", "Deck: no pilot is free. The %s flies on autopilot." % short.base.low_name, 60.0, true)
 	for u in c.out:
 		if u.kit == "robots" and not _has_people(crew, u.id) and free.soldier.size() >= RIDERS + GUARDS:
 			for p in _nearest(free.soldier, "dock", RIDERS):

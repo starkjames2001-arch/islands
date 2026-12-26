@@ -18,7 +18,7 @@ static func build(o: ShipRoom) -> void:
 static func _radar(o: ShipRoom) -> void:
 	var k := o.k
 	o.sky = 0.5
-	o.fill = Color(0.52, 0.66, 0.66)
+	o.fill = Color(0.95, 1.2, 1.2)
 	o.shell({"low": 0x2f3f49, "high": 0x55656c, "floor": 0x2c3438, "roof": 0x3a4448, "line": 0x4f9a92, "beams": "z"})
 	# the row of consoles at the port wall. People sit at x -39 and -36
 	o.on_wall("z0", -37.5)

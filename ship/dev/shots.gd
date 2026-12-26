@@ -1,7 +1,6 @@
 extends Node3D
 ## Saves pictures of the rooms at the height of the eyes, and prints what each picture costs.
 ## gshot . res://ship/dev/shots.tscn -- <folder> [names, or all] [fire, alarm, open]
-## A rough model of the cargo ship stands outside, until the real one is here.
 
 const SHOTS := { ## name: [feet, place to look at (height over the floor), angle]
 	"engine_room": [Vector3(-43.2, -2, 1.2), Vector3(-34, 0.6, -2.2), 72],
@@ -51,6 +50,7 @@ var sim: Sim
 var world := World.new()
 var bridge := Bridge.new()
 var inside := ShipInside.new()
+var people := ShipPeople.new()
 var cam := Camera3D.new()
 
 
@@ -80,8 +80,13 @@ func _ready() -> void:
 	add_child(inside)
 	inside.setup(sim)
 	world.sky.sun.light_cull_mask = 0xFFFFF & ~inside.dark_layers()
-	var ship := _stand_in()
-	add_child(ship)
+	people.inside = inside
+	add_child(people)
+	people.setup(sim)
+	for i in 200: # the crew goes to work
+		sim.step()
+		people.sync(Sim.DT, Transform3D())
+	if "fire" in extra: for f: Dictionary in sim.sides[0].crew.fires.values(): f.heat = 0.8
 	cam.make_current()
 	for n: String in names:
 		var s: Array = SHOTS[n]
@@ -98,16 +103,18 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = false # only the last pictures are drawn
 		for i in 14:
 			world.sync(1.0, 0.05)
-			world.set_hidden(sim.carrier(0).id, true)
 			var at := world.carrier_xf()
-			ship.transform = at
+			people.transform = at
 			bridge.transform = at * Transform3D(Basis(), Bridge.FLOOR)
 			inside.transform = at
 			cam.transform = at * xf
 			inside.sync(0.12, {"at": feet, "night": world.night, "alarm": "alarm" in extra, "gas": 0.6})
 			world.visible = inside.sees_out
 			inside.tint(world.sky.env)
-			ship.visible = not ShipPlan.closed(inside.here) or inside.here == "bridge"
+			var off := ShipInside.hidden_parts(inside.here, inside.seen)
+			for part: String in ShipInside.PARTS: world.show_part(part, false if part in off else null)
+			people.rooms = inside.seen
+			people.sync(0.03, xf)
 			bridge.visible = "bridge" in inside.seen
 			bridge.sync(0.12, {"rudder": -0.2, "gas": 0.6, "alarm": "alarm" in extra, "night": world.night, "inside": bridge.visible, "also": inside.screens()})
 			await get_tree().process_frame
@@ -122,34 +129,3 @@ func _ready() -> void:
 				for i in m.mesh.get_surface_count(): tris += (m.mesh.surface_get_array_index_len(i) if m.mesh.surface_get_array_index_len(i) else m.mesh.surface_get_array_len(i)) / 3
 		print("%-14s draw calls %4d  triangles %7d  | the room: %d meshes, %d triangles | %s%s" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), own.size(), tris, ",".join(inside.seen), "" if inside.sees_out else "  (nothing outside)"])
 	get_tree().quit()
-
-
-## The rough ship of world/dev/ships.gd, without its house, containers and crowd: the camera is in there.
-func _stand_in() -> Node3D:
-	var maker = load("res://world/dev/ships.gd").new()
-	var k: Kit = maker.cargo()
-	var pos := PackedVector3Array()
-	var nrm := PackedVector3Array()
-	var col := PackedColorArray()
-	for i in range(0, k.pos.size(), 3):
-		var c := (k.pos[i] + k.pos[i + 1] + k.pos[i + 2]) / 3.0
-		if c.x < -30.9 and c.y > 9.6: continue
-		for j in 3:
-			pos.append(k.pos[i + j])
-			nrm.append(k.nrm[i + j])
-			col.append(k.col[i + j])
-	k.pos = pos
-	k.nrm = nrm
-	k.col = col
-	var n := Node3D.new()
-	var m := MeshInstance3D.new()
-	m.mesh = k.mesh()
-	m.material_override = Models.material()
-	n.add_child(m)
-	for p: Array in maker.props.slice(0, 4):
-		var q := Models.node(p[0], 0, p[1])
-		q.position = Vector3(p[2], p[3], p[4])
-		q.rotation.y = p[5]
-		n.add_child(q)
-	maker.free()
-	return n

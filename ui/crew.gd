@@ -126,7 +126,7 @@ func refresh() -> void:
 			groups[job].rows[i].put(p, ui.sim.t)
 		K.put(groups[job].count, "%d" % n if n == by[job].size() else "%d of %d" % [n, by[job].size()])
 		K.tint(groups[job].count, T.MUTED if n == by[job].size() else T.DANGER)
-	K.put(fit, "A new person takes the Food of 1 unit for 3 minutes" if gone else "All 24 are fit" if well == 24 else "%d of 24 are fit" % well)
+	K.put(fit, "A new person can take the Food of 1 unit for 3 minutes" if gone else "All 24 are fit" if well == 24 else "%d of 24 are fit" % well)
 	_show_alerts(crew)
 	_fit_height()
 	for what in picks:

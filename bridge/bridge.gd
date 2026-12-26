@@ -141,8 +141,8 @@ func sync(dt: float, state: Dictionary) -> void:
 	var alarm: bool = state.get("alarm", false)
 	var beat := 0.5 + 0.5 * sin(t * 5.2) if alarm else 0.0
 	var warm := lerpf(1.0, 0.55, night) * (0.45 if alarm else 1.0)
-	for l in _lamps: l.light_energy = lerpf(l.light_energy, 2.6 * warm, k)
-	for l in _spots: l.light_energy = lerpf(l.light_energy, 4.0 * warm, k)
+	for l in _lamps: l.light_energy = lerpf(l.light_energy, 5.2 * warm, k)
+	for l in _spots: l.light_energy = lerpf(l.light_energy, 6.5 * warm, k)
 	for l in _shine: l.light_energy = lerpf(0.35, 1.3, night) * l.get_meta("k")
 	_glowmat.albedo_color = Color.WHITE * lerpf(1.7, 1.0, night) * (0.5 if alarm else 1.0)
 	_steel.set_shader_parameter("sky", lerpf(0.8, 0.75, night))

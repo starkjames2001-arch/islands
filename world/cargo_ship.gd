@@ -48,7 +48,7 @@ const DOOR_LEAN := 0.112 ## the side of the hull leans out
 const RAMP := 2.6 ## the second part of the ramp slides out so far
 const OPEN := PI / 2 + 0.44
 
-const HATCH := Rect2(20.5, -3, 4, 6) ## the front stairs, through main deck and bow deck
+const HATCH := Rect2(20.5, -3.6, 4, 7.2) ## the front stairs, through main deck and bow deck
 const HOUSE_X := -30.75 ## the front wall of the house
 const ROOF := 24.62 ## under the roof of the bridge
 const GUN := Vector3(37, 13.0, 0)
@@ -486,8 +486,8 @@ static func _main_deck(k: Kit) -> void:
 	_fence(k, [[-51.7, -9.7], [-51.7, 9.7]], y)
 	# the step up to the bow
 	var w := half(24, 9.5)
-	_wall(k, true, 24.0, -1.0, -w, w, y, 12.1, RUST_LOW, [[-3.0, 3.0, y, 12.1]])
-	_wall(k, true, 24.52, -1.0, -3.0, 3.0, y, 12.1, LOW)
+	_wall(k, true, 24.0, -1.0, -w, w, y, 12.1, RUST_LOW, [[-3.6, 3.6, y, 12.1]])
+	_wall(k, true, 24.52, -1.0, -3.6, 3.6, y, 12.1, LOW)
 	for q: float in [-1.0, 1.0]:
 		for z: float in [4.6, 7.2, 9.8]:
 			k.box(0.16, 2.6, 0.2, 23.95, y, q * z, STREAK)
@@ -502,7 +502,7 @@ static func _bow(k: Kit) -> void:
 		var p := _point(i, 8)
 		rows.append([p.x, p.z - 0.02])
 	rows[0] = [24.0, half(24, y) - 0.02]
-	_floor(k, rows, y, DECK, Rect2(24, -3, 0.5, 6))
+	_floor(k, rows, y, DECK, Rect2(24, -3.6, 0.5, 7.2))
 	for i in 5:
 		for j in 4:
 			var x := 24.8 + i * 4.0

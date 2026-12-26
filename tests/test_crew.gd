@@ -298,11 +298,11 @@ func test_crew_no_pilot() -> void:
 		p.task = "dead"
 	var scout: Ent = s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "scout")[0]
 	s.order([scout], {"t": "move", "x": 500.0, "z": 830.0})
-	t.run(s, 15.0)
+	t.run(s, 2.0)
 	t.check(scout.deck, "it waits")
+	t.check(t.until(s, 40.0, func() -> bool: return not scout.deck) > 0.0, "then it flies alone")
 	var said: Array = t.took_events(s, "say").filter(func(e: Dictionary) -> bool: return e.text.contains("no pilot"))
 	t.same(said.size(), 1, "one message")
-	t.check(t.until(s, 40.0, func() -> bool: return not scout.deck) > 0.0, "then it flies alone")
 
 
 func test_crew_lost_with_the_plane() -> void:
