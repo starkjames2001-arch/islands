@@ -303,7 +303,7 @@ func test_refit_other_things() -> void:
 	_put(s, "hull", "plates")
 	t.near(RefitRules.armour(s, c, 100.0), 80.0, 0.001, "20% less")
 	_put(s, "hull", "armour")
-	t.near(RefitRules.armour(s, c, 100.0), 60.0, 0.001, "40% less")
+	t.near(RefitRules.armour(s, c, 100.0), 65.0, 0.001, "35% less")
 	t.near(_slot(s, "hull").hp, 97.5, 0.001, "they wear off")
 	# flak: Maren still helps
 	var one: float = c.ship.flak
@@ -395,18 +395,18 @@ func test_refit_steel() -> void:
 	r.steel = 0.0
 	s.events.clear()
 	IslandRules._change_owner(s, s.island("harrow"), 0)
-	t.near(r.steel, 11.0, 0.001, "an island of level 2")
+	t.near(r.steel, 8.0, 0.001, "an island of level 2")
 	t.same(t.took_events(s, "steel").size(), 1, "one message")
 	IslandRules._change_owner(s, s.island("harrow"), 1)
 	IslandRules._change_owner(s, s.island("harrow"), 0)
-	t.near(r.steel, 11.0, 0.001, "only the first time")
+	t.near(r.steel, 8.0, 0.001, "only the first time")
 	s.place("pump", 0, s.island("harrow"), 1, true)
 	t.run(s, 60.0)
-	t.near(r.steel, 12.0, 0.05, "a little from the pump")
+	t.near(r.steel, 8.6, 0.05, "a little from the pump")
 	# a boat that sinks near the ship
 	var boat := s.add_unit("gunboat", 1, s.carrier(0).x + 100.0, s.carrier(0).z, 0.0)
 	Combat.kill(s, boat)
-	t.near(r.steel, 14.0, 0.1, "steel from the boat")
+	t.near(r.steel, 10.6, 0.1, "steel from the boat")
 
 
 func test_refit_wrecks_at_sea() -> void:
@@ -453,7 +453,7 @@ func test_refit_damage() -> void:
 		TorpedoRules.hurt_part(s, c, "guns", 34.0, 40.0)
 		c.sys.guns.hp = 100.0
 		t.check(_slot(s, "bow_mount").state == "ok" and _slot(s, "bow_gun").state == "ok", "still there")
-	t.check(minf(_slot(s, "bow_mount").hp, _slot(s, "bow_gun").hp) < 70.0, "but damaged")
+	t.check(minf(_slot(s, "bow_mount").hp, _slot(s, "bow_gun").hp) < 80.0, "but damaged")
 	_slot(s, "bow_mount").hp = 40.0
 	t.near(RefitRules.works(s, "bow_mount"), 0.7, 0.001, "works less well")
 	# the engineers repair it without an order

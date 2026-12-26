@@ -46,7 +46,7 @@ const ITEMS := {
 ## The old ship of a war from before there was shipbuilding.
 const OLD_WAR := {"port_room": "sick_bay", "star_room": "workshop", "engine": "big_engine", "bow_gun": "heavy_gun", "deck_mount": "launcher", "bow_mount": "tubes", "roof_mount": "flak", "aft_star": "generator"}
 
-const START_STEEL := 16.0
+const START_STEEL := 18.0
 const NO_ENGINE := 45.0 ## tonnes: the small engines of the ship alone
 const LIFT := {"old_engine": 170.0, "big_engine": 340.0} ## tonnes of equipment that an engine pushes at full speed. Each tonne more: slower
 const SLOWEST := 0.25
@@ -86,6 +86,7 @@ const FIRST := ["engine", "bow_gun", "roof_mount", "deck_mount", "bow_mount", "p
 # damage
 const BLOW := 200.0 ## a hit this hard (cruise missile, torpedo) can destroy a thing at once
 const MOST := 60.0 ## a smaller hit never takes more health than this
+const TOUGH := {"old_engine": 0.7, "big_engine": 0.7, "light_gun": 0.7, "heavy_gun": 0.7} ## these take only a part of the damage
 const WEAR := 0.025 ## health that the plates lose for each point of damage to the ship
 const BLAST := 350.0 ## the magazine explodes: damage to the ship. The tanks: a third of it
 
@@ -283,7 +284,7 @@ static func order(s: Sim, slot: String, do: String, item := "") -> String:
 		one.state = "build"
 		one.item = item
 		one.hp = 0.0
-	r.queue.append({"slot": slot, "do": do, "item": item, "done": 0.0, "time": cost.time, "steel": cost.steel, "parts": cost.parts})
+	r.queue.append({"slot": slot, "do": do, "item": one.item, "done": 0.0, "time": cost.time, "steel": cost.steel, "parts": cost.parts})
 	return ""
 
 
@@ -585,7 +586,7 @@ static func hurt(s: Sim, id: String, n: float) -> void:
 	var one: Dictionary = of(s, 0).slots[id]
 	if one.state != "ok":
 		return
-	one.hp -= n
+	one.hp -= n * TOUGH.get(one.item, 1.0)
 	if one.hp <= 0.0:
 		_lose(s, id)
 	elif one.item == "tanks" and n > 5.0:

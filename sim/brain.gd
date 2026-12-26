@@ -5,6 +5,7 @@ extends RefCounted
 
 const CARRIER_PLACES: Array[Vector2] = [Vector2(2270, 800), Vector2(2230, 560), Vector2(2290, 940)]
 
+const REST_POINTS: Array[Vector2] = [Vector2(150, 830), Vector2(180, 250), Vector2(220, 1420), Vector2(1080, 150), Vector2(1200, 1400), Vector2(1950, 150), Vector2(1900, 1450)]
 const LATE := 960.0 ## seconds: the test player gets ready for the last battle
 
 var side := 1
@@ -24,6 +25,7 @@ var _next_sail := -1.0
 var _leg := 0
 var _last := false ## the last battle has begun
 var _last_t := -99.0
+var _rests := false ## the ship keeps away from the fight
 var _keep_t := 0.0 ## a tank waits for the lifter until this time
 var _lifted := {} ## id of an island -> time of the next lifter
 var _sim: WeakRef
@@ -340,14 +342,45 @@ func _move_enemy_carrier(s: Sim, c: Ent) -> void:
 	_last = false
 	if _next_sail < 0.0:
 		_next_sail = 60.0
+	if c.order.t == "attack": # the base is ours again: go back behind it
+		s.order([c], {"t": "move", "x": CARRIER_PLACES[_leg].x, "z": CARRIER_PLACES[_leg].y})
 	if c.order.t == "idle" and s.t > _next_sail:
 		_next_sail = s.t + 100.0
 		_leg = (_leg + 1) % 3
 		s.order([c], {"t": "move", "x": CARRIER_PLACES[_leg].x, "z": CARRIER_PLACES[_leg].y})
 
 
+## Without a gun, or with heavy damage, the ship goes away from the fight until the engineers have done their work.
+func _must_rest(s: Sim, c: Ent) -> bool:
+	var weak := CarrierRules.gun_rate(c) <= 0.05 or c.hp < c.hp_max * 0.4
+	if _rests and not weak and c.hp > c.hp_max * 0.7:
+		_rests = false
+	elif weak and not s.shielded(s.carrier(1)):
+		_rests = true
+	return _rests
+
+
+func _flee(s: Sim, c: Ent) -> void:
+	if s.t <= _next_sail:
+		return
+	_next_sail = s.t + 15.0
+	var foe := s.carrier(1)
+	var best := REST_POINTS[0]
+	var score := -INF
+	for p in REST_POINTS:
+		var value := foe.dist_xz(p.x, p.y) - c.dist_xz(p.x, p.y) * 0.8
+		if c.dist_xz(p.x, p.y) > 200.0 and value > score:
+			score = value
+			best = p
+	s.order([c], {"t": "move", "x": best.x, "z": best.y})
+
+
 func _move_player_carrier(s: Sim, c: Ent, mine: Array[Island]) -> void:
 	var base := s.island("kettle")
+	var foe := s.carrier(1)
+	if ship_too and (_must_rest(s, c) or s.shielded(foe) and foe.dist_to(c) < 500.0):
+		_flee(s, c)
+		return
 	if base.owner == 0 or s.last_battle:
 		if c.order.t != "attack":
 			s.order([c], {"t": "attack", "target": s.carrier(1).id})
