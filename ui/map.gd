@@ -479,9 +479,9 @@ func _ring(x: float, z: float, r: float, color: Color, w := 1.5, n := 44, y := 0
 func _island(i: Object) -> void:
 	if not _coast.has(i.id):
 		var l := PackedVector2Array()
-		for k in 32:
-			var th := TAU * k / 32
-			l.append(Vector2(i.x, i.z) + Vector2.from_angle(th) * (Rules.shore(i.x, i.z, i.r, th) + 5))
+		for k in 96:
+			var th := TAU * k / 96
+			l.append(Vector2(i.x, i.z) + Vector2.from_angle(th) * (Rules.shore(i.x, i.z, i.r, th) + 3))
 		_coast[i.id] = l
 	var pts := PackedVector2Array()
 	var y := 1e9

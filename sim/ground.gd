@@ -217,7 +217,10 @@ static func _drive(s: Sim, u: Ent, x: float, z: float) -> void:
 	var tank := u.type == "tank"
 	u.a = Rules.turn_to(u.a, want, (3.2 if tank else 2.0) * Sim.DT)
 	var off := absf(Rules.turn_diff(u.a, want))
-	var top := d.water if tank and s.island_at(u.x, u.z) == null else d.speed
+	var top := d.speed
+	if tank:
+		var at := s.island_at(u.x, u.z)
+		top = d.water if at == null else d.speed * IslandHeight.of(at).going(u.x, u.z, u.a)
 	if u.pace > 0.0:
 		top = minf(u.pace, top)
 	move(u, top * clampf(1.25 - off * 0.8, 0.12, 1.0), Sim.DT)
@@ -418,7 +421,7 @@ static func _push_tank(u: Ent, at: Island, k: float) -> void:
 		if absf(u.x - b.x) < 12.0:
 			_push_from(u, b.x, b.z, b.r, k)
 	for rock in at.solid:
-		if absf(u.x - rock.x) < 12.0:
+		if absf(u.x - rock.x) < rock.r + u.r:
 			_push_from(u, rock.x, rock.z, rock.r, k)
 
 

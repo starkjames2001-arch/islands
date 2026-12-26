@@ -115,6 +115,11 @@ static func _read(value, objects: Array[Object]):
 static func _wake(sim: Sim) -> void:
 	sim.numbers = Rules.LEVELS[sim.level]
 	sim.make_nav()
+	for one in sim.islands: # the ground can be newer than the save
+		Setup.shape(one)
+		for b in one.buildings:
+			b.x = one.pads[b.pad].x
+			b.z = one.pads[b.pad].z
 	var all: Array[Ent] = sim.units + sim.buildings + sim.missiles
 	for side in sim.sides:
 		all.append_array(side.carrier.bay)

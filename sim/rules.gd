@@ -214,12 +214,11 @@ static func turn_to(a: float, b: float, step: float) -> float:
 	return a + clampf(turn_diff(a, b), -step, step)
 
 
-## Distance from the middle of the island to its coast, in the direction th.
-static func shore(is_x: float, is_z: float, r: float, th: float) -> float:
-	var s := is_x * 0.7 + is_z
-	return r * (1.0 + 0.09 * sin(2.0 * th + s) + 0.06 * sin(3.0 * th + s * 1.7) + 0.035 * sin(5.0 * th + s * 2.3))
+## Distance from the middle of the island to its coast, in the direction th. The shapes are in Land.
+static func shore(is_x: float, _is_z: float, _r: float, th: float) -> float:
+	return Land.coast(is_x).shore(th)
 
 
 ## More than 0: the point is on land. The value is the distance to the coast.
-static func land_depth(is_x: float, is_z: float, r: float, x: float, z: float) -> float:
-	return shore(is_x, is_z, r, atan2(z - is_z, x - is_x)) - dist(x, z, is_x, is_z)
+static func land_depth(is_x: float, is_z: float, _r: float, x: float, z: float) -> float:
+	return Land.coast(is_x).depth(x - is_x, z - is_z)

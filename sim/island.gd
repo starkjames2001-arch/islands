@@ -1,6 +1,6 @@
 class_name Island
 extends RefCounted
-## One island. The coast comes from Rules.shore().
+## One island. The coast comes from Land.
 
 var id := ""
 var name := ""
@@ -22,7 +22,7 @@ var cap_side := -1
 var contest := false ## tanks are here, but gun towers still stop them
 var stock := 0.0 ## goods at the dock
 var pads: Array[Dictionary] = [] ## places for buildings: x, z, b (id of the building, or 0)
-var solid: Array[Dictionary] = [] ## things that tanks drive around: x, z, r, a. The first one is the command building
+var solid: Array[Dictionary] = [] ## things that tanks drive around: x, z, r, a. The first one is the command building. hill: a steep mountain, not a house
 var buildings: Array[Ent] = []
 var visited: Array[float] = [0.0, 0.0] ## when the patrol of each side was here
 

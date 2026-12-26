@@ -222,6 +222,8 @@ static func _near_way(s: Sim, shot: Dictionary, p0: Vector3, p1: Vector3, known:
 			continue
 		for i in one.solid.size():
 			var row := one.solid[i]
+			if row.has("hill"): # the ground itself stops the shell
+				continue
 			var at := Vector2(row.x, row.z)
 			if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < 9.0:
 				out.append([null, OLD_HOUSE if i > 0 else COMMAND, Vector3(row.x, surface(s, row.x, row.z), row.z), Vector3.ZERO, one.dock if i == 0 else row.a])

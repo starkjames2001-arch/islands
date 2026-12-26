@@ -12,22 +12,31 @@ static func islands(s: Sim) -> void:
 		var one := Island.new()
 		for key: String in ["id", "name", "x", "z", "r", "res", "look", "dock"]:
 			one.set(key, row[key])
-		one.reach = one.r * 1.19
 		one.level = Rules.ISLAND_START[one.id].level
 		one.prize = Rules.PRIZES.get(one.id, {})
-		for k in 8:
-			var th := one.dock + PI / 8.0 + k * PI / 4.0
-			var far := one.shore(th) * 0.6
-			one.pads.append({"x": one.x + cos(th) * far, "z": one.z + sin(th) * far, "b": 0})
-		# the command building, and old buildings near the coast
-		one.solid.append({"x": one.x, "z": one.z, "r": 5.4, "a": 0.0})
-		for k: int in [1, 2, 3, 5, 6, 7]:
-			var th := one.dock + k * PI / 4.0
-			var far := one.shore(th) * 0.82
-			one.solid.append({"x": one.x + cos(th) * far, "z": one.z + sin(th) * far, "r": 4.6, "a": th})
-		var out := one.shore(one.dock) + 14.0
-		one.dock_at = Vector2(one.x + cos(one.dock) * out, one.z + sin(one.dock) * out)
+		shape(one)
 		s.islands.append(one)
+
+
+## The places on the island: pads, houses, mountains and dock. Also for a saved war from before the islands changed.
+static func shape(one: Island) -> void:
+	var c := Land.coast(one.x)
+	one.reach = one.r * 1.19
+	var pads := Land.pads(c)
+	for k in pads.size():
+		if one.pads.size() <= k:
+			one.pads.append({"x": 0.0, "z": 0.0, "b": 0})
+		one.pads[k].x = one.x + pads[k].x
+		one.pads[k].z = one.z + pads[k].y
+	# the command building, old houses, and the steep parts of the mountains
+	one.solid.clear()
+	one.solid.append({"x": one.x, "z": one.z, "r": 5.4, "a": 0.0})
+	for q: Array in Land.houses(c):
+		one.solid.append({"x": one.x + q[0].x, "z": one.z + q[0].y, "r": 4.6, "a": q[1]})
+	for q: Array in Land.walls(c):
+		one.solid.append({"x": one.x + q[0].x, "z": one.z + q[0].y, "r": q[1], "a": 0.0, "hill": true})
+	var out := one.shore(one.dock) + 14.0
+	one.dock_at = Vector2(one.x + cos(one.dock) * out, one.z + sin(one.dock) * out)
 
 
 static func start(s: Sim) -> void:
