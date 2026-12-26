@@ -30,6 +30,8 @@ func place() -> void:
 		up += ui.tray.height() + 10
 	elif ui.mode == "hangar":
 		left += ui.hangar.left_width() + 12
+	elif ui.mode == "ship": # under the top line, so that the ship and the queue stay free
+		up = ui.root.size.y - T.u(T.TOP) - T.u(T.BTN) - 3.0
 	_up = up
 	box.offset_left = left
 	box.offset_right = left
@@ -76,7 +78,7 @@ func add(text: String, kind := "info", at: Variant = null) -> void:
 		h.add_child(b)
 	box.add_child(p)
 	list.append({"p": p, "t": 9.0 if kind == "danger" else 6.0, "at": at, "icon": icon, "b": b, "kind": kind})
-	var most_rows := 1 if ui.mode == "crew" else 2 if ui.mode == "engine" else 3
+	var most_rows := 1 if ui.mode in ["crew", "ship"] else 2 if ui.mode == "engine" else 3
 	while list.size() > most_rows:
 		list.pop_front().p.queue_free()
 	if kind == "danger":

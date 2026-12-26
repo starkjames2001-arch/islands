@@ -35,7 +35,7 @@ func _ready() -> void:
 		UiTheme.k = text / 100.0
 		ui._build()
 	ui.setup(sim)
-	ui.goals.now = 7
+	ui.goals.now = ui.goals.steps.find_custom(func(q: Dictionary) -> bool: return q.id == "foundry")
 	for i in 80: # some income, for the rates in the top line
 		sim.step()
 		if i % 20 == 0: ui.refresh()
@@ -120,7 +120,7 @@ func eye(p: Vector3, a: float, pitch := -0.05, fov := 65.0) -> void:
 
 
 func shot(name: String, mouse := Vector2(-1, -1)) -> void:
-	if only.size() and name not in only: return
+	if only.size() and name not in only and only[0] != "ship": return
 	ui.map.inside = mouse.x >= 0
 	if mouse.x >= 0: ui.map.mouse = mouse
 	for i in 4:
@@ -174,10 +174,114 @@ func _crew(c: Ent) -> void:
 	ui.toasts.reset()
 
 
+## The Ship station in the states of a war, on the real rules: the mock has no shipbuilding.
+func _ship() -> void:
+	var s := war()
+	var r: ShipRefit = s.sides[0].refit
+	ui.goals.now = 0
+	eye(Vector3(200, 30, 700), -0.55)
+	# the first minute
+	ui.mode = "bridge"
+	view.slot_near = "port_room"
+	await shot("ship_near")
+	ui.build.open("port_room")
+	await shot("ship_e_rests")
+	r.slots.fore_star.state = "empty"
+	ui.build.open("fore_star")
+	ui.build.place_ui.step(1)
+	await shot("ship_e_bay")
+	ui.build.close()
+	view.slot_near = ""
+	ui.mode = "ship"
+	ui.ship.open("port_room")
+	await shot("ship_start")
+	# a free place, the keys are on the second choice
+	s.island("cinder").owner = 0
+	s.island("cinder").known = 0
+	ui.ship.open("bow_mount")
+	ui.ship.place_ui.step(1)
+	ui.ship.place_ui.step(1)
+	await shot("ship_free")
+	ui.ship.place_ui.leave_list()
+	# work, and a queue
+	r.steel = 90.0
+	s.sides[0].parts = 60.0
+	r.slots.port_room = one("empty", "")
+	RefitRules.order(s, "port_room", "build", "sick_bay")
+	RefitRules.order(s, "aft_star", "clear")
+	RefitRules.order(s, "star_room", "open")
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	r.queue[0].done = 0.44
+	ui.event({"type": "refit", "slot": "aft_star", "do": "clear", "item": ""})
+	ui.ship.open("star_room")
+	await shot("ship_work")
+	ui.toasts.reset()
+	full(s)
+	ui.ship.open("aft_star")
+	ui.ship.place_ui.step(1)
+	ui.ship.place_ui.pick(0)
+	ui.ship.place_ui.step(1)
+	await shot("ship_full")
+	ui.ship.open("deck_mount")
+	await shot("ship_wreck")
+	r.slots.aft_port = one("empty", "")
+	for i in s.islands:
+		if i.id in ["foundry", "saltmarsh", "kettle", "tern", "harrow"]:
+			i.owner = 0
+	ui.ship.open("aft_port")
+	await shot("ship_bay")
+	# the other screens
+	r.slots.deck_mount = one("empty", "")
+	for m in ["engine", "hangar", "crew", "weapons"]:
+		ui.mode = m
+		await shot("ship_" + m)
+	if "wrecks" in s and ui.wrecks().is_empty():
+		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 330.0, "z": 760.0, "steel": 14.0, "parts": 4.0, "found": 0.4, "known": true}])
+	ui.mode = "map"
+	above(s.carrier(0).x, s.carrier(0).z, 500)
+	await shot("ship_map")
+	ui.setup(sim)
+
+
+func one(state: String, item: String, hp := 100.0) -> Dictionary:
+	return {"state": state, "item": item, "hp": hp if state == "ok" else 0.0, "on": true, "find": "", "stop": "", "manned": true, "since": 0.0}
+
+
+## A real war at its start, on the screen instead of the mock
+func war() -> Sim:
+	var s := Sim.new("easy", 7)
+	ui.setup(s)
+	s.events.clear()
+	return s
+
+
+## A ship after half an hour of war: much is built, some things are hurt.
+func full(s: Sim) -> void:
+	var r: ShipRefit = s.sides[0].refit
+	r.queue.clear()
+	r.steel = 31.0
+	r.slots.port_room = one("ok", "sick_bay")
+	r.slots.star_room = one("ok", "workshop")
+	r.slots.aft_port = one("ok", "generator")
+	r.slots.aft_star = one("ok", "magazine", 58.0)
+	r.slots.fore_port = one("ok", "stores")
+	r.slots.fore_star = one("ok", "bunks")
+	r.slots.engine = one("ok", "big_engine")
+	r.slots.bow_gun = one("ok", "heavy_gun", 30.0)
+	r.slots.bow_mount = one("ok", "mast")
+	r.slots.bow_mount.on = false
+	r.slots.deck_mount = one("wreck", "launcher")
+	r.slots.hull = one("ok", "plates")
+
+
 func _run() -> void:
 	var c := ui.carrier()
 	var cinder: Object = sim.island("cinder")
 	var foundry: Object = sim.island("foundry")
+	if only.size() == 0 or only[0].begins_with("ship"):
+		await _ship()
+		if only.size():
+			return
 	# title and menus
 	eye(Vector3(120, 45, 820), -0.7, -0.12)
 	ui.can_continue = true

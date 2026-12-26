@@ -14,6 +14,8 @@ var ship: Ship
 var cols := {}
 var free: Label
 var pips: HBoxContainer
+var gear: HFlowContainer ## the equipment that takes or gives power. A click switches it
+var _gear := "-"
 
 
 func _ready() -> void:
@@ -25,7 +27,7 @@ func _ready() -> void:
 	panel.grow_horizontal = GROW_DIRECTION_BOTH
 	free = K.label("", 17, T.MUTED)
 	pips = K.row(4)
-	for i in Rules.POWER:
+	for i in Rules.POWER + 6: # two generators give 6 more
 		var r := ColorRect.new()
 		r.custom_minimum_size = Vector2(12, 20)
 		r.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -37,7 +39,10 @@ func _ready() -> void:
 	var h := K.row(20)
 	for k in KEYS:
 		h.add_child(_col(k))
-	panel.add_child(K.col(6, [K.row(12, [K.grow(K.label("Power and repair", 24, T.TEXT, "title")), free, pips]), ship, h]))
+	gear = HFlowContainer.new()
+	gear.add_theme_constant_override("h_separation", 8)
+	gear.add_theme_constant_override("v_separation", 6)
+	panel.add_child(K.col(6, [K.row(12, [K.grow(K.label("Power and repair", 24, T.TEXT, "title")), free, pips]), ship, h, gear]))
 	place()
 
 
@@ -80,13 +85,19 @@ static func effect(k: String, power: int, y: Dictionary, sight: float, hands := 
 	return "%d%%" % roundi(v * 100)
 
 
+## What the equipment of the ship does for a system: 1 = nothing
+func gear_rate(k: String) -> float:
+	var d = ui.carrier().get("ship")
+	return d.get(k, 1.0) if d is Dictionary else 1.0
+
+
 func refresh() -> void:
 	var sys: Dictionary = ui.carrier().sys
 	var sight: float = ui.sim.weather().sight
 	var sum := 0
 	for k in KEYS:
 		var y: Dictionary = sys[k]
-		var hands: float = ui.carrier().hands.get(k, 1.0) # fewer people work slower
+		var hands: float = ui.carrier().hands.get(k, 1.0) * gear_rate(k) # fewer people work slower, and the equipment helps
 		var c: Dictionary = cols[k]
 		var p := int(y.power)
 		sum += p
@@ -98,10 +109,50 @@ func refresh() -> void:
 		K.put(c.next, "%d power: %s" % [want, effect(k, want, y, sight, hands)] if want <= 4 and not y.out else "")
 		c.hp.put(y.hp / 100.0, K.hp_color(y.hp / 100.0))
 		K.put(c.hurt, "No damage" if y.hp > 99 else "Broken, in repair" if y.out else "Damage %d%%" % roundi(100 - y.hp))
-	K.put(free, "%d power is free" % (Rules.POWER - sum) if sum < Rules.POWER else "All 8 power in use. More for one system takes it from another")
+	var all := Rules.POWER
+	if ui.refit():
+		var st := RefitRules.stats(ui.sim)
+		all = st.power
+		sum = ui.power_used(st)
+	K.put(free, "%d power is free" % (all - sum) if sum < all else "Too little power: %d of %d" % [sum, all] if sum > all else "All %d power in use. More for one system takes it from another" % all)
+	K.tint(free, T.DANGER if sum > all else T.MUTED)
 	for i in pips.get_child_count():
-		(pips.get_child(i) as ColorRect).color = T.ORANGE if i < sum else T.LINE
+		(pips.get_child(i) as ColorRect).visible = i < maxi(all, sum)
+		(pips.get_child(i) as ColorRect).color = T.LINE if i >= sum else T.DANGER if i >= all else T.ORANGE
+	_equipment()
 	ship.look(sys)
+
+
+## One card for each thing on the ship that takes or gives power.
+func _equipment() -> void:
+	var r := ui.refit()
+	var key := ""
+	if r:
+		for id: String in r.slots:
+			var one: Dictionary = r.slots[id]
+			if one.state == "ok" and RefitRules.ITEMS[one.item].power != 0:
+				key += "%s %s %s %s," % [id, one.item, one.on, one.get("stop", "")]
+	if key == _gear:
+		return
+	_gear = key
+	K.clear(gear)
+	gear.visible = key != ""
+	if key == "":
+		return
+	gear.add_child(K.label("Equipment", 17, T.MUTED))
+	for part in key.split(",", false):
+		var l := part.split(" ")
+		var id := l[0]
+		var d: Dictionary = RefitRules.ITEMS[l[1]]
+		var on: bool = l[2] == "true"
+		var stop := l[3] != ""
+		var word := "off" if not on else "stopped" if stop else "%d" % d.power if d.power > 0 else "+%d" % -d.power
+		var c := UiCard.make(K.row(8, [K.icon(l[1], 20, T.FAINT if not on else T.DANGER if stop else T.TEXT), K.label(d.name, 17, T.TEXT if on else T.FAINT, "medium"),
+			K.icon("engine", 14, T.ORANGE_HI if on and not stop else T.FAINT), K.label(word, 17, T.DANGER if stop and on else T.TEXT if on else T.FAINT, "num")]), func() -> void:
+				RefitRules.switch(ui.sim, id, not on)
+				ui.result("", "click"), Vector2(12, 4))
+		c.tooltip_text = "Click: switch it %s" % ("off" if on else "on")
+		gear.add_child(c)
 
 
 func set_to(k: String, want: int) -> void:

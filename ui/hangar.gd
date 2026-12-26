@@ -19,6 +19,7 @@ var about: Label ## the weapon that the pointer touched last
 var about_text: Label
 var _about := ["tank", ""]
 var bar: UiBar
+var need: Button
 var left_time: Label
 var _q := "-"
 var _b := "-"
@@ -72,6 +73,12 @@ func _card(t: String) -> UiCard:
 	text.add_theme_constant_override("line_spacing", -2)
 	var words := K.col(0, [name, text])
 	var body := K.col(6, [K.row(12, [K.icon(t, 34, T.TEXT), K.grow(words)])])
+	if t == "missile": # the ship needs its launcher first
+		need = K.button("Build a missile launcher first", "launcher", "", func() -> void: ui.go_build("launcher"))
+		need.add_theme_color_override("font_color", T.ORANGE_HI)
+		need.add_theme_color_override("icon_normal_color", T.ORANGE_HI)
+		need.hide()
+		body.add_child(need)
 	if Rules.KITS.has(t):
 		body.add_child(_weapons(t))
 	var c := UiCard.make(body, func():
@@ -129,6 +136,11 @@ func refresh() -> void:
 			var enough: bool = s.get(r) >= d[r]
 			ok = ok and enough
 			K.tint(cards[t][1][r], T.TEXT if enough else T.DANGER)
+		if t == "missile":
+			var no := ui.missing("launcher")
+			ok = ok and no == ""
+			need.visible = no != ""
+			K.put(need, {"Not built": "Build a missile launcher first", "In work": "The missile launcher is in work", "Destroyed": "Repair the missile launcher first", "Switched off": "Switch the missile launcher on"}.get(no, "The missile launcher has no power"))
 		cards[t][0].off = not ok
 		K.tint(cards[t][2], T.TEXT if ok else T.MUTED)
 		if t == "missile":
@@ -189,7 +201,7 @@ func _board(c: Ent) -> void:
 			var k := UiIcons.of(u)
 			n[k] = n.get(k, 0) + 1
 	var key := str(n)
-	K.put(board_count, "%d of %d places inside" % [inside, Rules.BAY])
+	K.put(board_count, "%d of %d places inside" % [inside, ui.refit().get("bay") if ui.refit() and ui.refit().get("bay") else Rules.BAY])
 	if key == _b:
 		return
 	_b = key

@@ -62,8 +62,8 @@ func place() -> void:
 
 
 func width() -> float:
-	return panel.get_combined_minimum_size().x
+	return panel.get_combined_minimum_size().x if panel else 0.0
 
 
 func height() -> float:
-	return panel.get_combined_minimum_size().y
+	return panel.get_combined_minimum_size().y if panel else 0.0
