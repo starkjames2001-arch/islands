@@ -23,8 +23,8 @@ const ROOMS := {
 	"captain": {"name": "Captain", "y": RADAR, "h": 2.7, "r": Rect2(-44, 0.2, 13, 9.8)},
 	"cabins": {"name": "Cabins", "y": FLIGHT, "h": 2.7, "r": Rect2(-44, -10.4, 13, 20.8)},
 	"mess": {"name": "Mess", "y": MESS, "h": 2.7, "r": Rect2(-44, -10.4, 13, 20.8)},
-	"sick_bay": {"name": "Sick bay", "y": MAIN, "h": 2.7, "r": Rect2(-44, -10.4, 13, 9.2)},
-	"workshop": {"name": "Workshop", "y": MAIN, "h": 2.7, "r": Rect2(-44, 1.2, 13, 9.2)},
+	"sick_bay": {"name": "Port room", "y": MAIN, "h": 2.7, "r": Rect2(-44, -10.4, 13, 9.2)},
+	"workshop": {"name": "Starboard room", "y": MAIN, "h": 2.7, "r": Rect2(-44, 1.2, 13, 9.2)},
 	"passage": {"name": "", "y": MAIN, "h": 2.7, "r": Rect2(-44, -1.2, 13, 2.4)},
 	"main_deck": {"name": "Main deck", "y": MAIN, "h": 0.0, "r": Rect2(-31, -11, 51.4, 22)}, ## under the flight deck, open at the sides. It ends at the front stairs
 	"flight_deck": {"name": "Flight deck", "y": FLIGHT, "h": 0.0, "r": Rect2(-31, -15, 53, 30)},
@@ -87,7 +87,7 @@ const PLACES := {
 	"radar": {"in": "radar", "posts": [[-36, -8, -PI / 2, "sit"], [-39, -8, -PI / 2, "sit"], [-33, -6, 0.0, "sit"], [-36.3, -2.6, PI / 2, "stand"]]},
 	"hangar": {"in": "hangar", "posts": [[-5, -8.6, -PI / 2, "work"], [9, -8.6, -PI / 2, "work"], [-6.4, -3.0, -PI / 2, "work"], [-4, 4.6, PI / 2, "work"], [4.5, 4.6, PI / 2, "work"], [10.4, 5.4, PI, "stand"]]},
 	"deck": {"in": "flight_mid", "posts": [[-14, 10.6, PI / 2, "stand"], [-3, -4, -PI / 2, "work"], [6, -4, -PI / 2, "work"], [16, 10.4, 0.0, "stand"], [-22, -3, -PI / 2, "stand"], [26, -8, 0.0, "look"]]},
-	"sick_bay": {"in": "sick_bay", "posts": [[-42, -8.6, 0.0, "lie"], [-39.4, -8.6, 0.0, "lie"], [-36.8, -8.6, 0.0, "lie"], [-34.2, -8.6, 0.0, "lie"], [-42, -4.4, 0.0, "lie"], [-34.2, -4.4, 0.0, "lie"]]},
+	"sick_bay": {"in": "sick_bay", "posts": [[-41.6, -3.5, -PI / 2, "stand"], [-33.8, -3.5, -PI / 2, "stand"]]}, ## free in all states. With furniture: ShipFit.posts()
 	"cabins": {"in": "cabins", "posts": [[-42, -8.8, 0.0, "lie"], [-38.5, -8.8, 0.0, "lie"], [-35, -8.8, 0.0, "lie"], [-42.6, -5, 0.0, "lie"], [-34.6, -4.6, 0.0, "sit"], [-32.6, -4.6, PI, "sit"], [-42, 8.8, 0.0, "lie"], [-38.5, 8.8, 0.0, "lie"], [-35, 8.8, 0.0, "sit"], [-33, 0, PI, "stand"]]},
 	"dock": {"in": "dock", "posts": [[-21, 4.6, PI / 2, "stand"], [-13.5, 4.6, PI / 2, "work"], [-22, -3.4, -PI / 2, "stand"], [-13, -3.4, -PI / 2, "stand"], [-17.5, -3.4, -PI / 2, "work"], [-9.5, -1.5, PI, "stand"]]},
 	"barracks": {"in": "barracks", "posts": [[14.5, -7.6, 0.0, "lie"], [18.5, -7.6, 0.0, "sit"], [14.5, 7.6, 0.0, "lie"], [18.5, 7.6, 0.0, "sit"], [14.4, -3.4, PI, "work"], [15.4, 3.6, PI, "stand"]]},
@@ -95,7 +95,7 @@ const PLACES := {
 	"main_deck": {"in": "main_mid", "posts": [[-10.0, -3.4, -PI / 2, "stand"], [8.6, -3.0, -PI / 2, "stand"], [-9.0, 3.2, PI / 2, "stand"], [4.0, 3.2, PI / 2, "stand"]]},
 	"bow": {"in": "bow", "posts": [[30.6, 4.5, 0.0, "stand"], [31.4, 5.6, 0.0, "stand"], [28.4, 4.4, 0.0, "look"]]},
 	"captain": {"in": "captain", "posts": [[-34.9, 4.6, PI / 2, "sit"], [-37, 8.9, PI / 2, "look"]]},
-	"workshop": {"in": "workshop", "posts": [[-41, 8.6, PI / 2, "work"], [-36, 8.6, PI / 2, "work"], [-32.6, 5, 0.0, "work"]]},
+	"workshop": {"in": "workshop", "posts": [[-33.4, 3.5, PI / 2, "stand"], [-41.2, 3.5, PI / 2, "stand"]]},
 }
 
 ## The doors: [room, room, floor, "x" or "z": the way through it, from, to, middle on the other axis, width]. from to: the thickness of the wall.
@@ -157,6 +157,7 @@ const DECK_SOLID := {
 const CONSOLES := [
 	["engine_room", "engine", -30.4, -2.0, 0.0], ["hangar", "hangar", 10.7, -3.0, 0.0], ["gun_room", "weapons", 27.2, 4.2, PI / 2], ["bow", "weapons", 32.3, 6.9, 0.0],
 	["captain", "crew", -32.15, 1.5, 0.0], ["mess", "crew", -32.0, 1.4, 0.0], ["radar", "map", -38.2, -2.5, PI / 2],
+	["captain", "ship", -32.15, 4.1, 0.0], ["workshop", "ship", -33.1, 2.5, -PI / 2], ["sick_bay", "ship", -41.9, -2.5, PI / 2], ## the last two: only where the workshop stands, see ShipFit.has_console()
 ]
 ## Where the units inside the ship stand: [type, x, floor, z, heading]
 const PARKING := [["gunboat", -17.8, -0.75, -6.8, 0.0], ["tank", -21.5, HOLD, 7.6, 0.0], ["tank", -13.5, HOLD, 7.6, 0.0], ["tank", -4.0, HOLD, 7.6, 0.0], ["tank", 4.5, HOLD, 7.6, 0.0]]

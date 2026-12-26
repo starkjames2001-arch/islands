@@ -8,6 +8,8 @@ uniform vec3 lo; // the corners of the room
 uniform vec3 hi;
 uniform int feet = 0;
 uniform vec4 rects[28]; // the feet of the furniture, for soft shadows on the floor
+uniform int burns = 0; // black places: middle, radius
+uniform vec4 burn[4];
 varying vec3 p;
 varying vec3 n;
 
@@ -39,6 +41,18 @@ void fragment() {
 		float w = fwidth(q.x) + fwidth(q.y);
 		float bar = (1.0 - smoothstep(0.07, 0.07 + w, abs(r.x))) * (1.0 - smoothstep(0.33, 0.33 + w, abs(r.y))) * (1.0 - smoothstep(0.35, 0.9, w));
 		c *= 1.0 + 0.55 * bar; rough -= 0.16 * bar;
+	}
+	float soot = 0.0;
+	for (int i = 0; i < burns; i++) {
+		float d = distance(p * vec3(1.0, 0.8, 1.0), burn[i].xyz * vec3(1.0, 0.8, 1.0)) / burn[i].w;
+		soot = max(soot, 1.0 - smoothstep(0.45, 1.0, d + (noise(p * 2.3 + 7.0) - 0.5) * 0.55 + (noise(p * 7.0) - 0.5) * 0.25));
+	}
+	if (soot > 0.0) { // black, and grey ash where it lies flat
+		float grey = noise(p * 3.1 + 3.0) * 0.55 + noise(p * 13.0) * 0.3 + noise(p * 37.0) * 0.15;
+		vec3 ash = mix(vec3(0.016, 0.013, 0.011), vec3(0.060, 0.054, 0.050), smoothstep(0.3, 0.8, grey) * (0.5 + 0.5 * max(n.y, 0.0))) + c * 0.09;
+		c = mix(c, ash, soot);
+		rough = mix(rough, 0.95, soot);
+		m *= 1.0 - soot;
 	}
 	// dark corners
 	vec2 a = min(p.xz - lo.xz, hi.xz - p.xz);
