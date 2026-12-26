@@ -36,6 +36,7 @@ const PAGES := {
 	"camera": ["Camera under a plane", [["Click", "deck gun, on a target"], ["{missile}", "cruise missile"], ["Pinch, wheel", "zoom"], ["Right click", "camera off"], ["{home}", "bring it home"]]],
 	"hangar": ["Hangar", [["Click a card", "build"], ["Click a weapon", "for the next unit"], ["{to_map}", "map, to send units"]]],
 	"engine": ["Power", [["Click, drag", "set the power"]]],
+	"crew": ["Crew", [["Click", "give an order or hire"]]],
 }
 ## At most three hints for the first visits of a station
 const HINTS := {

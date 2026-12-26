@@ -141,6 +141,8 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 		dmg *= 0.8
 	if at != null or from != null and from.hand != null:
 		s.emit("hit", {"id": e.id, "dead": e.hp <= dmg})
+	if from != null and from.type == "carrier" and from.hand != null and e.kind != "missile" and s.sides[from.side].crew != null:
+		s.sides[from.side].crew.target = e.id
 	e.hp -= dmg
 	e.hurt = s.t
 	e.from_id = from_id

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Everything that is flat on the screen. Game sets `mode`, calls sync() each picture and event() for each event of the Sim.
 ## Orders go to the Sim from here. The reason that the Sim returns becomes a toast.
 
-signal station(id: String) ## a click on the station strip: bridge helm map hangar weapons vehicles engine
+signal station(id: String) ## a click on the station strip: bridge helm map hangar weapons vehicles engine crew
 signal start(level: String)
 signal resume_game
 signal continue_saved
@@ -18,10 +18,10 @@ signal setting(key: String, value: Variant)
 signal sound(name: String) ## click order no ready good alarm
 
 const T := preload("res://ui/theme.gd")
-const POINTER := ["title", "map", "hangar", "engine", "pause", "end"]
+const POINTER := ["title", "map", "hangar", "engine", "crew", "pause", "end"]
 const HUD := ["bridge", "helm", "weapons", "vehicles"]
 const SHELL := ["title", "pause", "end"]
-const STATIONS := [["helm", "Helm", "Helm"], ["map", "Map", "Map"], ["hangar", "Hangar", "Hangar"], ["weapons", "Weapons", "Weapons"], ["vehicles", "Vehicles", "Vehicles"], ["engine", "Power", "Power"]]
+const STATIONS := [["helm", "Helm", "Helm"], ["map", "Map", "Map"], ["hangar", "Hangar", "Hangar"], ["weapons", "Weapons", "Weapons"], ["vehicles", "Vehicles", "Vehicles"], ["engine", "Power", "Power"], ["crew", "Crew", "Crew"]]
 const SAME := 10.0 ## seconds in which the same message is not shown again
 
 var sim: Object
@@ -50,6 +50,7 @@ var tray: UiTray
 var side: UiSide
 var hangar: UiHangar
 var engine: UiEngine
+var crew: UiCrew
 var toasts: UiToasts
 var menu: UiMenu
 var keycard: UiKeyCard
@@ -90,6 +91,7 @@ func setup(new_sim: Object) -> void:
 	goals.reset()
 	if root:
 		toasts.reset()
+		crew.forget()
 		top.reset()
 		_layout()
 		refresh()
@@ -110,12 +112,13 @@ func _build() -> void:
 	side = UiSide.new()
 	hangar = UiHangar.new()
 	engine = UiEngine.new()
+	crew = UiCrew.new()
 	toasts = UiToasts.new()
 	strip = UiStrip.new()
 	top = UiTop.new()
 	menu = UiMenu.new()
 	keycard = UiKeyCard.new()
-	for c in [map, hud, engine, strip, hangar, tray, side, toasts, keycard, top, menu]:
+	for c in [map, hud, engine, crew, strip, hangar, tray, side, toasts, keycard, top, menu]:
 		c.ui = self
 		root.add_child(c)
 	root.resized.connect(_layout)
@@ -178,6 +181,7 @@ func _set_mode(m: String) -> void:
 	side.visible = m == "map"
 	hangar.visible = m == "hangar"
 	engine.visible = m == "engine"
+	crew.visible = m == "crew"
 	strip.visible = not shell
 	top.visible = not shell
 	toasts.visible = not shell
@@ -193,7 +197,7 @@ func _set_mode(m: String) -> void:
 func _layout() -> void:
 	if not root:
 		return
-	for c in [strip, tray, side, hangar, engine, toasts, top, keycard]:
+	for c in [strip, tray, side, hangar, engine, crew, toasts, top, keycard]:
 		c.place()
 
 
@@ -248,6 +252,7 @@ func refresh() -> void:
 			sel.erase(id)
 	goals.update(self)
 	top.refresh()
+	crew.tell()
 	if mode == "map":
 		tray.refresh()
 		side.refresh()
@@ -255,6 +260,8 @@ func refresh() -> void:
 		hangar.refresh()
 	elif mode == "engine":
 		engine.refresh()
+	elif mode == "crew":
+		crew.refresh()
 	keycard.refresh()
 
 
@@ -529,7 +536,9 @@ func event(e: Dictionary) -> void:
 				toast(Keys.fill("%s: broken. Give power to Repair ({to_engine})." % Rules.SYSTEMS[e.key].name), "danger")
 		"fixed":
 			if e.side == 0:
-				toast("%s: working again." % Rules.SYSTEMS[e.key].name, "good")
+				toast("%s: working again.%s" % [Rules.SYSTEMS[e.key].name, " %s did it." % e.name if e.get("name", "") != "" else ""], "good")
+		"crew_hurt", "crew_dead", "fire", "fire_out", "hired":
+			crew.hear(e)
 		"aground":
 			if e.side == 0:
 				toast(Keys.fill("The carrier touches the ground. Press {back} to go back."), "danger")

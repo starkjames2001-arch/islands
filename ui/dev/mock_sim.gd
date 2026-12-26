@@ -10,6 +10,7 @@ class MockSide:
 	var built := 23
 	var kit := {"tank": "cannon", "gunboat": "cannon", "striker": "rocket", "scout": "camera"}
 	var prizes := {}
+	var crew: ShipCrew
 
 class MockSquads:
 	func find(_name: String) -> Object: return null
@@ -73,6 +74,7 @@ func _init(fresh := false) -> void:
 		s.flares = 3
 	sides[0].carrier = c
 	sides[1].carrier = e
+	sides[0].crew = CrewRules.make(3)
 	if fresh:
 		t = 2.0
 		sides[0].parts = 40.0
@@ -253,6 +255,13 @@ func cancel(maker: Ent, i: int) -> String:
 	return ""
 func set_kit(_side: int, type: String, kit: String) -> String:
 	sides[0].kit[type] = kit
+	return ""
+func crew_order(what: String, value: String) -> String:
+	sides[0].crew.set({"repair": "fix_first", "fire": "fire_rule", "ready": "ready_first"}[what], value)
+	calls.append(["crew", what, value])
+	return ""
+func hire(job: String) -> String:
+	calls.append(["hire", job])
 	return ""
 func set_power(side: int, key: String, d: int) -> bool:
 	var y: Dictionary = sides[side].carrier.sys

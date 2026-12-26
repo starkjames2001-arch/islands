@@ -24,7 +24,7 @@ static func works(c: Ent, key: String) -> float:
 
 ## How well a system works now: power and damage together. Radar: metres. The others: 1 = normal.
 static func rate(c: Ent, key: String) -> float:
-	var value: float = POWER_RATE[key][c.sys[key].power] * works(c, key)
+	var value: float = POWER_RATE[key][c.sys[key].power] * works(c, key) * c.hands.get(key, 1.0)
 	if key == "engine":
 		return maxf(0.15, value)
 	if key == "radar":
@@ -61,11 +61,21 @@ static func _repair_systems(s: Sim, c: Ent) -> void:
 			worst = part
 	if worst.hp >= 100.0:
 		return
-	worst.hp = minf(100.0, worst.hp + 1.3 * rate(c, "repair") * Sim.DT + 0.15 * Sim.DT)
+	var speed := 1.0
+	var doing := ""
+	if s.sides[c.side].crew != null: # people do it: they choose the system, and first they have to be there
+		doing = CrewRules.fix_target(s, c)
+		if doing == "":
+			return
+		worst = c.sys[doing]
+		speed = CrewRules.fix_speed(s, c)
+	worst.hp = minf(100.0, worst.hp + 1.3 * speed * rate(c, "repair") * Sim.DT + 0.15 * Sim.DT)
+	if doing != "" and worst.hp >= 100.0:
+		s.emit("repaired", {"side": c.side, "key": doing, "name": CrewRules.fixer(s, c.side, doing)})
 	for key: String in c.sys:
 		if c.sys[key].out and c.sys[key].hp > 25.0:
 			c.sys[key].out = false
-			s.emit("fixed", {"side": c.side, "key": key})
+			s.emit("fixed", {"side": c.side, "key": key, "name": CrewRules.fixer(s, c.side, key)})
 
 
 # ---------- one step ----------
@@ -132,7 +142,9 @@ static func _autopilot(s: Sim, c: Ent) -> PackedFloat64Array:
 static func _deck_gun(s: Sim, c: Ent) -> void:
 	var attack: bool = c.order.t == "attack"
 	var e := s.ent(c.order.target if attack else c.aim)
-	if e == null or e.side == c.side or s.shielded(e) or c.dist_to(e) - e.r > c.spec.range or s.rnd() < 0.03 and not attack:
+	if CrewRules.fire_rule(s, c.side) != "free":
+		e = CrewRules.my_target(s, c)
+	elif e == null or e.side == c.side or s.shielded(e) or c.dist_to(e) - e.r > c.spec.range or s.rnd() < 0.03 and not attack:
 		e = Combat.find_target(s, c, c.spec.range)
 	c.aim = e.id if e != null else 0
 	if e == null:
@@ -165,9 +177,12 @@ static func _close_guns(s: Sim, c: Ent) -> void:
 		if m.side != c.side and m.dist_to(c) < near:
 			near = m.dist_to(c)
 			best = m
-	if best == null:
+	if best == null: # missiles always. Drones: only when the player allows it
 		near = 110.0
+		var rule := CrewRules.fire_rule(s, c.side)
 		for u: Ent in s.foe_units(c.side):
+			if rule == "hold" or rule == "target" and u.id != s.sides[c.side].crew.target:
+				continue
 			if u.flies and not u.deck and u.dist_to(c) < near:
 				near = u.dist_to(c)
 				best = u

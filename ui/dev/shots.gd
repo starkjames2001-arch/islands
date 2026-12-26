@@ -129,6 +129,51 @@ func shot(name: String, mouse := Vector2(-1, -1)) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [out, name, tag])
 
 
+## The crew at a quiet moment, and in a battle with a fire, hurt people and a dead one.
+func _crew(c: Ent) -> void:
+	var crew: ShipCrew = sim.sides[0].crew
+	var was: Dictionary = c.sys.duplicate(true)
+	for k in c.sys: c.sys[k].hp = 100.0
+	ui.mode = "crew"
+	for kind in ["watch", "battle"]:
+		var n := {}
+		for p in crew.people:
+			var i: int = n.get(p.job, 0)
+			n[p.job] = i + 1
+			var posts: Array = CrewRules.JOBS[p.job][kind]
+			p.place = posts[i][0] if i < posts.size() else "cabins"
+			p.goal = p.place
+			p.task = posts[i][1] if i < posts.size() else "rest"
+		if kind == "watch":
+			await shot("crew")
+	c.sys = was
+	c.sys.guns.hp = 0.0
+	c.sys.guns.out = true
+	crew.fires = {"radar": {"key": "radar", "heat": 0.5, "since": sim.t}}
+	crew.fixing = "guns"
+	crew.fire_rule = "target"
+	var them := crew.people
+	for i in 3:
+		them[i].task = "fire"; them[i].goal = "radar"; them[i].place = "radar"; them[i].thing = "radar"
+	them[2].place = "engine_room"; them[2].to = "radar"; them[2].run = true
+	them[4].task = "repair"; them[4].thing = "guns"; them[4].place = "gun_room"; them[4].goal = "gun_room"
+	them[5].task = "heal"; them[5].hp = 31.0; them[5].place = "sick_bay"; them[5].goal = "sick_bay"
+	them[7].task = "carried"; them[7].hp = 12.0; them[7].to = "sick_bay"; them[7].goal = "sick_bay"
+	them[8].task = "dead"; them[8].hp = 0.0
+	them[9].task = "dead"; them[9].hp = 0.0; them[9].relief = sim.t + 40.0
+	them[11].hp = 58.0
+	ui.event({"type": "crew_hurt", "name": them[5].name})
+	ui.event({"type": "crew_hurt", "name": them[7].name})
+	ui.time += 1.0
+	ui.refresh()
+	await shot("crew_battle")
+	for p in them: p.hp = 100.0; p.task = "rest"; p.to = ""
+	crew.fires = {}
+	c.sys.guns.out = false
+	c.sys.guns.hp = 82.0
+	ui.toasts.reset()
+
+
 func _run() -> void:
 	var c := ui.carrier()
 	var cinder: Object = sim.island("cinder")
@@ -211,6 +256,7 @@ func _run() -> void:
 	ui.show_keys(false)
 	ui.mode = "engine"
 	await shot("engine")
+	await _crew(c)
 	# weapons
 	ui.mode = "weapons"
 	var foe: Ent = null

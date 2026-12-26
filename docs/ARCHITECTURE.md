@@ -49,9 +49,17 @@ take_hand(ent), free_hand(ent)               # the player starts / stops to cont
 `Ent.helm` = {gas, rudder}; `sail_to(x, z)` = autopilot of the player carrier.
 Shots are not Ents. They come as events.
 
+### Crew
+`sides[0].crew: ShipCrew` (null for the enemy) = {people: 24 `Person`, fires: {place: {key, heat 0..1, since}}, alarm, fix_first, fire_rule, ready_first, lost}. Rules and numbers: `sim/crew.gd`.
+`Person` = {id, name, job, hp, skill 0..3, place, to, walk 0..1, goal, run, task, thing, target, since, unit}. `to == ""`: stands at `place`.
+Else on the way from `place` to `to`, and `walk` is the part of the way that is done. `there()`: at work. `task`: watch repair fire shoot fuel arm ready drill guard rest safe heal carried unit dead.
+The places and the walking times are only in `CrewRules.PLACES`. `Ent.hands` of the carrier = how well the people do their work (1 = normal).
+`crew_order(what, value)`, `hire(job)`, `CrewRules.assign(sim, person, unit_id)` (for pilots and soldiers later).
+
 ### Events
 Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
 flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
+crew_hurt {who, name, job, place}, crew_dead (the same), hired {who, name, job}, fire {place, key}, fire_out {place, key, name}, repaired {side, key, name},
 found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, say {text, at: null or {x, z}, kind: info good warn}.
 `Game` takes them out of `sim.events` each frame and gives each one to `world.event(e)`, `audio.event(e)` and `ui.event(e)`.
 

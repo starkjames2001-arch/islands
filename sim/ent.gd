@@ -92,6 +92,7 @@ var missiles := 0
 var flares := 0
 var tube := 0.0 ## seconds until the missile launcher is ready
 var sys := {} ## engine, radar, guns, repair: {hp, power, out}
+var hands := {} ## how well the crew does each work: repair, guns, deck. 1 = normal, no entry = normal
 var rally = null ## null, or a Vector2: new units go there
 var eels := 0 ## torpedoes in the tubes of the carrier
 var pings := 0 ## noisemakers

@@ -69,9 +69,9 @@ func _col(k: String) -> Control:
 	return c
 
 
-static func effect(k: String, power: int, y: Dictionary, sight: float) -> String:
+static func effect(k: String, power: int, y: Dictionary, sight: float, hands := 1.0) -> String:
 	var works: float = 0.0 if y.out else 0.4 + 0.6 * y.hp / 100.0
-	var v: float = RATE[k][clampi(power, 0, 4)] * works
+	var v: float = RATE[k][clampi(power, 0, 4)] * works * hands
 	match k:
 		"engine":
 			return "%d kn" % roundi(maxf(0.15, v) * Rules.UNITS.carrier.speed * 2)
@@ -86,15 +86,16 @@ func refresh() -> void:
 	var sum := 0
 	for k in KEYS:
 		var y: Dictionary = sys[k]
+		var hands: float = ui.carrier().hands.get(k, 1.0) # fewer people work slower
 		var c: Dictionary = cols[k]
 		var p := int(y.power)
 		sum += p
 		c.bar.put(p, y.out)
-		K.put(c.value, "Broken" if y.out else effect(k, p, y, sight))
+		K.put(c.value, "Broken" if y.out else effect(k, p, y, sight, hands))
 		K.tint(c.value, T.DANGER if y.out else T.TEXT)
 		var over: int = c.bar.hover
 		var want := over if over >= 0 and over != p else p + 1
-		K.put(c.next, "%d power: %s" % [want, effect(k, want, y, sight)] if want <= 4 and not y.out else "")
+		K.put(c.next, "%d power: %s" % [want, effect(k, want, y, sight, hands)] if want <= 4 and not y.out else "")
 		c.hp.put(y.hp / 100.0, K.hp_color(y.hp / 100.0))
 		K.put(c.hurt, "No damage" if y.hp > 99 else "Broken, in repair" if y.out else "Damage %d%%" % roundi(100 - y.hp))
 	K.put(free, "%d power is free" % (Rules.POWER - sum) if sum < Rules.POWER else "All 8 power in use. More for one system takes it from another")

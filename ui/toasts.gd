@@ -76,7 +76,7 @@ func add(text: String, kind := "info", at: Variant = null) -> void:
 		h.add_child(b)
 	box.add_child(p)
 	list.append({"p": p, "t": 9.0 if kind == "danger" else 6.0, "at": at, "icon": icon, "b": b, "kind": kind})
-	var most_rows := 2 if ui.mode == "engine" else 3
+	var most_rows := 1 if ui.mode == "crew" else 2 if ui.mode == "engine" else 3
 	while list.size() > most_rows:
 		list.pop_front().p.queue_free()
 	if kind == "danger":

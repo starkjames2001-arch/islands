@@ -115,6 +115,16 @@ func _run() -> void:
 	check("the power bar takes 4", c.sys.engine.power == 4)
 	await drag(bar.global_position + Vector2(bar.size.x * 0.9, 20), bar.global_position + Vector2(bar.size.x * 0.3, 20), MOUSE_BUTTON_LEFT)
 	check("a drag takes power away", c.sys.engine.power == 2)
+	# the crew
+	ui.mode = "crew"
+	await tick()
+	await click(ui.crew.picks.fire.cards.hold.get_global_rect().get_center())
+	check("the guns hold fire", last() == ["crew", "fire", "hold"])
+	sim.sides[0].crew.people[6].hp = 0.0
+	ui.refresh()
+	await tick()
+	await click(ui.crew.groups.gunner.rows[0].btn.get_global_rect().get_center())
+	check("a new gunner", last() == ["hire", "gunner"])
 
 	ui.toasts.reset()
 	ui.toast("Same words")

@@ -278,7 +278,7 @@ func queued(side: int) -> int:
 
 ## The largest number of units. Each farm feeds 6 more.
 func cap(side: int) -> int:
-	var n := 20
+	var n := 20 - CrewRules.eats(self, side)
 	for one in islands:
 		if one.res == "food" and one.owner == side and has_pump(one):
 			n += 6
@@ -549,6 +549,16 @@ func spot_fire(side: int, id: int) -> String:
 	return SpotRules.fire(self, side, id)
 
 
+## An order for the crew. what: repair ("" or a system), fire (free target hold), ready ("" or a type of aircraft)
+func crew_order(what: String, value: String) -> String:
+	return CrewRules.order(self, what, value)
+
+
+## A new person for a dead one of this job.
+func hire(job: String) -> String:
+	return CrewRules.hire(self, job)
+
+
 func take_hand(u: Ent) -> String:
 	return HandRules.take(self, u)
 
@@ -610,6 +620,7 @@ func step() -> void:
 	GroundRules.spread(self)
 	FlightRules.deck_radio(self)
 	IslandRules.step(self)
+	CrewRules.step(self)
 	if ticks() % 5 == 0:
 		_think()
 	HandRules.ride_deck(self, alpha())
