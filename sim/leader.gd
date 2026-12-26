@@ -3,9 +3,10 @@ extends RefCounted
 ## The leader of the ground units of a computer side. She takes islands with the units that the Brain gives her.
 ## A side that a person commands has no leader.
 
-const WORTH := {"steel": 1.5, "men": 1.0, "fuel": 0.4} ## how much she wants an island with this good
-const FUEL_MORE := 1.6 ## more for a Fuel island when the side has no Fuel
-const FUEL_LOW := 30.0 ## below this, Fuel is worth more
+const WORTH := {"steel": 1.5, "men": 1.0, "fuel": 0.2} ## how much she wants an island with this good
+const FUEL_MORE := 1.3 ## more for a Fuel island when the side has no Fuel
+const FUEL_LOW := 15.0 ## below this, Fuel is worth more
+const FUEL_PART := 0.6 ## Fuel that a unit needs for each Steel
 const PORT_MORE := 0.6 ## a port that she has seen
 
 var side := 1
@@ -205,7 +206,9 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 func _worth(s: Sim, one: Island) -> float:
 	var value: float = WORTH[one.res]
 	if one.res == "fuel":
-		value += FUEL_MORE * clampf(1.0 - s.sides[side].fuel / FUEL_LOW, 0.0, 1.0)
+		var me := s.sides[side]
+		if me.fuel < FUEL_LOW: # low, and less than the Steel can use
+			value += FUEL_MORE * clampf(1.0 - me.fuel / maxf(me.steel * FUEL_PART, 1.0), 0.0, 1.0)
 	return value + (PORT_MORE if _ports.has(one.id) else 0.0)
 
 

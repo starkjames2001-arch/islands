@@ -10,6 +10,7 @@ const JOB_PAUSE := 120.0 ## seconds between two changes of island jobs
 const HOLD_FROM := 4 ## with this many islands, the front island becomes a stronghold
 const PORT_FROM := 5 ## with this many, one island can become the port
 const PORT_GAIN := 4.0 ## goods each minute that a port must bring to be worth its price
+const RAID_PAUSE := 1.2 ## time between two raids, in waves of the level
 const RAIDS := 2 ## raids on one supply line before it chooses again
 const LATE := 960.0 ## seconds: the test player gets ready for the last battle
 
@@ -330,8 +331,9 @@ func _plan_air(s: Sim, c: Ent) -> void:
 ## One gunboat hunts the supply boats. It goes for the richest line that no gunboat protects, and stays with it for two raids.
 func _raid_barges(s: Sim) -> void:
 	if s.t <= _next_raid or s.t <= plan.first:
+		_raider_home(s)
 		return
-	_next_raid = s.t + plan.wave * 0.7
+	_next_raid = s.t + plan.wave * RAID_PAUSE
 	var hunter := _find_raider(s)
 	if hunter == null:
 		return
@@ -346,6 +348,14 @@ func _raid_barges(s: Sim) -> void:
 	var boat := SupplyRules.boat_of(s, line)
 	s.order([hunter], {"t": "attack", "target": boat.id})
 	s.say(1 - side, "Radio", "An enemy gunboat sails for the supply boat of %s." % line.name, boat, "warn")
+
+
+## After a raid it goes back to its ship. It does not wait at the dock for the next boat.
+func _raider_home(s: Sim) -> void:
+	var u := s.ent(_raider) if _raider != 0 else null
+	var c := s.carrier(side)
+	if u != null and not u.led and u.order.t == "idle" and u.dist_to(c) > 160.0:
+		s.order([u], {"t": "go", "x": c.x, "z": c.z})
 
 
 ## The same gunboat as long as it lives. A new one comes from the group when the side has two or more.
