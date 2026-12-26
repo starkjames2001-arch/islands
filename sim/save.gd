@@ -132,6 +132,8 @@ static func _wake(sim: Sim) -> void:
 		CrewRules.start(sim)
 	if sim.sides[0].refit == null: # a war from before there was shipbuilding
 		RefitRules.start(sim, true)
+	if sim.wrecks.is_empty():
+		SalvageRules.start(sim)
 
 
 static func _class_name(o: Object) -> String:

@@ -4,6 +4,7 @@ extends RefCounted
 ## Typed fields are much faster than the dictionaries in Rules, and the war reads them all the time.
 
 const LONG_AIR := 1.4 ## the prize "Large fuel tanks"
+const TANKS_AIR := 1.3 ## filled from the fuel tanks of the ship
 
 var name := ""
 var low_name := "" ## for the middle of a sentence
@@ -25,20 +26,23 @@ var vs := {} ## more or less damage against some targets
 var hits := 0 ## what it can hit: bits of Ent.SHIP, AIR, MISSILE, LAND
 var cls := Ent.LAND ## what it is itself
 var big_shot := false
+var far := 0.0 ## carrier: how far the deck gun reaches by hand, and at a target that a plane sees
+var salvo := 0.0 ## carrier: damage of one shell at such a target
 
 static var _known := {}
 
 
-static func of(type: String, kit := "", long_air := false) -> Spec:
-	var key := type + "|" + kit + ("|long" if long_air else "")
+## kit of a carrier: its deck gun, a key of Rules.SHIP_GUNS.
+static func of(type: String, kit := "", long_air := false, more_air := false) -> Spec:
+	var key := type + "|" + kit + ("|long" if long_air else "") + ("|more" if more_air else "")
 	var found: Spec = _known.get(key)
 	if found == null:
-		found = _make(type, kit, long_air)
+		found = _make(type, kit, long_air, more_air)
 		_known[key] = found
 	return found
 
 
-static func _make(type: String, kit: String, long_air: bool) -> Spec:
+static func _make(type: String, kit: String, long_air: bool, more_air: bool) -> Spec:
 	var out := Spec.new()
 	var building: bool = Rules.BUILDINGS.has(type)
 	var numbers: Dictionary = (Rules.BUILDINGS[type] if building else Rules.UNITS[type]).duplicate()
@@ -51,16 +55,20 @@ static func _make(type: String, kit: String, long_air: bool) -> Spec:
 		numbers.merge(extra, true)
 		out.vs = extra.get("vs", out.vs)
 		only = extra.get("only", "")
-	for key: String in ["parts", "fuel", "time", "hp", "speed", "water", "range", "dmg", "reload", "r", "sight", "air", "turn", "ammo"]:
+	if type == "carrier":
+		numbers.merge(Rules.SHIP_GUNS[kit], true)
+	for key: String in ["parts", "fuel", "time", "hp", "speed", "water", "range", "dmg", "reload", "r", "sight", "air", "turn", "ammo", "far", "salvo"]:
 		if numbers.has(key):
 			out.set(key, numbers[key])
 	if long_air:
 		out.air *= LONG_AIR
+	if more_air:
+		out.air *= TANKS_AIR
 	out.cls = _class_of(type, out.air)
 	out.big_shot = type in ["carrier", "tower"] or kit in ["missile", "torpedo", "bomb"]
 	if type == "flak":
 		out.hits = Ent.AIR | Ent.MISSILE
-	elif kit == "robots":
+	elif kit == "robots" or kit == "none":
 		out.hits = 0
 	elif only == "ship":
 		out.hits = Ent.SHIP

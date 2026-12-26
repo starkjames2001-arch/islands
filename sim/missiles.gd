@@ -3,13 +3,16 @@ extends RefCounted
 ## Cruise missiles, and the decoys against them.
 
 const BROKEN := "The weapons have no power, or they are broken."
+const NO_LAUNCHER := "The ship has no missile launcher that works. Build one on a mount."
 const SHIELD := "Kettle powers the shield of the enemy carrier. Take Kettle first."
 const LOAD := 3.5
 const LIFE := 20.0
 const FLY_ALT := 16.0
 
 
-static func _why_not(c: Ent) -> String:
+static func _why_not(s: Sim, c: Ent) -> String:
+	if RefitRules.has(s, c.side, "launcher") <= 0.0:
+		return NO_LAUNCHER
 	if c.missiles < 1:
 		return "No missiles. Build some in the hangar."
 	if CarrierRules.rate(c, "guns") <= 0.0:
@@ -22,7 +25,7 @@ static func _why_not(c: Ent) -> String:
 ## A missile that follows its target.
 static func fire(s: Sim, side: int, target_id: int) -> String:
 	var c := s.carrier(side)
-	var why := _why_not(c)
+	var why := _why_not(s, c)
 	if why != "":
 		return why
 	var e := s.ent(target_id)
@@ -44,7 +47,7 @@ static func fire(s: Sim, side: int, target_id: int) -> String:
 ## A missile that flies to a place.
 static func fire_at_place(s: Sim, side: int, x: float, z: float, any: bool) -> String:
 	var c := s.carrier(side)
-	var why := _why_not(c)
+	var why := _why_not(s, c)
 	if why != "":
 		return why
 	var reach: float = Rules.UNITS.missile.range

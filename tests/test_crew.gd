@@ -209,6 +209,7 @@ func test_crew_walks_without_jumps() -> void:
 
 func test_crew_save() -> void:
 	var s: Sim = t.quiet()
+	RefitRules.start(s, true)
 	var c := s.carrier(0)
 	for i in 6:
 		CrewRules.hit(s, c, ["guns", "radar"][i % 2], 45.0)

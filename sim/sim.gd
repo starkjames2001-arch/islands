@@ -17,6 +17,7 @@ var missiles: Array[Ent] = []
 var torps: Array[Ent] = []
 var noise: Array[Dictionary] = [] ## noisemakers in the water: id, side, x, z, life
 var islands: Array[Island] = []
+var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, parts, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
 
@@ -374,6 +375,8 @@ func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
 func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
+	if type == "missile" and maker.kind != "building" and RefitRules.has(self, maker.side, "launcher") <= 0.0:
+		return MissileRules.NO_LAUNCHER
 	if type != "missile" and d.air > 0.0 and maker.kind == "building":
 		return "Only the carrier builds aircraft."
 	if type == "missile" and maker.kind == "building":
@@ -463,6 +466,9 @@ func produce(maker: Ent) -> void:
 	if maker.queue.is_empty():
 		return
 	var item: Dictionary = maker.queue[0]
+	if item.type == "missile" and not RefitRules.stands(self, maker.side, "launcher"): # it was destroyed
+		cancel(maker, 0)
+		return
 	var speed := 2.0 if item.type == "missile" and has_prize(maker.side, "missiles") else 1.0
 	item.left -= DT * speed
 	if item.left > 0.0:
@@ -621,6 +627,7 @@ func step() -> void:
 	FlightRules.deck_radio(self)
 	IslandRules.step(self)
 	CrewRules.step(self)
+	SalvageRules.step(self)
 	RefitRules.step(self)
 	if ticks() % 5 == 0:
 		_think()

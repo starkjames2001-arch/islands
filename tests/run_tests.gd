@@ -24,7 +24,7 @@ func _init() -> void:
 	_check_scripts("res://ship/")
 	_check_scripts("res://tests/")
 	var filter := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
-	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new()]:
+	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new()]:
 		suite.set("t", self)
 		for method in suite.get_method_list():
 			var name: String = method.name
@@ -64,10 +64,17 @@ func near(got: float, want: float, room: float, text: String) -> void:
 
 # ---------- helpers for the suites ----------
 
-## A war without the commander of the enemy, and with many goods.
+## A war without the commander of the enemy, without shipbuilding (a normal ship that works), and with many goods.
 static func quiet(level := "normal", new_seed := 7) -> Sim:
 	var s := Sim.new(level, new_seed)
 	s.brains.clear()
+	s.sides[0].refit = null
+	var c := s.carrier(0)
+	c.ship = {}
+	c.gun = ""
+	c.refresh_spec()
+	c.power_max = Rules.POWER
+	c.eels = TorpedoRules.TUBES
 	s.sides[0].parts = 500.0
 	s.sides[0].fuel = 500.0
 	return s

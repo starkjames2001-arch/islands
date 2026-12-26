@@ -104,7 +104,7 @@ static func fire_by_hand(s: Sim, u: Ent) -> void:
 	var d := u.spec
 	if u.cd > 0.0 or d.dmg <= 0.0 or d.hits == 0 or d.ammo > 0.0 and u.ammo < 1.0:
 		return
-	if u.type == "carrier" and CarrierRules.rate(u, "guns") <= 0.0:
+	if u.type == "carrier" and CarrierRules.gun_rate(u) <= 0.0:
 		return
 	if u.type == "carrier" and AimRules.no_shot(s, u):
 		return
@@ -141,6 +141,9 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 		dmg *= s.squads.shield(e, from)
 	if e.type == "tank" and s.has_prize(e.side, "armour"):
 		dmg *= 0.8
+	var blow := dmg # without the plates
+	if e.type == "carrier":
+		dmg = RefitRules.armour(s, e, dmg)
 	if at != null or from != null and from.hand != null:
 		s.emit("hit", {"id": e.id, "dead": e.hp <= dmg})
 	if from != null and from.type == "carrier" and from.hand != null and e.kind != "missile" and s.sides[from.side].crew != null:
@@ -149,16 +152,16 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 	e.hurt = s.t
 	e.from_id = from_id
 	if e.type == "carrier" and not TorpedoRules.hit_part(s, e, dmg, from, at) and s.rnd() < dmg / 110.0:
-		_hurt_system(s, e)
+		_hurt_system(s, e, blow)
 	if e.hp <= 0.0:
 		kill(s, e)
 
 
 ## A hit on the carrier can also damage one of its systems.
-static func _hurt_system(s: Sim, e: Ent) -> void:
+static func _hurt_system(s: Sim, e: Ent, blow: float) -> void:
 	var keys: Array = Rules.SYSTEMS.keys()
 	var key: String = keys[floori(s.rnd() * keys.size())]
-	TorpedoRules.hurt_part(s, e, key, 10.0 + s.rnd() * 25.0)
+	TorpedoRules.hurt_part(s, e, key, 10.0 + s.rnd() * 25.0, blow)
 
 
 static func kill(s: Sim, e: Ent) -> void:
@@ -178,6 +181,8 @@ static func kill(s: Sim, e: Ent) -> void:
 		s.carrier(e.side).busy = 0
 	var big := e.kind == "building" or e.type == "carrier"
 	s.emit("dead", {"id": e.id, "x": e.x, "z": e.z, "alt": e.alt, "unit": e.type, "side": e.side, "big": big})
+	if e.side == 1:
+		SalvageRules.sunk(s, e)
 	if e.kind == "building":
 		s.buildings.erase(e)
 		var at := s.island(e.island)

@@ -10,6 +10,7 @@ const DOOR_OUT := 26.0 ## a unit that leaves by a side door is free at this dist
 const DOOR_IN := 9.5 ## a unit that comes in is inside here
 const RAMP_SPEED := 12.0
 const DOCK_REACH := 40.0 ## a unit this near can drive into the carrier
+const NO_GUN := "The ship has no deck gun. Build one on the gun ring."
 const POWER_RATE := {
 	"engine": [0.15, 0.7, 1.0, 1.18, 1.35],
 	"radar": [90.0, 200.0, 300.0, 400.0, 500.0],
@@ -28,12 +29,23 @@ static func works(c: Ent, key: String) -> float:
 
 ## How well a system works now: power and damage together. Radar: metres. The others: 1 = normal.
 static func rate(c: Ent, key: String) -> float:
-	var value: float = POWER_RATE[key][c.sys[key].power] * works(c, key) * c.hands.get(key, 1.0)
+	var value: float = POWER_RATE[key][c.sys[key].power] * works(c, key) * c.hands.get(key, 1.0) * c.ship.get(key, 1.0)
 	if key == "engine":
 		return maxf(0.15, value)
 	if key == "radar":
 		return maxf(90.0, value)
 	return value
+
+
+## How fast the deck gun loads. 1 = normal.
+static func gun_rate(c: Ent) -> float:
+	return rate(c, "guns") * c.ship.get("gun", 1.0)
+
+
+## How many units travel inside the ship.
+static func bay_size(s: Sim, side: int) -> int:
+	var r := s.sides[side].refit
+	return Rules.BAY if r == null else r.bay
 
 
 static func set_power(c: Ent, key: String, by: int) -> bool:
@@ -45,7 +57,7 @@ static func set_power(c: Ent, key: String, by: int) -> bool:
 	var used := 0
 	for other: Dictionary in c.sys.values():
 		used += other.power
-	if by > 0 and used >= Rules.POWER:
+	if by > 0 and used >= c.power_max:
 		var rich := {}
 		for name: String in c.sys:
 			var other: Dictionary = c.sys[name]
@@ -85,7 +97,7 @@ static func _repair_systems(s: Sim, c: Ent) -> void:
 # ---------- one step ----------
 
 static func step(s: Sim, c: Ent) -> void:
-	var gun := rate(c, "guns")
+	var gun := gun_rate(c)
 	c.sight = rate(c, "radar")
 	c.cd -= Sim.DT * (gun - 1.0)
 	if gun <= 0.0:
@@ -151,7 +163,7 @@ static func _deck_gun(s: Sim, c: Ent) -> void:
 	elif e == null or e.side == c.side or s.shielded(e) or c.dist_to(e) - e.r > c.spec.range or s.rnd() < 0.03 and not attack:
 		e = Combat.find_target(s, c, c.spec.range)
 	c.aim = e.id if e != null else 0
-	if e == null:
+	if e == null or c.spec.hits == 0:
 		if not c.live:
 			c.ta = Rules.turn_to(c.ta, c.a, Sim.DT)
 		return
@@ -164,14 +176,14 @@ static func _deck_gun(s: Sim, c: Ent) -> void:
 
 ## Small guns that work alone against missiles and planes. Also the timers of the launcher and the decoys.
 static func _close_guns(s: Sim, c: Ent) -> void:
-	c.tube -= Sim.DT * rate(c, "guns")
+	c.tube -= Sim.DT * rate(c, "guns") * minf(1.0, RefitRules.has(s, c.side, "launcher"))
 	if c.flares < FLARES:
 		c.flare_t += Sim.DT
 		if c.flare_t > FLARE_LOAD:
 			c.flares += 1
 			c.flare_t = 0.0
 	c.close_t -= Sim.DT
-	var k := rate(c, "guns") * (1.5 if s.has_prize(c.side, "guns") else 1.0)
+	var k: float = rate(c, "guns") * c.ship.get("flak", 1.0) * (1.5 if s.has_prize(c.side, "guns") else 1.0)
 	if c.close_t > 0.0 or k <= 0.0:
 		return
 	c.close_t = 0.2
@@ -203,7 +215,7 @@ static func _close_guns(s: Sim, c: Ent) -> void:
 ## Takes a unit from the map into the ship. Returns false when the bay is full.
 static func to_bay(s: Sim, u: Ent) -> bool:
 	var c := s.carrier(u.side)
-	if c.bay.size() >= Rules.BAY:
+	if c.bay.size() >= bay_size(s, u.side):
 		return false
 	s.leave(u)
 	stow(c, u)

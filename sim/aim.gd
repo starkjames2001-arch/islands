@@ -87,7 +87,7 @@ static func heading(s: Sim, u: Ent) -> float:
 
 ## How far the gun reaches when the player points it.
 static func reach(u: Ent) -> float:
-	return SpotRules.RANGE if u.type == "carrier" else u.spec.range * 1.15
+	return u.spec.far if u.type == "carrier" else u.spec.range * 1.15
 
 
 static func blast(type: String, kit: String) -> float:
@@ -139,8 +139,12 @@ static func shell(s: Sim, u: Ent) -> Dictionary:
 	return {
 		"a": from, "b": to, "time": _time(way, u.kit), "k": 0.0, "fuse": fish or to.y > ground + AIR_BURST, "too_far": want > far,
 		"arc": 0.0 if fish else maxf(0.0, from.y - to.y) / 4.0 if u.kit == "bomb" else way * 0.03,
-		"from": u.id, "side": u.side, "type": u.type, "kit": u.kit,
+		"from": u.id, "side": u.side, "type": u.type, "kit": u.kit, "gun": u.gun,
 	}
+
+
+static func _spec(shot: Dictionary) -> Spec:
+	return Spec.of(shot.type, shot.get("gun", "") if shot.type == "carrier" else shot.kit)
 
 
 static func _on_way(shot: Dictionary, k: float) -> Vector3:
@@ -191,7 +195,7 @@ static func _near_way(s: Sim, shot: Dictionary, p0: Vector3, p1: Vector3, known:
 	var out := []
 	var a := Vector2(p0.x, p0.z)
 	var b := Vector2(p1.x, p1.z)
-	var hits := Spec.of(shot.type, shot.kit).hits
+	var hits := _spec(shot).hits
 	for e in _foes(s, shot.side):
 		if (hits & e.cls) == 0 or known and not _is_known(s, e):
 			continue
@@ -326,11 +330,11 @@ static func step(s: Sim, shot: Dictionary) -> bool:
 
 ## The full damage goes to the thing that it hits, and a part of it to things next to it.
 static func _burst(s: Sim, shot: Dictionary, at: Vector3, e: Ent) -> void:
-	var d := Spec.of(shot.type, shot.kit)
+	var d := _spec(shot)
 	var dmg := d.dmg * HAND_DMG * (0.85 + s.rnd() * 0.3)
 	if shot.type == "carrier":
 		var way := (shot.a as Vector3).distance_to(at)
-		dmg *= lerpf(1.0, FAR_DMG, clampf((way - d.range) / (SpotRules.RANGE - d.range), 0.0, 1.0))
+		dmg *= lerpf(1.0, FAR_DMG, clampf((way - d.range) / (d.far - d.range), 0.0, 1.0))
 	var size := blast(shot.type, shot.kit)
 	var hits := 0
 	for o in _foes(s, shot.side):

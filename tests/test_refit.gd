@@ -1,0 +1,550 @@
+class_name TestRefit
+extends RefCounted
+## Shipbuilding: places, jobs, what each thing does, steel, and damage.
+
+var t: Object
+
+
+## A war without the enemy commander, on the wreck of the start.
+static func _wreck(parts := 200.0, steel := 200.0) -> Sim:
+	var s := Sim.new("normal", 7)
+	s.brains.clear()
+	var r := s.sides[0].refit
+	r.steel = steel
+	s.sides[0].parts = parts
+	s.sides[0].fuel = 200.0
+	return s
+
+
+## All islands that a thing needs.
+static func _hold(s: Sim, ids: Array) -> void:
+	for id: String in ids:
+		s.island(id).owner = 0
+
+
+## Puts a thing there at once.
+static func _put(s: Sim, slot: String, item: String) -> void:
+	var one: Dictionary = s.sides[0].refit.slots[slot]
+	one.state = "ok"
+	one.item = item
+	one.hp = 100.0
+	one.on = true
+	RefitRules._plug_in(s, one)
+	RefitRules.refresh(s)
+
+
+static func _slot(s: Sim, id: String) -> Dictionary:
+	return s.sides[0].refit.slots[id]
+
+
+func test_refit_start() -> void:
+	var s := Sim.new("normal", 7)
+	var r := s.sides[0].refit
+	t.check(s.sides[1].refit == null, "the enemy has a normal ship")
+	for id: String in RefitRules.SLOTS:
+		t.same([r.slots[id].state, r.slots[id].item], RefitRules.SLOTS[id].start, id)
+		t.check(RefitRules.SLOTS[id].place in CrewRules.PLACES, "%s: a real place" % id)
+		t.check(id in RefitRules.FIRST, "%s gets people" % id)
+	t.same(s.carrier(0).gun, "light_gun", "the old gun")
+	t.check(s.carrier(1).spec.dmg > s.carrier(0).spec.dmg, "weaker than the gun of the enemy")
+	# one useful thing at once, and one more after the first rests are gone
+	t.same(RefitRules.order(s, "fore_star", "build", "workshop"), "", "a workshop at once")
+	t.check(RefitRules.can(s, "bow_mount", "build", "tubes") != "", "not both")
+	t.same(RefitRules.order(s, "port_room", "clear"), "", "clear")
+	t.check(t.until(s, 200.0, func() -> bool: return r.queue.is_empty()) > 0.0, "both are done")
+	t.same(RefitRules.order(s, "port_room", "build", "sick_bay"), "", "the second thing")
+
+
+func test_refit_first_job() -> void:
+	for row: Array in [["port_room", "clear", ""], ["fore_star", "build", "workshop"], ["bow_mount", "build", "tubes"], ["star_room", "open", ""], ["hull", "build", "plates"]]:
+		var s := _wreck()
+		t.run(s, 20.0)
+		t.same(RefitRules.order(s, row[0], row[1], row[2]), "", row[0])
+		var time: float = t.until(s, 200.0, func() -> bool: return s.sides[0].refit.queue.is_empty())
+		print("  %s %s: %.0f s" % [row[1], row[2], time])
+		t.check(time > 15.0 and time < 75.0, "%s %s takes %.0f s" % [row[0], row[1], time])
+		var done: Array = t.took_events(s, "refit")
+		t.check(done.size() == 1 and done[0].slot == row[0] and done[0].text != "", "one message")
+
+
+func test_refit_people_build() -> void:
+	var s := _wreck()
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	var r := s.sides[0].refit
+	t.run(s, 5.0)
+	var team := s.sides[0].crew.people.filter(func(p: Person) -> bool: return p.task == "build")
+	t.check(team.size() == RefitRules.TEAM and team.all(func(p: Person) -> bool: return p.job == "engineer" and p.thing == "bow_mount"), "engineers go there")
+	var slow := r.queue[0].done as float
+	t.near(slow, 5.0 / 45.0 * RefitRules.ALONE, 0.005, "slow before they are there")
+	var carried := false
+	while not r.queue.is_empty() and s.t < 200.0:
+		s.step()
+		carried = carried or s.sides[0].crew.people.any(func(p: Person) -> bool: return p.task == "build" and p.place == "dock")
+	t.check(carried, "somebody gets steel from the dock")
+	# nobody is left: the work goes on, but slowly
+	s = _wreck()
+	for p in s.sides[0].crew.people:
+		if p.job in ["engineer", "soldier"]:
+			p.hp = 0.0
+			p.task = "dead"
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	var time: float = t.until(s, 400.0, func() -> bool: return s.sides[0].refit.queue.is_empty())
+	t.near(time, 45.0 / RefitRules.ALONE, 2.0, "slow without engineers")
+
+
+func test_refit_fire_first() -> void:
+	var s := _wreck()
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	t.run(s, 1.0)
+	var c := s.carrier(0)
+	c.sys.engine.hp = 10.0
+	c.sys.engine.out = true
+	s.sides[0].crew.fires["gun_room"] = {"key": "guns", "heat": 0.4, "since": s.t}
+	t.run(s, 1.0)
+	var tasks := s.sides[0].crew.people.map(func(p: Person) -> String: return p.task)
+	t.check(tasks.count("fire") >= 3 and tasks.count("repair") >= 3 and tasks.count("build") == 0, "the fire and the engine first")
+
+
+func test_refit_workshop() -> void:
+	var s := _wreck()
+	t.near(RefitRules.work_speed(s, "bow_mount"), RefitRules.ALONE, 0.001, "nobody")
+	_put(s, "star_room", "workshop")
+	t.near(RefitRules.work_speed(s, "bow_mount"), RefitRules.ALONE * 1.5, 0.001, "50% faster")
+	var c := s.carrier(0)
+	var rate: float = CarrierRules.rate(c, "repair") / CarrierRules.POWER_RATE.repair[c.sys.repair.power]
+	t.near(rate, 1.5, 0.001, "repairs too")
+
+
+func test_refit_weight_and_engine() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	t.near(c.ship.engine, 1.0, 0.001, "a light ship is fast")
+	_put(s, "hull", "armour")
+	t.near(c.ship.engine, 170.0 / 252.0, 0.001, "heavy")
+	t.near(RefitRules.stats(s).speed, c.ship.engine, 0.001, "stats")
+	t.near(RefitRules.stats(s, "engine", "big_engine").speed, 1.0, 0.001, "as if the large engine stood there")
+	s.sail_to(900.0, 700.0)
+	t.run(s, 40.0)
+	var slow := c.sp
+	_put(s, "engine", "big_engine")
+	t.run(s, 15.0)
+	t.check(c.sp > slow * 1.1, "the large engine pushes more: %.1f, then %.1f" % [slow, c.sp])
+	# no Fuel: like the old engine
+	s.sides[0].fuel = -50.0
+	s.sides[0].fuel = 0.0
+	RefitRules.refresh(s)
+	t.same(_slot(s, "engine").stop, "fuel", "no Fuel")
+	t.near(RefitRules.stats(s).lift, 170.0, 0.001, "like the old one")
+	s.sides[0].fuel = 50.0
+	RefitRules.refresh(s)
+	t.near(RefitRules.stats(s).lift, 340.0, 0.001, "and back")
+	_slot(s, "engine").state = "wreck"
+	RefitRules.refresh(s)
+	t.near(RefitRules.stats(s).lift, RefitRules.NO_ENGINE, 0.001, "no engine")
+
+
+func test_refit_fuel() -> void:
+	var s := _wreck()
+	_put(s, "aft_star", "generator")
+	_put(s, "engine", "big_engine")
+	var before := s.sides[0].fuel
+	t.run(s, 60.0)
+	t.near(before + 0.08 * 60.0 - s.sides[0].fuel, 4.5, 0.05, "Fuel each minute")
+	t.near(RefitRules.stats(s).fuel, 4.5, 0.001, "stats")
+
+
+func test_refit_power() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	t.same(RefitRules.stats(s).power, 8, "8 units")
+	_put(s, "deck_mount", "launcher")
+	t.same([RefitRules._system_power(c), c.power_max], [7, 7], "a system gives one unit")
+	t.check(RefitRules.works(s, "deck_mount") > 0.99, "the launcher has power")
+	t.check(s.set_power(0, "engine", 1), "more for the engine")
+	t.same(RefitRules._system_power(c), 7, "it comes from another system")
+	_put(s, "aft_star", "generator")
+	t.same(c.power_max, 10, "a generator")
+	for key: String in ["guns", "guns", "radar", "repair"]:
+		if RefitRules._system_power(c) < 10:
+			s.set_power(0, key, 1)
+	t.same(RefitRules._system_power(c), 10, "all in use")
+	s.events.clear()
+	# the generator stops: the launcher too, and the systems share the rest
+	RefitRules.switch(s, "aft_star", false)
+	t.same(_slot(s, "deck_mount").stop, "power", "no power for the launcher")
+	t.same(t.took_events(s, "power_out").size(), 1, "one message")
+	t.same(RefitRules._system_power(c), 8, "the systems")
+	s.set_power(0, "guns", -1)
+	RefitRules.refresh(s)
+	t.same(_slot(s, "deck_mount").stop, "", "one unit is free again")
+	# the newest thing stops first
+	_put(s, "aft_star", "generator")
+	s.t += 5.0
+	_put(s, "bow_mount", "mast")
+	while RefitRules._system_power(c) < c.power_max:
+		s.set_power(0, "repair" if c.sys.repair.power < 4 else "engine", 1)
+	c.sys.radar.power += 1 # by force
+	RefitRules.refresh(s)
+	t.same([_slot(s, "deck_mount").stop, _slot(s, "bow_mount").stop], ["", "power"], "the newest one")
+
+
+func test_refit_people_needed() -> void:
+	var s := _wreck()
+	_put(s, "bow_gun", "heavy_gun")
+	t.near(RefitRules.works(s, "bow_gun"), 1.0, 0.001, "two gunners")
+	var c := s.carrier(0)
+	t.near(c.hands.get("guns", 1.0), 1.0, 0.001, "they count for the weapons too")
+	_put(s, "bow_mount", "flak")
+	_put(s, "deck_mount", "flak")
+	t.same(_slot(s, "bow_mount").manned, false, "5 gunners are needed, there are 4")
+	t.near(RefitRules.works(s, "deck_mount") + RefitRules.works(s, "bow_mount") + RefitRules.works(s, "roof_mount"), 2.5, 0.001, "one works at half")
+	t.run(s, 40.0)
+	t.check(s.sides[0].crew.people.any(func(p: Person) -> bool: return p.job == "gunner" and p.place == "bow"), "a gunner stands at the bow")
+	RefitRules.switch(s, "deck_mount", false)
+	t.near(RefitRules.has(s, 0, "flak"), 2.0, 0.001, "without it all have people")
+
+
+func test_refit_guns() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	var foe := s.add_unit("gunboat", 1, c.x + 90.0, c.z, 0.0)
+	foe.hp_max = 90000.0
+	foe.hp = foe.hp_max
+	var dealt := {}
+	for gun: String in ["light_gun", "heavy_gun"]:
+		_put(s, "bow_gun", gun)
+		t.same(c.spec.dmg, Rules.SHIP_GUNS[gun].dmg, "damage")
+		s.take_hand(c)
+		c.hand.point = Vector3(foe.x, 1.0, foe.z)
+		t.near(AimRules.reach(c), Rules.SHIP_GUNS[gun].far, 0.001, "reach by hand")
+		s.free_hand(c)
+		c.a = 0.0
+		c.ta = 0.0
+		c.cd = 0.0
+		var hp := foe.hp
+		t.run(s, 20.0)
+		dealt[gun] = hp - foe.hp
+	t.check(dealt.heavy_gun > dealt.light_gun * 1.6, "the heavy gun hits harder: %s" % dealt)
+	_slot(s, "bow_gun").state = "wreck"
+	RefitRules.refresh(s)
+	t.check(s.spot_fire(0, foe.id) == CarrierRules.NO_GUN, "no gun")
+	s.shots.clear()
+	t.run(s, 3.0)
+	t.check(not s.shots.any(func(q: Dictionary) -> bool: return q.from == c.id and q.dmg > 15.0), "no shots")
+	t.same(s.carrier(1).spec.dmg, 26.0, "the gun of the enemy stays")
+
+
+## Damage of one shell by hand.
+func test_refit_hand_gun() -> void:
+	var dealt := []
+	for gun: String in ["light_gun", "heavy_gun"]:
+		var s := _wreck()
+		s.units = s.units.filter(func(u: Ent) -> bool: return u.type == "carrier")
+		var c := s.carrier(0)
+		_put(s, "bow_gun", gun)
+		var foe := s.add_unit("gunboat", 1, c.x + 200.0, c.z, 0.0)
+		foe.hp_max = 900.0
+		foe.hp = 900.0
+		foe.kit = "aa"
+		c.a = 0.0
+		c.ta = 0.0
+		s.take_hand(c)
+		c.hand.point = Vector3(foe.x, 1.0, foe.z)
+		s.step()
+		c.hand.point = AimRules.lead(s, c, foe)
+		c.cd = 0.0
+		Combat.fire_by_hand(s, c)
+		t.run(s, 3.0)
+		dealt.append(900.0 - foe.hp)
+	t.check(dealt[0] > 10.0 and dealt[1] > dealt[0] * 2.0, "by hand: %s" % [dealt])
+
+
+func test_refit_weapons() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	t.same(s.train(c, "missile"), MissileRules.NO_LAUNCHER, "no launcher, no missiles")
+	t.same(s.steer_missile(0, 600.0, 830.0), MissileRules.NO_LAUNCHER, "none to fire")
+	t.same(s.fire_torp(0, 0.0), TorpedoRules.NO_TUBES, "no torpedoes")
+	var parts := s.sides[0].parts
+	t.run(s, 50.0)
+	t.check(c.eels == 0 and s.sides[0].parts > parts, "nothing is loaded")
+	_put(s, "deck_mount", "launcher")
+	t.same(s.train(c, "missile"), "", "build one")
+	t.same(s.steer_missile(0, 600.0, 830.0), "", "fire one")
+	_put(s, "bow_mount", "tubes")
+	t.check(t.until(s, 60.0, func() -> bool: return c.eels > 0) > 0.0, "a torpedo")
+	t.same(s.fire_torp(0, 0.0), "", "fire it")
+	# the launcher is lost: the Parts come back
+	c.queue.clear()
+	s.train(c, "missile")
+	parts = s.sides[0].parts
+	RefitRules.hurt(s, "deck_mount", 500.0)
+	s.step()
+	t.check(c.queue.is_empty() and s.sides[0].parts > parts + 1.0, "the Parts come back")
+
+
+func test_refit_other_things() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	# mast
+	var sight := CarrierRules.rate(c, "radar")
+	_put(s, "bow_mount", "mast")
+	c.sys.radar.power = 2
+	t.near(CarrierRules.rate(c, "radar") / sight, 1.35, 0.001, "35% further")
+	# magazine
+	var guns := CarrierRules.rate(c, "guns")
+	var power: int = c.sys.guns.power
+	_put(s, "fore_star", "magazine")
+	c.sys.guns.power = power
+	t.near(CarrierRules.rate(c, "guns") / guns, 1.25, 0.001, "25% faster")
+	# plates
+	s.carrier(0).hp = 3000.0
+	t.near(RefitRules.armour(s, c, 100.0), 100.0, 0.001, "no plates")
+	_put(s, "hull", "plates")
+	t.near(RefitRules.armour(s, c, 100.0), 80.0, 0.001, "20% less")
+	_put(s, "hull", "armour")
+	t.near(RefitRules.armour(s, c, 100.0), 60.0, 0.001, "40% less")
+	t.near(_slot(s, "hull").hp, 97.5, 0.001, "they wear off")
+	# flak: Maren still helps
+	var one: float = c.ship.flak
+	_put(s, "deck_mount", "flak")
+	t.near(c.ship.flak, one * 2.0, 0.001, "two guns")
+	# stores
+	t.same(CarrierRules.bay_size(s, 0), RefitRules.BAY, "places without a store")
+	t.same(CarrierRules.bay_size(s, 1), Rules.BAY, "the enemy")
+	_put(s, "aft_port", "stores")
+	t.same(CarrierRules.bay_size(s, 0), RefitRules.BAY + 4, "4 more")
+	# smelter
+	_put(s, "aft_star", "smelter")
+	c.sys.engine.power = 1
+	c.sys.repair.power = 1
+	RefitRules.refresh(s)
+	var steel := s.sides[0].refit.steel
+	t.run(s, 60.0)
+	t.near(s.sides[0].refit.steel - steel, 4.0, 0.1, "4 Steel each minute")
+
+
+func test_refit_tanks() -> void:
+	var s := _wreck()
+	_put(s, "aft_star", "tanks")
+	t.run(s, 2.0)
+	var scout: Ent = s.own_units[0].filter(func(u: Ent) -> bool: return u.type == "scout")[0]
+	t.near(scout.spec.air, 95.0 * 1.3, 0.001, "30% longer")
+	t.run(s, 10.0)
+	t.near(scout.air, 95.0 * 1.3, 0.001, "full")
+	var c := s.carrier(0)
+	for i in 30:
+		RefitRules.hit(s, c, "engine", 10.0, 10.0, NAN)
+		if not s.sides[0].crew.fires.is_empty():
+			break
+	t.check(s.sides[0].crew.fires.has("main_deck"), "the tanks burn")
+
+
+func test_refit_sick_bay_and_bunks() -> void:
+	var times := []
+	for bed: bool in [true, false]:
+		var s := _wreck()
+		if bed:
+			_put(s, "port_room", "sick_bay")
+		var p := s.sides[0].crew.people[0]
+		CrewRules._wound(s, p, 500.0)
+		t.run(s, 1.0)
+		t.same(p.goal, "sick_bay" if bed else "cabins", "where they lie")
+		t.run(s, 60.0)
+		var hp := p.hp
+		t.run(s, 30.0)
+		times.append(p.hp - hp)
+	t.near(times[0] / times[1], 6.0, 0.05, "6 times faster")
+	var s := _wreck()
+	var crew := s.sides[0].crew
+	t.check(RefitRules.can(s, "fore_star", "build", "bunks").contains("Food"), "bunks need a Food island")
+	_hold(s, ["saltmarsh"])
+	t.same(RefitRules.order(s, "fore_star", "build", "bunks"), "", "bunks")
+	t.check(t.until(s, 200.0, func() -> bool: return s.sides[0].refit.queue.is_empty()) > 0.0, "built")
+	t.same(crew.people.size(), 28, "4 more people")
+	t.same(t.took_events(s, "hired").size(), 4, "messages")
+	t.run(s, 60.0)
+	t.near(s.carrier(0).hands.repair, 1.0, 0.001, "they work well")
+	CrewRules._wound(s, crew.people[27], 500.0)
+	CrewRules._wound(s, crew.people[27], 500.0)
+	t.same(s.hire("soldier"), "", "a new one for the 28th")
+	RefitRules.hurt(s, "fore_star", 500.0)
+	t.run(s, 5.0)
+	t.same(crew.people.size(), 28, "nobody dies with the bunks")
+	t.near(s.carrier(0).hands.repair, CrewRules.TIRED, 0.001, "but they are tired")
+	RefitRules.order(s, "fore_star", "repair")
+	t.until(s, 200.0, func() -> bool: return s.sides[0].refit.queue.is_empty())
+	t.same(crew.people.size(), 28, "not 4 more again")
+
+
+func test_refit_steel() -> void:
+	var s := _wreck(100.0, 0.0)
+	var r := s.sides[0].refit
+	RefitRules.order(s, "star_room", "open")
+	t.until(s, 200.0, func() -> bool: return r.queue.is_empty())
+	t.same(_slot(s, "star_room").state, "junk", "rests behind the door")
+	RefitRules.order(s, "star_room", "clear")
+	t.until(s, 200.0, func() -> bool: return r.queue.is_empty())
+	t.check(r.steel >= 5.0 and _slot(s, "star_room").state == "empty", "steel from the rests")
+	var finds := {}
+	for i in 40:
+		s._sky = i
+		finds[RefitRules._find(s, "star_room")] = true
+	t.same(finds.size(), RefitRules.FINDS.size() + 1, "all finds, and sometimes nothing")
+	# islands
+	r.steel = 0.0
+	s.events.clear()
+	IslandRules._change_owner(s, s.island("harrow"), 0)
+	t.near(r.steel, 11.0, 0.001, "an island of level 2")
+	t.same(t.took_events(s, "steel").size(), 1, "one message")
+	IslandRules._change_owner(s, s.island("harrow"), 1)
+	IslandRules._change_owner(s, s.island("harrow"), 0)
+	t.near(r.steel, 11.0, 0.001, "only the first time")
+	s.place("pump", 0, s.island("harrow"), 1, true)
+	t.run(s, 60.0)
+	t.near(r.steel, 12.0, 0.05, "a little from the pump")
+	# a boat that sinks near the ship
+	var boat := s.add_unit("gunboat", 1, s.carrier(0).x + 100.0, s.carrier(0).z, 0.0)
+	Combat.kill(s, boat)
+	t.near(r.steel, 14.0, 0.1, "steel from the boat")
+
+
+func test_refit_wrecks_at_sea() -> void:
+	var s := _wreck(0.0, 0.0)
+	var c := s.carrier(0)
+	t.same(s.wrecks.size(), 7, "wrecks")
+	for one in s.wrecks:
+		var p := s.nav_big.path(c.x, c.z, one.x, one.z)
+		t.check(s.nav_big.is_water(one.x, one.z) and p[-1].distance_to(Vector2(one.x, one.z)) < 1.0, "the ship can reach the %s" % one.name)
+		t.check(s.island_at(one.x, one.z, 60.0) == null, "%s: open water" % one.name)
+	var one := s.wrecks[0]
+	t.check(not one.known, "nobody has seen it")
+	c.x = one.x + 200.0
+	c.z = one.z
+	t.run(s, 1.0)
+	t.check(one.known, "now it is on the map")
+	t.same(t.took_events(s, "wreck_found").size(), 1, "one message")
+	c.x = one.x + 50.0
+	c.sp = 12.0
+	c.helm = {"gas": 1.0, "rudder": 0.0}
+	c.live = true
+	t.run(s, 1.0)
+	t.check(one.found < 0.05, "too fast")
+	c.helm = null
+	c.live = false
+	c.x = one.x + 50.0
+	c.z = one.z
+	c.sp = 0.0
+	t.run(s, 13.0)
+	t.near(one.found, 1.0, 0.001, "empty")
+	t.near(s.sides[0].refit.steel, one.steel, 0.1, "its steel")
+	t.same(s.sides[0].refit.found, 1, "counted")
+	t.run(s, 20.0)
+	t.near(s.sides[0].refit.steel, one.steel, 0.1, "only one time")
+
+
+func test_refit_damage() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	_put(s, "bow_mount", "tubes")
+	for i in 200: # small hits never destroy a good thing at once
+		for id: String in RefitRules.SLOTS:
+			_slot(s, id).hp = 100.0
+		TorpedoRules.hurt_part(s, c, "guns", 34.0, 40.0)
+		c.sys.guns.hp = 100.0
+		t.check(_slot(s, "bow_mount").state == "ok" and _slot(s, "bow_gun").state == "ok", "still there")
+	t.check(minf(_slot(s, "bow_mount").hp, _slot(s, "bow_gun").hp) < 70.0, "but damaged")
+	_slot(s, "bow_mount").hp = 40.0
+	t.near(RefitRules.works(s, "bow_mount"), 0.7, 0.001, "works less well")
+	# the engineers repair it without an order
+	s.sides[0].crew.fires.clear()
+	_slot(s, "bow_gun").hp = 100.0
+	var time: float = t.until(s, 300.0, func() -> bool: return _slot(s, "bow_mount").hp >= 99.0)
+	t.check(time > 30.0 and time < 200.0, "repaired for free after %.0f s" % time)
+	# a torpedo at the bow
+	s = _wreck()
+	c = s.carrier(0)
+	_put(s, "deck_mount", "launcher")
+	var lost := false
+	for i in 20:
+		TorpedoRules.hurt_part(s, c, "guns", 45.0, TorpedoRules.DMG, 40.0)
+		t.near(_slot(s, "deck_mount").hp, 100.0, 0.001, "not the launcher in the middle")
+		c.sys.guns.hp = 100.0
+		if _slot(s, "bow_gun").state == "wreck":
+			lost = true
+			break
+	t.check(lost, "the gun is a wreck")
+	var news: Array = t.took_events(s, "refit_lost")
+	t.check(news.size() == 1 and news[0].slot == "bow_gun" and news[0].item == "light_gun", "one message")
+	# repair costs half
+	var steel := s.sides[0].refit.steel
+	t.same(RefitRules.order(s, "bow_gun", "repair"), "", "repair")
+	t.near(steel - s.sides[0].refit.steel, 6.0, 0.001, "half of the price")
+	c.sys.guns.out = false
+	s.sides[0].crew.fires.clear()
+	t.check(t.until(s, 300.0, func() -> bool: return _slot(s, "bow_gun").state == "ok") > 0.0, "it works again")
+
+
+func test_refit_explosion() -> void:
+	var s := _wreck()
+	_put(s, "fore_star", "magazine")
+	t.run(s, 40.0)
+	var c := s.carrier(0)
+	var hp := c.hp
+	RefitRules.hurt(s, "fore_star", 500.0)
+	t.near(hp - c.hp, RefitRules.BLAST, 0.001, "damage to the ship")
+	t.check(s.sides[0].crew.fires.has("main_deck"), "a fire")
+	t.check(s.sides[0].crew.people.any(func(p: Person) -> bool: return p.hp < 90.0), "hurt people")
+	t.check(t.until(s, 200.0, func() -> bool: return s.sides[0].crew.fires.is_empty()) > 0.0, "they put it out")
+
+
+func test_refit_cancel_and_clear() -> void:
+	var s := _wreck(100.0, 40.0)
+	var r := s.sides[0].refit
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	RefitRules.order(s, "fore_star", "build", "workshop")
+	RefitRules.hurry(s, "fore_star")
+	t.same(r.queue[0].slot, "fore_star", "first")
+	RefitRules.cancel(s, "fore_star")
+	RefitRules.cancel(s, "bow_mount")
+	t.near(r.steel, 40.0, 0.001, "all back")
+	t.same(_slot(s, "bow_mount").state, "empty", "free")
+	RefitRules.order(s, "roof_mount", "clear")
+	t.until(s, 200.0, func() -> bool: return r.queue.is_empty())
+	t.near(r.steel, 46.0, 0.001, "some steel back")
+	t.near(s.carrier(0).ship.flak, 0.0, 0.001, "no anti-air gun")
+
+
+func test_refit_save() -> void:
+	var s := _wreck()
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	RefitRules.order(s, "star_room", "open")
+	_put(s, "aft_star", "generator")
+	s.wrecks[0].found = 0.4
+	s.wrecks[0].known = true
+	t.run(s, 20.0)
+	s.events.clear()
+	var back := Save.unpack(JSON.parse_string(JSON.stringify(Save.pack(s))))
+	t.same(back.wrecks, s.wrecks, "the wrecks")
+	t.same(back.carrier(0).spec.dmg, s.carrier(0).spec.dmg, "the gun")
+	t.same(TestCrew._play(back), TestCrew._play(s), "the same 100 s later")
+	t.same(back.sides[0].refit.slots, s.sides[0].refit.slots, "the same ship")
+	# a war from before there was shipbuilding
+	s = t.quiet()
+	s.wrecks.clear()
+	back = Save.unpack(Save.pack(s))
+	for id: String in RefitRules.OLD_WAR:
+		t.same([_slot(back, id).state, _slot(back, id).item, _slot(back, id).stop], ["ok", RefitRules.OLD_WAR[id], ""], id)
+	t.same(back.wrecks.size(), 7, "it gets the wrecks")
+	t.same(back.carrier(0).eels, TorpedoRules.TUBES, "and keeps its torpedoes")
+	t.run(back, 2.0)
+
+
+## The computer in the place of the player builds its ship, and the queue never stands still for ever.
+func test_refit_computer_builds() -> void:
+	var s := Sim.new("easy", 154, true)
+	while s.t < 420.0 and s.over == null:
+		s.step()
+		s.events.clear()
+	var full := s.sides[0].refit.slots.values().filter(func(one: Dictionary) -> bool: return one.state == "ok").size()
+	t.check(full >= 5, "%d places after 7 minutes" % full)

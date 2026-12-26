@@ -2,6 +2,7 @@ class_name TorpedoRules
 extends RefCounted
 ## Torpedoes of the carriers, noisemakers, damage to parts of a carrier, and the last fight between the carriers.
 
+const NO_TUBES := "The ship has no torpedo tubes that work. Build them on a mount."
 const TUBES := 2
 const SPEED := 31.0
 const TURN := 0.24
@@ -33,6 +34,8 @@ const PART_PLACES: Array[Dictionary] = [{"engine": -37.0, "radar": -3.0, "guns":
 
 static func fire(s: Sim, side: int, a: float) -> String:
 	var c := s.carrier(side)
+	if RefitRules.has(s, side, "tubes") <= 0.0:
+		return NO_TUBES
 	if CarrierRules.rate(c, "guns") <= 0.0:
 		return MissileRules.BROKEN
 	if c.eels < 1:
@@ -117,15 +120,17 @@ static func hit_part(s: Sim, e: Ent, dmg: float, from: Ent, at = null) -> bool:
 		for name: String in places:
 			if key == "" or absf(places[name] - along) < absf(places[key] - along):
 				key = name
-	hurt_part(s, e, key, dmg * 0.3)
+	hurt_part(s, e, key, dmg * 0.3, dmg)
 	e.sys[key].hit_t = s.t
 	return true
 
 
-static func hurt_part(s: Sim, e: Ent, key: String, n: float) -> void:
+## blow: the damage of the whole hit. along: the place on the ship, in metres to the bow, or NAN.
+static func hurt_part(s: Sim, e: Ent, key: String, n: float, blow := 0.0, along := NAN) -> void:
 	var part: Dictionary = e.sys[key]
 	part.hp = maxf(0.0, part.hp - n)
 	CrewRules.hit(s, e, key, n)
+	RefitRules.hit(s, e, key, n, blow, along)
 	if part.hp <= 0.0 and not part.out:
 		part.out = true
 		s.emit("system", {"side": e.side, "key": key})
@@ -157,12 +162,13 @@ static func step(s: Sim) -> void:
 static func _load_tubes(s: Sim, side: Side) -> void:
 	var c := side.carrier
 	c.eel_wait -= Sim.DT
-	if c.eels < TUBES:
+	var tubes := RefitRules.has(s, c.side, "tubes")
+	if c.eels < TUBES and tubes > 0.0:
 		if c.eel_load == 0.0 and side.parts >= PARTS:
 			side.parts -= PARTS
 			c.eel_load = 0.001
 		if c.eel_load > 0.0:
-			c.eel_load += Sim.DT * CarrierRules.rate(c, "guns")
+			c.eel_load += Sim.DT * CarrierRules.rate(c, "guns") * minf(tubes, 1.0)
 			if c.eel_load > LOAD:
 				c.eels += 1
 				c.eel_load = 0.0
@@ -250,7 +256,7 @@ static func _explode(s: Sim, torp: Ent, u: Ent) -> void:
 	if u.type == "carrier" and not s.shielded(u):
 		var along := FlightRules.to_local(u, torp.x, torp.z)[0]
 		var key := "engine" if along < -16.0 else ("radar" if along < 16.0 else "guns")
-		hurt_part(s, u, key, 45.0 * (0.6 + k * 0.4))
+		hurt_part(s, u, key, 45.0 * (0.6 + k * 0.4), DMG, along)
 	Combat.hit(s, u, DMG * (k if u.type == "carrier" else 1.0), s.carrier(torp.side).id)
 
 

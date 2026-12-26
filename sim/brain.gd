@@ -5,9 +5,12 @@ extends RefCounted
 
 const CARRIER_PLACES: Array[Vector2] = [Vector2(2270, 800), Vector2(2230, 560), Vector2(2290, 940)]
 
+const LATE := 960.0 ## seconds: the test player gets ready for the last battle
+
 var side := 1
 var plan := {} ## a row of Rules.LEVELS
 var leader: Leader
+var ship_too := true ## the side of the player: it also builds the ship. False only to compare
 
 var _next_wave := 0.0
 var _next_order := 0.0
@@ -47,11 +50,13 @@ func think() -> void:
 		return
 	var c := s.carrier(side)
 	_empty_bay(s, c)
+	var saves := side == 0 and ship_too and ShipBrain.think(s)
 	var mine: Array[Island] = s.islands.filter(func(one: Island) -> bool: return one.owner == side)
 	if _build_pumps(s, mine):
 		return
-	_build_bases(s, mine)
-	_build_units(s, c, mine)
+	if not saves:
+		_build_bases(s, mine)
+		_build_units(s, c, mine)
 	_plan_ground(s)
 	_plan_air(s, c)
 	_raid_barges(s, c)
@@ -302,12 +307,15 @@ func _fire_rockets(s: Sim, c: Ent) -> void:
 func _play_weapons(s: Sim, c: Ent) -> void:
 	if s.missiles.any(func(m: Ent) -> bool: return m.side == 1 and m.dist_to(c) < 220.0):
 		s.decoys(0)
-	if c.missiles > 0:
+	var late := s.t > LATE
+	if c.missiles > (3 if late and s.shielded(s.carrier(1)) else 0):
 		var tower := _nearest(s.own_buildings(1).filter(func(b: Ent) -> bool:
 			return b.hp > 0.0 and b.type == "tower" and b.dist_to(c) < 1200.0), c)
 		if tower != null:
 			s.fire_missile(0, tower.id)
-	if c.missiles < 2 and c.queue.is_empty() and s.sides[0].parts > 25.0:
+		elif not s.shielded(s.carrier(1)):
+			s.fire_missile(0, s.carrier(1).id)
+	if c.missiles < (Rules.MISSILES if late else 2) and c.queue.is_empty() and s.sides[0].parts > (12.0 if late else 25.0):
 		s.train(c, "missile")
 
 
@@ -344,7 +352,12 @@ func _move_player_carrier(s: Sim, c: Ent, mine: Array[Island]) -> void:
 		if c.order.t != "attack":
 			s.order([c], {"t": "attack", "target": s.carrier(1).id})
 		return
-	if c.order.t != "idle" or s.t <= _next_sail:
+	if c.order.t != "idle" or s.t <= _next_sail or not SalvageRules.at_work(s).is_empty() and s.t - c.hurt > 10.0:
+		return
+	var wreck := ShipBrain.next_wreck(s, c) if ship_too and s.t - c.hurt > 20.0 else {}
+	if not wreck.is_empty():
+		_next_sail = s.t + 20.0
+		s.order([c], {"t": "move", "x": wreck.x - 35.0, "z": wreck.z})
 		return
 	_next_sail = s.t + 60.0
 	var front: Island = null

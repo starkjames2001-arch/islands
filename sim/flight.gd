@@ -96,7 +96,7 @@ static func to_deck(s: Sim, u: Ent) -> void:
 	if u.slung != null:
 		var tank := u.slung
 		u.slung = null
-		if c.bay.size() < Rules.BAY:
+		if c.bay.size() < CarrierRules.bay_size(s, u.side):
 			CarrierRules.stow(c, tank)
 			CrewRules.unit_back(s, tank)
 			s.emit("aboard", {"side": u.side, "unit": tank.type})
@@ -295,7 +295,12 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 			u.lock = true
 			u.ph = "park"
 			return
-	var dt := Sim.DT * CrewRules.deck_rate(s, u)
+	var more := RefitRules.has(s, u.side, "tanks", 0.0) > 0.0
+	if more != u.more_air:
+		u.more_air = more
+		u.refresh_spec()
+		d = u.spec
+	var dt := Sim.DT * CrewRules.deck_rate(s, u) * (1.0 + RefitRules.STORES_RATE * RefitRules.has(s, u.side, "stores", 0.0))
 	u.hp = minf(u.hp_max, u.hp + 7.0 * dt)
 	u.air = minf(d.air, u.air + 8.0 * dt)
 	if d.ammo > 0.0:

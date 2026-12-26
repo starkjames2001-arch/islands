@@ -258,6 +258,8 @@ static func _change_owner(s: Sim, one: Island, side: int) -> void:
 	if one.known != null and (side == 0 or old == 0):
 		one.known = side
 	s.version += 1
+	if side == 0:
+		SalvageRules.island_taken(s, one)
 	s.emit("capture", {"island": one.id, "side": side, "old": old, "guns": guns})
 	if not one.prize.is_empty() and not s.sides[side].prizes.has(one.prize.key):
 		s.sides[side].prizes[one.prize.key] = true

@@ -80,7 +80,7 @@ static func _launch_with(s: Sim, u: Ent, o: Dictionary, add: bool) -> void:
 	var c := s.carrier(u.side)
 	if o.t == "board" or o.t == "idle" or o.t == "hold":
 		u.next = []
-		if c.out.has(u) and c.bay.size() < Rules.BAY: # changed our mind: stay inside
+		if c.out.has(u) and c.bay.size() < CarrierRules.bay_size(s, c.side): # changed our mind: stay inside
 			c.out.erase(u)
 			c.bay.append(u)
 		return

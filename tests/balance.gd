@@ -1,6 +1,7 @@
 extends SceneTree
 ## Lets the computer play both sides and prints who wins.
 ## godot --headless --path . --script tests/balance.gd -- <level> <first seed> <count>
+## Level "bare_normal" (easy, hard): the computer in the place of the player does not build the ship.
 ## The seeds are k * 77, like in the browser version. Level "idle" = easy, and the player does nothing.
 
 
@@ -12,7 +13,10 @@ func _init() -> void:
 	var wins := 0
 	for k in range(first, first + count):
 		var idle := level == "idle"
-		var s := Sim.new("easy" if idle else level, k * 77, not idle)
+		var bare := level.begins_with("bare_")
+		var s := Sim.new("easy" if idle else level.trim_prefix("bare_"), k * 77, not idle)
+		if bare:
+			s.brains[1].ship_too = false
 		var began := Time.get_ticks_usec()
 		var steps := 0
 		var most := 0
@@ -25,7 +29,12 @@ func _init() -> void:
 		wins += 1 if win else 0
 		var result := "win " if win else ("loss" if s.over != null else "open")
 		var cost := (Time.get_ticks_usec() - began) / 1000.0 / steps
-		print("%s k %d %s %5.1f min, %.2f ms each step, most units %d, lost %d / %d" % [
-			level, k, result, s.t / 60.0, cost, most, s.sides[0].lost, s.sides[1].lost])
+		var ok := PackedStringArray()
+		for one: Dictionary in s.sides[0].refit.slots.values():
+			if one.state == "ok":
+				ok.append(one.item)
+		var r := s.sides[0].refit
+		print("%s k %d %s %5.1f min, %.2f ms each step, most units %d, lost %d / %d, ship %d / %d, %d places, %d wrecks, %d steel: %s" % [
+			level, k, result, s.t / 60.0, cost, most, s.sides[0].lost, s.sides[1].lost, s.carrier(0).hp, s.carrier(1).hp, ok.size(), r.found, r.steel, " ".join(ok)])
 	print("%s: %d of %d won" % [level, wins, count])
 	quit()

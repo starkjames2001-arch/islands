@@ -39,7 +39,7 @@ static func _repair(s: Sim, u: Ent) -> void:
 ## Back into the carrier.
 static func _step_board(s: Sim, u: Ent) -> void:
 	var c := s.carrier(u.side)
-	if u.dist_to(c) < CarrierRules.DOCK_REACH and not Rules.deck(c.side).doors.is_empty() and c.bay.size() < Rules.BAY:
+	if u.dist_to(c) < CarrierRules.DOCK_REACH and not Rules.deck(c.side).doors.is_empty() and c.bay.size() < CarrierRules.bay_size(s, c.side):
 		CarrierRules.come_in(s, c, u)
 		return
 	if u.dist_to(c) < CarrierRules.DOCK_REACH:
