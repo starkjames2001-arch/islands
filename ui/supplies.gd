@@ -6,11 +6,13 @@ extends Control
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const WIDE := 400.0
+const LOW := {"steel": 8.0, "men": 5.0, "fuel": 8.0} ## less than this is short
+const MUCH := {"steel": 80.0, "men": 60.0, "fuel": 100.0} ## more than this waits for nothing
 const JOB_ICON := {"supply": "barge", "hold": "armour", "port": "load"}
 const GOODS := [
-	["steel", "Steel", "Builds everything: units, buildings and your ship", T.ORANGE_HI],
-	["men", "Manpower", "Recruits who wait, for tanks and planes. The crew are the people who run your ship", T.GOOD],
-	["fuel", "Fuel", "New units and missiles. The large engine, generator and smelter burn it all the time", Color("e8c25a")],
+	["steel", "Steel", T.ORANGE_HI],
+	["men", "Manpower", T.GOOD],
+	["fuel", "Fuel", Color("e8c25a")],
 ]
 
 var ui: Ui
@@ -71,14 +73,14 @@ func _fit() -> void:
 	panel.reset_size()
 
 
-## [kind, words, number, color]. kind: an icon for the head of a good, "" for a line, "isle" for an island (more: its id and its job),
-## "small" for more about that line, "note" for a full sentence.
+## [kind, words, number, color, net rate]. kind: an icon for the head of a good, "" for a line, "isle" for an island (more: its id and its job),
+## "small" for more about that line, "note" for a full sentence, "head" for the line over the numbers.
 func lines() -> Array:
-	var out := []
+	var out := [["head", "%s closes this list" % Keys.label("supplies"), "a minute", T.FAINT]]
 	for g: Array in GOODS:
-		out.append([g[0], g[1], str(int(ui.me().get(g[0]))), g[3]])
-		out.append(["note", g[2], "", T.MUTED])
 		var f := SupplyRules.flow(ui.sim, g[0])
+		out.append([g[0], g[1], str(int(ui.me().get(g[0]))), g[2], _signed(f.net)])
+		out.append(["note"] + advice(g[0], ui.me().get(g[0]), f.net))
 		for one: Dictionary in f["in"]:
 			if one.isle == "":
 				out.append(["", one.name, "+%s" % _num(one.n), T.GOOD])
@@ -92,11 +94,31 @@ func lines() -> Array:
 				out.append(["small", bad, "", T.ORANGE_HI])
 		for one: Dictionary in f.out:
 			out.append(["", one.name, "-%s" % _num(one.n), T.DANGER])
-		if g[0] == "steel" and ui.refit() != null:
-			out.append(["note", "More at once: clear scrap on board, take new islands, stop at wrecks at sea.", "", T.MUTED])
-	out.append(["note", "You have %d units. Each unit needs people. They are lost when it is destroyed." % ui.sim.count(0), "", T.MUTED])
-	out.append(["note", "For each minute. A far island brings less. Click an island to see it.   %s closes this list" % Keys.label("supplies"), "", T.FAINT])
 	return out
+
+
+## One sentence that fits the moment: [words, "", colour]
+func advice(good: String, have: float, net: float) -> Array:
+	var name: String = SupplyRules.NAMES[good]
+	var warn := Color("e8c25a")
+	if have < LOW[good]:
+		for i: Object in ui.sim.islands:
+			if i.owner == 0 and i.res == good and not ui.sim.has_pump(i):
+				return ["%s is short: build a supply depot on %s" % [name, i.name], "", warn]
+		var to := UiNext.best(ui, good)
+		if to != null:
+			return ["%s is short: take %s" % [name, to.name] + (", or build houses" if good == "men" else ""), "", warn]
+		return ["%s is short: wait with new units" % name, "", warn]
+	if net < -0.05:
+		return ["You use more than you get: empty in %s" % RefitRules.about(-have / net * 60.0), "", warn]
+	if have >= MUCH[good]:
+		match good:
+			"steel":
+				return ["More than you use: build on your ship" + (". The engineers wait" if ui.idle_engineers() else ", or more units"), "", T.GOOD]
+			"men":
+				return ["More than you use: build tanks and soldiers", "", T.GOOD]
+		return ["More than you use: build planes" + (" or a large engine" if ui.refit() != null and RefitRules.has(ui.sim, 0, "big_engine") <= 0.0 else " and missiles"), "", T.GOOD]
+	return ["Enough for %d tanks" % int(have / Rules.UNITS.tank[good]), "", T.MUTED]
 
 
 ## What is wrong with the supply of an island, or "".
@@ -133,6 +155,10 @@ static func rate(v: float) -> String:
 	return "+0/min" if absf(v) < 0.05 else "%+.1f/min" % v if absf(v) < 1.0 else "%+d/min" % roundi(v)
 
 
+static func _signed(v: float) -> String:
+	return rate(v).trim_suffix("/min")
+
+
 static func _num(v: float) -> String:
 	return "%d" % roundi(v) if v >= 5.0 or is_equal_approx(v, roundf(v)) else "%.1f" % v
 
@@ -141,7 +167,9 @@ func _row(r: Array) -> Control:
 	if r[0] == "note":
 		var note := K.wrap(r[1], 15, r[3])
 		note.custom_minimum_size.x = T.u(WIDE) - 36.0 # the width first, or the list gets too high
-		return note if r[3] != T.FAINT else K.col(0, [K.gap(6), note])
+		return note
+	if r[0] == "head":
+		return K.row(8, [K.grow(K.label(r[1], 15, r[3])), K.label(r[2], 16, T.MUTED, "cond")])
 	if r[0] == "small":
 		return K.row(8, [K.gap(0, 10), K.label(r[1], 15, r[3])])
 	if r[0] == "isle":
@@ -155,7 +183,7 @@ func _row(r: Array) -> Control:
 		return b
 	if r[0] == "":
 		return K.row(8, [K.gap(0, 10), K.grow(K.label(r[1], 16, T.TEXT)), K.label(r[2], 17, r[3], "num")])
-	return K.col(0, [K.gap(6), K.row(8, [K.icon(r[0], 20, r[3]), K.grow(K.label(r[1], 19, T.TEXT, "title")), K.label(r[2], 21, T.TEXT, "num")])])
+	return K.col(0, [K.gap(6), K.row(8, [K.icon(r[0], 20, r[3]), K.label(r[1], 19, T.TEXT, "title"), K.grow(K.label(r[2], 21, T.TEXT, "num")), K.label(r[4], 21, T.DANGER if r[4].begins_with("-") else T.TEXT, "num")])])
 
 
 ## The island card on the map. The camera goes there.

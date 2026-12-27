@@ -60,25 +60,26 @@ const MARKS := {
 	"flight_store": {"item": "stores", "name": "Flight store", "role": "plane", "good": "Attack planes hit 25% harder. All planes are ready 60% faster, not 25%.", "bad": "It gives no room for more units."},
 	"assembly": {"item": "stores", "name": "Assembly line", "role": "yard", "good": "The hangar builds 35% faster.", "bad": "It does not help the planes."},
 	"plane_tanks": {"item": "tanks", "name": "Plane tanks", "role": "plane", "good": "Planes fly 60% longer, not 30%.", "bad": "They are 20 t heavier.", "more": {"weight": 20.0}},
-	"ship_tanks": {"item": "tanks", "name": "Ship tanks", "role": "yard", "good": "Equipment burns 40% less Fuel.", "bad": "They do not help the planes."},
+	"ship_tanks": {"item": "tanks", "name": "Ship tanks", "role": "yard", "good": "Equipment burns 40% less Fuel, and each unit costs 1 Fuel less.", "bad": "They do not help the planes."},
 }
 const MARKS_MAX := 4 ## for the whole ship
 const MARK := {"steel": 15.0, "men": 3.0, "time": 40.0} ## the first one
 const MARK_MORE := {"steel": 10.0, "men": 5.0} ## each one that the ship has makes the next one dearer: 15, 25, 35, 45 Steel and 3, 8, 13, 18 Manpower
 const MARK_SWAP := {"steel": 10.0, "men": 0.0, "time": 20.0} ## from one upgrade to the other of the same thing
 
-## What the ship becomes with ROLE_AT upgrades of one kind.
+## What the ship becomes with upgrades of one kind: half: with ROLE_HALF of them, text: with ROLE_AT. See role_part().
 const ROLES := {
-	"gun": {"name": "Gun ship", "text": "All weapons of the ship load 25% faster."},
-	"plane": {"name": "Plane ship", "text": "Attack planes hit 50% harder, and planes on the deck are ready in half the time."},
-	"yard": {"name": "Yard ship", "text": "The hangar builds two units at the same time, 40% more in total. Each unit needs 1 Manpower less."},
+	"gun": {"name": "Gun ship", "half": "All weapons of the ship load 12% faster.", "text": "All weapons of the ship load 25% faster."},
+	"plane": {"name": "Plane ship", "half": "Attack planes hit 25% harder, and planes on the deck are ready 50% faster.", "text": "Attack planes hit 50% harder, and planes on the deck are ready in half the time."},
+	"yard": {"name": "Yard ship", "half": "The hangar builds two units at the same time, 20% more in total.", "text": "The hangar builds two units at the same time, 40% more in total. Each unit needs 1 Manpower less."},
 }
-const ROLE_AT := 3
+const ROLE_HALF := 2 ## upgrades for half of the ability
+const ROLE_AT := 3 ## and for all of it
 const ROLE_GUNS := 1.25
 const ROLE_PLANES := 2.0
 const ROLE_HIT := 1.5
 const ROLE_YARD := 1.4 ## both units together
-const ROLE_MEN := 1.0 ## Manpower that a yard ship saves with each unit
+const ROLE_MEN := 1.0 ## Manpower that a yard ship saves with each unit: only with the full role
 
 const NO_ENGINE := 45.0 ## tonnes: the small engines of the ship alone
 const LIFT := {"old_engine": 170.0, "big_engine": 340.0, "tug_engine": 560.0} ## tonnes of equipment that an engine pushes at full speed. Each tonne more: slower
@@ -112,6 +113,7 @@ const MAST := {"": 0.35, "gun_radar": 0.15, "search_radar": 0.6}
 const GUN_RADAR := {"": 0.0, "gun_radar": 0.4, "search_radar": -0.2} ## for the anti-air guns
 const TOP := {"race_engine": 1.2} ## speed of the ship
 const THRIFT := 0.4 ## Fuel that the ship tanks save
+const UNIT_FUEL := 1.0 ## and with each unit that the ship builds
 const ASSEMBLY := 0.35
 const FLIGHT_HIT := 0.25 ## damage of attack planes with the flight store
 const STORES_BAY := 4
@@ -189,10 +191,10 @@ static func trouble(s: Sim, id: String) -> String:
 
 # ---------- upgrades and roles ----------
 
-## The engineers put an upgrade into this thing now: it stands still. While they repair something else first, it works.
+## The engineers put an upgrade into this thing now, or replace it: it stands still. While they repair something else first, it works.
 static func in_work(s: Sim, id: String) -> bool:
 	var r := of(s, 0)
-	return r.mend == "" and not r.queue.is_empty() and r.queue[0].do == "mark" and r.queue[0].slot == id
+	return r.mend == "" and not r.queue.is_empty() and r.queue[0].do in ["mark", "swap"] and r.queue[0].slot == id
 
 
 ## How many upgrades the ship has, with those that wait in the queue.
@@ -206,7 +208,7 @@ static func marks(s: Sim) -> int:
 	return n
 
 
-## {gun, plane, yard: upgrades that count for this role now}. Equipment that is a wreck, switched off or in work does not count.
+## {gun, plane, yard: upgrades that count for this role now}. The same upgrade counts only once. Equipment that is a wreck, switched off or in work does not count.
 static func role_count(s: Sim) -> Dictionary:
 	return _role_count(s, "", "")
 
@@ -217,30 +219,72 @@ static func _role_count(s: Sim, slot: String, mark: String) -> Dictionary:
 	var r := of(s, 0)
 	if r == null:
 		return out
+	var seen := {}
 	for id: String in r.slots:
 		var one: Dictionary = r.slots[id]
 		var has_mark: String = mark if id == slot else one.get("mark", "") if one.state == "ok" and one.on and not in_work(s, id) else ""
-		if has_mark != "":
+		if has_mark != "" and not seen.has(has_mark):
+			seen[has_mark] = true
 			out[MARKS[has_mark].role] += 1
 	return out
 
 
-## The role of the ship: gun | plane | yard, or "".
+## The role of the ship: gun | plane | yard, or "". From ROLE_HALF upgrades on.
 static func role(s: Sim) -> String:
-	return _role_of(role_count(s))
+	return "" if of(s, 0) == null else _role_of(role_count(s), of(s, 0).role)
 
 
-static func _role_of(n: Dictionary) -> String:
-	for key: String in n:
-		if n[key] >= ROLE_AT:
-			return key
-	return ""
+## How much of its ability the role gives: 0, 0.5 or 1.
+static func role_part(s: Sim) -> float:
+	var n := role_count(s)
+	return _part_of(n, role(s))
+
+
+## Most upgrades win. When two roles have the same number, the present one stays, or there is none.
+static func _role_of(n: Dictionary, present: String) -> String:
+	var most: int = n.values().max()
+	var first := n.keys().filter(func(key: String) -> bool: return n[key] == most)
+	if most < ROLE_HALF or first.size() > 1 and present not in first:
+		return ""
+	return present if present in first else first[0]
+
+
+static func _part_of(n: Dictionary, now: String) -> float:
+	return 0.0 if now == "" else 1.0 if n[now] >= ROLE_AT else 0.5
+
+
+## Can the ship not get a full role any more, unless the player changes or removes an upgrade? It counts what the jobs in the queue will leave.
+static func role_hopeless(s: Sim) -> bool:
+	var r := of(s, 0)
+	if r == null:
+		return false
+	var kinds := {} # each upgrade once
+	var used := 0
+	for id: String in r.slots:
+		var mark: String = r.slots[id].mark
+		for job in r.queue:
+			if job.slot == id:
+				mark = job.item if job.do == "mark" else "" if job.do in ["clear", "swap"] else mark
+		if mark != "":
+			kinds[mark] = true
+			used += 1
+	var n := {"gun": 0, "plane": 0, "yard": 0}
+	for mark: String in kinds:
+		n[MARKS[mark].role] += 1
+	return n.values().max() + MARKS_MAX - used < ROLE_AT
 
 
 ## Manpower that the ship of this side needs for a unit of this type.
 static func men_for(s: Object, side: int, type: String) -> float:
 	var r = s.sides[side].get("refit") # the test war of the UI has none
-	return maxf(0.0, Rules.UNITS[type].men - (ROLE_MEN if r != null and r.role == "yard" else 0.0))
+	return maxf(0.0, Rules.UNITS[type].men - (ROLE_MEN if r != null and r.role == "yard" and r.part >= 1.0 else 0.0))
+
+
+## Fuel that the ship of this side needs for a unit of this type. Ship tanks that work save some.
+static func fuel_for(s: Object, side: int, type: String) -> float:
+	var r = s.sides[side].get("refit") # the test war of the UI has none
+	var saves: bool = r != null and r.slots.keys().any(func(id: String) -> bool: return r.slots[id].mark == "ship_tanks" and works(s, id) > 0.0)
+	return maxf(0.0, Rules.UNITS[type].fuel - (UNIT_FUEL if saves else 0.0))
 
 
 ## A number of a thing with its upgrade: weight, power or fuel.
@@ -337,6 +381,8 @@ static func price(do: String, item: String, slot_dict := {}, have := 0) -> Dicti
 			if slot_dict.get("mark", "") != "":
 				return MARK_SWAP.duplicate()
 			return {"men": MARK.men + MARK_MORE.men * have, "steel": MARK.steel + MARK_MORE.steel * have, "time": MARK.time}
+		"swap": # the Steel of the old thing pays a part
+			return {"steel": maxf(0.0, ITEMS[item].steel - scrap(slot_dict)), "men": ITEMS[item].get("men", 0.0), "time": CLEAR.time + ITEMS[item].time}
 		"clear":
 			return {"men": 0.0, "steel": 0.0, "time": CLEAR.time}
 	return {"men": 0.0, "steel": 0.0, "time": OPEN.time}
@@ -357,7 +403,7 @@ static func left(s: Sim, job: Dictionary) -> float:
 
 
 ## "" = the player can order this now. Else a short sentence for the player.
-## do: build (item) | mark (item = a key of MARKS) | repair | clear (rests, a wreck, or a thing that works: some steel comes back) | open
+## do: build (item) | swap (item: the new thing in the place of one that works) | mark (item = a key of MARKS) | repair | clear (rests, a wreck, or a thing that works: some steel comes back) | open
 static func can(s: Sim, slot: String, do: String, item := "") -> String:
 	var no := blocks(s, slot, do, item)
 	return "" if no.is_empty() else no[0] + "."
@@ -388,19 +434,27 @@ static func blocks(s: Sim, slot: String, do: String, item := "") -> PackedString
 				return ["Repair it first" if one.state == "wreck" else "Finish the building work first"]
 			if one.mark == item:
 				return ["It has this upgrade already"]
+			if _has_mark(r, item):
+				return ["The ship has this upgrade already, and each one counts only once"]
 			if one.mark == "" and marks(s) >= MARKS_MAX:
 				return ["The ship can carry only %d upgrades" % MARKS_MAX]
 		"build":
 			if one.state != "empty":
 				return [{"junk": "Clear the scrap first", "locked": "Open the door first", "wreck": "Clear the wreck first", "ok": "Remove the old equipment first"}.get(one.state, "This place is not free")]
-			var d: Dictionary = ITEMS[item]
-			if SLOTS[slot].kind not in d.fits:
-				return ["It does not fit here"]
-			if count(r, item) >= d.max:
-				return ["The ship has it already" if d.max == 1 else "The ship can carry only %d" % d.max]
-			if d.needs != "" and not s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == d.needs):
-				var near := example(s, d.needs)
-				out.append("Needs a %s island%s" % [SupplyRules.NAMES[d.needs], ", for example " + near if near != "" else ""])
+		"swap":
+			if one.state != "ok":
+				return [{"build": "Finish the building work first", "wreck": "Clear the wreck first"}.get(one.state, "There is nothing to replace")]
+			if one.item == item:
+				return ["It stands there already"]
+	if do in ["build", "swap"]:
+		var d: Dictionary = ITEMS[item]
+		if SLOTS[slot].kind not in d.fits:
+			return ["It does not fit here"]
+		if count(r, item) >= d.max:
+			return ["The ship has it already" if d.max == 1 else "The ship can carry only %d" % d.max]
+		if d.needs != "" and not s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == d.needs):
+			var near := example(s, d.needs)
+			out.append("Needs a %s island%s" % [SupplyRules.NAMES[d.needs], ", for example " + near if near != "" else ""])
 	var cost := price(do, item, one, marks(s))
 	for good: String in ["steel", "men"]:
 		var few := short(s, good, cost[good])
@@ -440,9 +494,25 @@ static func has_job(r: ShipRefit, slot: String) -> bool:
 	return r.queue.any(func(job: Dictionary) -> bool: return job.slot == slot)
 
 
-## How many of this kind stand on the ship or are under construction.
+## Is this upgrade on the ship or in the queue?
+static func _has_mark(r: ShipRefit, mark: String) -> bool:
+	return r.slots.values().any(func(one: Dictionary) -> bool: return one.mark == mark) or r.queue.any(func(job: Dictionary) -> bool: return job.do == "mark" and job.item == mark)
+
+
+## What can stand in this place instead of the thing that is there: it fits, and the ship has not too many of it.
+static func swaps(s: Sim, slot: String) -> Array[String]:
+	var out: Array[String] = []
+	var r := of(s, 0)
+	if r.slots[slot].state == "ok":
+		for item: String in ITEMS:
+			if item != r.slots[slot].item and SLOTS[slot].kind in ITEMS[item].fits and count(r, item) < ITEMS[item].max:
+				out.append(item)
+	return out
+
+
+## How many of this kind stand on the ship, are under construction or will replace something.
 static func count(r: ShipRefit, item: String) -> int:
-	var n := 0
+	var n := r.queue.filter(func(job: Dictionary) -> bool: return job.do == "swap" and job.item == item).size()
 	for one: Dictionary in r.slots.values():
 		n += int(one.item == item)
 	return n
@@ -466,8 +536,8 @@ static func order(s: Sim, slot: String, do: String, item := "") -> String:
 		one.item = item
 		one.hp = 0.0
 		one.mark = ""
-	r.queue.append({"slot": slot, "do": do, "item": item if do == "mark" else one.item, "done": 0.0, "time": cost.time, "steel": cost.steel, "men": cost.men})
-	if do == "mark": # when it is the first job, the thing stops at once
+	r.queue.append({"slot": slot, "do": do, "item": item if do in ["mark", "swap"] else one.item, "done": 0.0, "time": cost.time, "steel": cost.steel, "men": cost.men})
+	if do in ["mark", "swap"]: # when it is the first job, the thing stops at once
 		refresh(s)
 	return ""
 
@@ -480,7 +550,7 @@ static func cancel(s: Sim, slot: String) -> void:
 			s.sides[0].steel += floorf(job.steel * (1.0 - job.done))
 			s.sides[0].men += job.get("men", 0.0) # nobody came yet
 			if job.do == "build":
-				r.slots[slot].state = "junk" if job.done > 0.3 else "empty"
+				r.slots[slot].state = "empty"
 				r.slots[slot].item = ""
 			r.queue.erase(job)
 			refresh(s)
@@ -578,7 +648,8 @@ static func refresh(s: Sim) -> void:
 		if one.state == "ok":
 			parts.append({"item": one.item, "mark": one.mark, "k": works(s, id)})
 	var now := role(s)
-	c.ship = _does(parts, stats(s).speed, now)
+	var part := role_part(s)
+	c.ship = _does(parts, stats(s).speed, now, part)
 	r.bay = c.ship.bay
 	var gun: Dictionary = r.slots.bow_gun
 	var key: String = "none" if gun.state != "ok" else gun.mark if gun.mark != "" else gun.item
@@ -589,12 +660,22 @@ static func refresh(s: Sim) -> void:
 	if crew != null:
 		crew.tired = _tired(crew, parts)
 		c.hands = CrewRules.hands(s, crew.posts, crew.tired)
-	if r.role != now:
-		if r.role != "":
-			s.emit("role", {"role": "", "text": "The ship is not a %s now. %s" % [ROLES[r.role].name.to_lower(), "It needs %d upgrades of this kind that work." % ROLE_AT]})
-		if now != "":
-			s.emit("role", {"role": now, "text": "The ship is a %s now. %s" % [ROLES[now].name.to_lower(), ROLES[now].text]})
+	if r.role != now or r.part != part:
+		s.emit("role", {"role": now, "part": part, "less": part < r.part, "text": _role_words(r, now, part)})
 		r.role = now
+		r.part = part
+
+
+## The message when the role changes. r: the role before.
+static func _role_words(r: ShipRefit, now: String, part: float) -> String:
+	if now == "":
+		return "The ship is not a %s now. It needs %d upgrades of this kind that work." % [ROLES[r.role].name.to_lower(), ROLE_HALF]
+	var d: Dictionary = ROLES[now]
+	if part >= 1.0:
+		return "The ship is a %s now. %s" % [d.name.to_lower(), d.text]
+	if r.role == now:
+		return "The ship is only half a %s now. %s" % [d.name.to_lower(), d.half]
+	return "The ship is half a %s now. %s One more upgrade of this kind gives all of it." % [d.name.to_lower(), d.half]
 
 
 static func _tired(crew: ShipCrew, parts: Array) -> bool:
@@ -602,8 +683,8 @@ static func _tired(crew: ShipCrew, parts: Array) -> bool:
 	return alive > BEDS and not parts.any(func(one: Dictionary) -> bool: return one.item == "bunks" and one.k > 0.0)
 
 
-## What the equipment does for the ship: Ent.ship. parts: [{item, mark, k: how well it works}]. load: speed that the weight leaves.
-static func _does(parts: Array, load: float, now: String) -> Dictionary:
+## What the equipment does for the ship: Ent.ship. parts: [{item, mark, k: how well it works}]. load: speed that the weight leaves. now, part: the role.
+static func _does(parts: Array, load: float, now: String, part: float) -> Dictionary:
 	var out := {"engine": load, "radar": 1.0, "repair": 1.0, "guns": 1.0, "flak": 0.0, "gun": 0.0, "planes": 1.0, "hit": 1.0, "build": 1.0, "air": 0, "bay": BAY}
 	var radar := 1.0
 	for one: Dictionary in parts:
@@ -638,10 +719,10 @@ static func _does(parts: Array, load: float, now: String) -> Dictionary:
 					out.air = 2 if one.mark == "plane_tanks" else 1
 	out.flak *= radar
 	if now == "gun":
-		out.guns *= ROLE_GUNS
+		out.guns *= lerpf(1.0, ROLE_GUNS, part)
 	elif now == "plane":
-		out.planes *= ROLE_PLANES
-		out.hit *= ROLE_HIT
+		out.planes *= lerpf(1.0, ROLE_PLANES, part)
+		out.hit *= lerpf(1.0, ROLE_HIT, part)
 	return out
 
 
@@ -722,7 +803,7 @@ static func _share_power(s: Sim, r: ShipRefit, c: Ent) -> void:
 ## and _share_power, and it changes nothing. hp: health of the item. off: it stands there, but it is switched off. mark: its upgrade, "-" = the present one.
 ## {weight, lift, speed: 0 to 1, fuel: each minute, power: all units, sys: {system: units}, gear: units of the equipment that runs, free: units,
 ## stops: places without power, manned, need, fit: see _people, rate: {system: what it does, see CarrierRules.rate},
-## ship: like Ent.ship, role, hands: like Ent.hands}
+## ship: like Ent.ship, role, role_part, hands: like Ent.hands}
 static func after(s: Sim, slot := "", item := "", hp := 100.0, off := false, mark := "-") -> Dictionary:
 	mark = _mark_for(s, slot, item, mark)
 	var c := s.carrier(0)
@@ -790,8 +871,10 @@ static func after(s: Sim, slot := "", item := "", hp := 100.0, off := false, mar
 		if LIFT.has(key):
 			out.lift = maxf(out.lift, LIFT.old_engine * full if stop and not still else LIFT.get(has_mark, LIFT[key]) * k)
 	out.speed = clampf(out.lift / maxf(out.weight, 1.0), SLOWEST, 1.0)
-	out.role = _role_of(_role_count(s, slot, up))
-	out.ship = _does(parts, out.speed, out.role)
+	var n := _role_count(s, slot, up)
+	out.role = _role_of(n, of(s, 0).role)
+	out.role_part = _part_of(n, out.role)
+	out.ship = _does(parts, out.speed, out.role, out.role_part)
 	var crew := s.sides[0].crew
 	out.hands = CrewRules.hands(s, out.posts, _tired(crew, parts)) if crew != null else c.hands
 	out.rate = {}
@@ -896,7 +979,7 @@ static func problem(s: Sim, id: String) -> Dictionary:
 	if not one.on:
 		return _wrong(id, "", "Switched off", lost, "Switch it on", 0, "ship")
 	if in_work(s, id):
-		return _wrong(id, "", "In work", "It stands still", "The engineers put the upgrade in", 0, "ship")
+		return _wrong(id, "", "In work", "It stands still", "The engineers put the upgrade in" if r.queue[0].do == "mark" else "The engineers replace it", 0, "ship")
 	if one.stop == "fuel":
 		return _wrong(id, "", "No Fuel", "It pushes only as much as the old engine" if one.item == "big_engine" else lost, "Wait for a supply boat, or switch something off" if s.islands.any(func(i: Island) -> bool: return i.owner == 0 and i.res == "fuel") else "Take a Fuel island and build a supply depot", 2, "ship")
 	if one.stop == "power":
@@ -961,7 +1044,7 @@ static func site(s: Sim) -> String:
 
 static func takes_steel(s: Sim, id: String) -> bool:
 	var r := of(s, 0)
-	return r.mend == "" and not r.queue.is_empty() and r.queue[0].slot == id and r.queue[0].do in ["build", "repair", "mark"]
+	return r.mend == "" and not r.queue.is_empty() and r.queue[0].slot == id and r.queue[0].do in ["build", "swap", "repair", "mark"]
 
 
 ## Speed of the work at this place: how many people are there, how good they are, and the workshop.
@@ -1004,7 +1087,10 @@ static func _finish(s: Sim, r: ShipRefit, job: Dictionary) -> void:
 		"mark":
 			one.mark = job.item
 			_make_room(s, HELPS.get(one.item, ""))
-		"build", "repair":
+		"build", "repair", "swap":
+			if job.do == "swap":
+				one.item = job.item
+				one.mark = ""
 			one.state = "ok"
 			one.hp = 100.0
 			one.on = true
@@ -1036,7 +1122,7 @@ static func _finish(s: Sim, r: ShipRefit, job: Dictionary) -> void:
 		text = "%s ready. %s %s" % [up.name, up.good, up.bad]
 		if one.stop != "" or not one.manned:
 			text += " " + trouble(s, job.slot)
-	elif job.do in ["build", "repair"]:
+	elif job.do in ["build", "repair", "swap"]:
 		text = _done_words(s, job.slot, was)
 	s.emit("refit", {"slot": job.slot, "do": job.do, "item": job.item, "text": text})
 
@@ -1157,10 +1243,10 @@ static func _lose(s: Sim, id: String) -> void:
 	one.stop = ""
 	var r := of(s, 0)
 	var back := ""
-	for job in r.queue.duplicate(): # somebody took it apart, or an upgrade was on its way
+	for job in r.queue.duplicate(): # somebody took it apart, or something new was on its way
 		if job.slot == id:
-			if job.do == "mark":
-				back = " The work on %s stops: %d Steel and its Manpower come back." % [MARKS[job.item].name.to_lower(), floori(job.steel * (1.0 - job.done))]
+			if job.do in ["mark", "swap"]:
+				back = " The work on the %s stops: %d Steel%s back." % [(MARKS if job.do == "mark" else ITEMS)[job.item].name.to_lower(), floori(job.steel * (1.0 - job.done)), " and its Manpower come" if job.men > 0.0 else " comes"]
 			cancel(s, id)
 	var text := "%s: %s destroyed. %s." % [SLOTS[id].name, ITEMS[item].name.to_lower(), LOST[item]]
 	if item == "magazine" or item == "tanks":

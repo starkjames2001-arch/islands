@@ -276,6 +276,16 @@ func test_swim_goal_line() -> void:
 	t.run(s, 2.0)
 	u.goals.update(u)
 	t.same(u.goals.id, before, "only the first time in a war")
+	s.swim.first = 0
+	s.order([boat], {"t": "hold"})
+	_lose(s, SEA - Vector2(0, 330), [_of(s, "soldier")[0], _of(s, "soldier")[1], _of(s, "soldier")[2]])
+	t.run(s, 2.0)
+	u.swim._known.clear()
+	for raft: Dictionary in s.rafts:
+		if raft.who.size() == 3:
+			s.swim.first = raft.id
+	var words: String = u.swim.goal().get("text", "") # at sea, too far for the boat
+	t.check("2 others are in the water" in words, "three people: " + words)
 	u.swim.free()
 	u.free()
 

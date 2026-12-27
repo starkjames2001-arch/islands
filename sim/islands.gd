@@ -243,7 +243,7 @@ static func _capture(s: Sim, one: Island, tanks: Array, robots: Array) -> void:
 	if one.cap_side != taker:
 		one.cap_side = taker
 		one.cap = 0.0
-	one.cap += speed * IsleRoles.capture_speed(s, one) * Sim.DT
+	one.cap += speed * IsleRoles.capture_speed(one) * Sim.DT
 	if one.cap >= 1.0:
 		_change_owner(s, one, taker)
 

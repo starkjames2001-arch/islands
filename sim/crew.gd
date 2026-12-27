@@ -75,6 +75,7 @@ const HELPER := 0.5 ## a soldier who does the work of an engineer
 
 const CLIMB_IN := 2.5 ## seconds until a pilot or a soldier sits in the unit: the last steps, and up
 const NO_PILOT := 12.0 ## an aircraft waits this long for its pilot. Then it flies without
+const AUTOPILOT := 0.7 ## damage of an aircraft without a pilot
 const RIDERS := 2 ## soldiers for each tank with robots
 const LEADERS := 1 ## a soldier of the crew leads each team on foot
 const RIDERS_WAIT := 12.0 ## the tank waits this long for them
@@ -496,6 +497,11 @@ static func pilot_in(s: Sim, u: Ent) -> bool:
 	return _manned(s, u, NO_PILOT)
 
 
+## This aircraft of the player left without a pilot. The enemy has no crew.
+static func no_pilot(s: Sim, u: Ent) -> bool:
+	return u.side == 0 and u.flies and s.sides[0].crew != null and not _has_people(s.sides[0].crew, u.id)
+
+
 ## Soldiers of the crew who go with this unit: two ride in a tank with robots, one leads a team.
 static func riders(u: Ent) -> int:
 	return RIDERS if u.kit == "robots" else LEADERS if u.type == "soldiers" else 0
@@ -567,7 +573,7 @@ static func _man_units(s: Sim, crew: ShipCrew, c: Ent, free: Dictionary) -> void
 			continue
 		_board(s, _nearest(free.pilot, "deck", 1)[0], u)
 	if short != null:
-		FlightRules.radio(s, 0, "pilot", "Deck: no pilot is free. The %s flies on autopilot." % short.base.low_name, 60.0, true)
+		FlightRules.radio(s, 0, "pilot", "Deck: no pilot is free. The %s flies on autopilot and hits 30%% less hard." % short.base.low_name, 60.0, true)
 	for u in c.out:
 		var n := riders(u)
 		if n > 0 and not _has_people(crew, u.id) and free.soldier.size() >= n + GUARDS:

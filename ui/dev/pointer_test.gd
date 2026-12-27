@@ -75,6 +75,7 @@ func _run() -> void:
 	await press("House")
 	await press("House")
 	check("a second click on the card takes the best place", sim.buildings.size() == n + 1 and last()[2] == null)
+	await _jobs_come_late()
 	await press("Stronghold")
 	check("a click on a job starts the change", cinder.job == "hold" and cinder.job_t > 0.0)
 	await press("Undo")
@@ -207,6 +208,7 @@ func _run() -> void:
 	await click(centre(ui.menu.col.get_child(4)))
 	check("a level starts a war", got.level in ["easy", "normal", "hard"])
 	await _ship_station()
+	await _replace()
 	await _upgrades()
 	await _swim()
 	await _keys()
@@ -219,6 +221,61 @@ func _run() -> void:
 		ui.sync(0.016, view)
 	print("map sync without drawing: %.2f ms" % ((Time.get_ticks_usec() - t0) / 100000.0))
 	print("FAILED: %d" % bad if bad else "all ok")
+
+
+func _seen(words: String) -> bool:
+	return ui.side.box.find_children("*", "", true, false).any(func(c: Node) -> bool: return (c is Button or c is Label) and words in c.text and c.is_visible_in_tree())
+
+
+## The island card: the jobs come with the third island, the best place for a Port, and what to send.
+func _jobs_come_late() -> void:
+	check("with 2 islands no jobs", not _seen("Stronghold") and _seen("Protect its boat"))
+	var salt: Object = sim.island("saltmarsh")
+	salt.job = "hold"
+	ui.open_island("saltmarsh")
+	await tick()
+	check("but always for an island with another job", _seen("Stronghold") and _seen("half goods") and _seen("6 guns"))
+	check("a Stronghold with few guns says so", _seen("worth it with 4 or more"))
+	salt.job = "supply"
+	sim.island("tern").owner = 0
+	sim.island("tern").known = 0
+	sim.put("pump", 0, sim.island("tern"), 4)
+	ui.open_island("tern")
+	ui.side._port_t = -99.0
+	var c := ui.carrier()
+	var home := Vector2(c.x, c.z)
+	c.x = 60.0 # far away: a Port helps
+	c.z = 60.0
+	await tick()
+	var gain: float = ui.side._best_port(sim.island("tern"))
+	check("with 3 islands the jobs are there", _seen("Stronghold") and _seen("for boats"))
+	check("the best place for a Port says its gain: %.1f" % gain, gain >= UiSide.PORT_GAIN and _seen("Best place for your Port: +%d goods a minute" % roundi(gain)))
+	move(centre(ui.side.box.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Stronghold")[0]))
+	await tick()
+	check("the pointer on Stronghold says when it is worth it", _seen("Worth it with 4 guns or more. Now 0"))
+	c.x = home.x
+	c.z = home.y
+	sim.buildings.erase(sim.island("tern").buildings.pop_back())
+	sim.island("tern").owner = -1
+	sim.island("tern").known = -1
+	# what to send
+	ui.open_island("tern")
+	await tick()
+	var send := func() -> Button: return ui.side.box.find_children("*", "Button", true, false)[1]
+	check("advice before the button: " + send.call().text, _seen("1 gun") and send.call().text.begins_with("Send") and send.call().theme_type_variation == "MainButton")
+	ui.open_island("anvil")
+	await tick()
+	check("an island without a scout", _seen("Scout it first") and send.call().theme_type_variation == "")
+	check("? on the map, a number for the others", UiIntel.guns(ui, sim.island("anvil")) == -1 and UiIntel.guns(ui, sim.island("harrow")) == 3)
+	var bay := ui.carrier().bay.duplicate()
+	ui.carrier().bay.clear()
+	ui.open_island("tern")
+	await tick()
+	check("nobody is free: grey, with the reason: " + send.call().text, send.call().disabled and send.call().text.begins_with("No free units: ") and send.call().theme_type_variation == "")
+	ui.carrier().bay = bay
+	ui.open_island("cinder")
+	ui.used["job"] = true # he used it before: it stays
+	await tick()
 
 
 ## The messages: what stays, what joins, and that they are never in the way.
@@ -383,19 +440,22 @@ func _ship_station() -> void:
 	await tick()
 	await click(centre(ui.ship.cards.deck_mount))
 	check("a click on a card opens the place", ui.ship.slot == "deck_mount" and ui.ship.place_ui.rows.size() == 4)
+	check("first what the player can build, then what needs an island", ui.ship.place_ui.rows.map(func(q: UiPlace.Choice) -> String: return q.item) == ["flak", "tubes", "mast", "launcher"])
 	await click(ui.ship.cut.global_position + ui.ship.cut.box("engine").get_center())
 	check("a click on the place in the ship opens it", ui.ship.slot == "engine")
+	ui.ship.key(KEY_RIGHT)
 	ui.ship.key(KEY_RIGHT)
 	check("the keys go to the next place", ui.ship.slot == "aft_star")
 	ui.ship.key(KEY_W)
 	check("and to the other row", ui.ship.slot == "aft_port")
 	await click(centre(ui.ship.cards.deck_mount))
-	await click(centre(ui.ship.place_ui.rows[1].card))
+	await click(centre(ui.ship.place_ui.rows[-1].card))
 	check("a grey choice orders nothing", r.queue.is_empty())
-	move(centre(ui.ship.place_ui.rows[3].card))
+	var mast: UiPlace.Choice = ui.ship.place_ui.rows.filter(func(q: UiPlace.Choice) -> bool: return q.item == "mast")[0]
+	move(centre(mast.card))
 	await tick()
 	check("the totals show how it would be", ui.ship.totals.engine[0].text == "8 of 8" and "Equipment 1" in ui.ship.totals.engine[2].text)
-	await click(centre(ui.ship.place_ui.rows[3].card))
+	await click(centre(mast.card))
 	check("one click orders", r.queue.size() == 1 and r.queue[0].item == "mast" and s.sides[0].steel == 2.0)
 	await click(centre(ui.ship.place_ui.rows[-1].card))
 	check("cancel gives the goods back", r.queue.is_empty() and s.sides[0].steel == had and r.slots.deck_mount.state == "empty")
@@ -469,6 +529,78 @@ func _ship_station() -> void:
 	ui.setup(sim)
 
 
+## Replace a thing in one step, and the three settings of the Power screen.
+func _replace() -> void:
+	var s := war()
+	var r: ShipRefit = s.sides[0].refit
+	ui.mode = "ship"
+	await tick()
+	await click(centre(ui.ship.cards.engine))
+	var place: UiPlace = ui.ship.place_ui
+	check("the old engine offers the large one", place.rows.size() == 1 and place.rows[0].do == "swap" and place.rows[0].item == "big_engine")
+	check("it needs an island: " + place.rows[0].why.text, "Fuel island" in place.rows[0].why.text and place.rows[0].card.off)
+	for i in s.islands:
+		if i.res == "fuel":
+			i.owner = 0
+	s.sides[0].steel = 60.0
+	await tick()
+	check("the price is less by the Steel that comes back", int(place.rows[0].cost.steel.text) == int(RefitRules.price("swap", "big_engine", r.slots.engine).steel))
+	check("what is better: " + place.rows[0].text.text, place.rows[0].text.text == "Pushes 340 t, not 170 t.")
+	await click(centre(place.rows[0].card))
+	check("one click replaces it", r.queue.size() == 1 and r.queue[0].do == "swap" and r.queue[0].item == "big_engine")
+	check("the panel names the new thing", place.get_child(0).find_children("*", "Label", true, false)[0].text == "Large engine")
+	RefitRules.cancel(s, "engine")
+	r.slots.fore_star = one("ok", "stores")
+	RefitRules.refresh(s)
+	ui.ship.open("fore_star")
+	await tick()
+	place.pick(place.rows.find_custom(func(q: UiPlace.Choice) -> bool: return q.do == "list"))
+	await tick()
+	check("Replace opens the list", place.listing and place.rows.size() > 3 and place.rows[0].do == "swap" and place.rows[-1].do == "back")
+	check("Esc goes back to the thing", ui.back() and not place.listing and place.rows[0].do == "mark" and ui.mode == "ship")
+	r.slots.fore_star = one("empty", "")
+	r.slots.aft_port = one("ok", "workshop")
+	RefitRules.refresh(s)
+	ui.ship.open("fore_star")
+	await tick()
+	var said := place.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check("what is on board stands in one line", "Already on board: Workshop" in said and place.rows.all(func(q: UiPlace.Choice) -> bool: return q.item != "workshop"))
+	# power
+	var c := s.carrier(0)
+	ui.mode = "engine"
+	for id: String in UiEngine.PRESETS:
+		await tick()
+		var to := ui.engine.preset(id)
+		move(centre(ui.engine.sets[id]))
+		await tick()
+		check("the preview shows it: " + id, ui.engine.cols.guns.bar.then == to.guns and ui.engine.cols.engine.bar.then == to.engine)
+		await click(centre(ui.engine.sets[id]))
+		var now := {}
+		for k: String in c.sys:
+			now[k] = int(c.sys[k].power)
+		check("%s sets all cells: %s" % [id, now], now.engine == to.engine and now.guns == to.guns and now.radar == to.radar and now.repair == to.repair)
+		await tick()
+		check("and it is marked", ui.engine.sets[id].selected)
+	check("no power is lost", ui.engine.preset("fight").values().reduce(func(a: int, b: int) -> int: return a + b) <= c.power_max)
+	for k: String in c.sys:
+		c.sys[k].power = 1
+	RefitRules.refresh(s)
+	move(Vector2(5, 400))
+	await tick()
+	check("free power is said: " + ui.engine.free.text, "free: click a system" in ui.engine.free.text and ui.engine.cols.guns.bar.spare > 0)
+	for text: int in [100, 110, 120, 140]:
+		UiTheme.k = text / 100.0
+		ui._build()
+		ui.setup(s)
+		ui.mode = "engine"
+		await tick()
+		check("%d: the power panel is not under the strip" % text, not ui.engine.panel.get_global_rect().intersects(ui.strip.panel.get_global_rect()))
+	UiTheme.k = 1.0
+	ui._build()
+	ui.setup(sim)
+	await tick()
+
+
 ## Upgrades, the role of the ship, the posts and another job, on the real rules.
 func _upgrades() -> void:
 	var s := war()
@@ -483,7 +615,7 @@ func _upgrades() -> void:
 	ui.ship.open("star_room")
 	await tick()
 	var place: UiPlace = ui.ship.place_ui
-	check("two upgrades, switch off and remove", place.rows.size() == 4 and place.rows[0].mark == "shell_shop" and place.have == null)
+	check("two upgrades, switch off and remove, nothing else fits", place.rows.size() == 4 and place.rows[0].mark == "shell_shop" and place.have == null)
 	await click(centre(place.rows[0].card))
 	check("a click orders the upgrade", r.queue.size() == 1 and r.queue[0].do == "mark" and s.sides[0].steel == 85.0)
 	check("a lamp shows that it comes", ui.ship.lamps[0].how == "work")
@@ -505,7 +637,7 @@ func _upgrades() -> void:
 	r.slots.engine.mark = "race_engine"
 	ui.ship.open("bow_gun")
 	await tick()
-	check("the card says what it makes: " + place.rows[0].makes.text, "Gun ship 3 of 3" in place.rows[0].makes.text)
+	check("the card says what it makes: " + place.rows[0].makes.text, "Gun ship 3 of 3: full role" in place.rows[0].makes.text)
 	s.events.clear()
 	r.slots.bow_gun.mark = "twin_gun"
 	RefitRules.refresh(s)
@@ -514,8 +646,8 @@ func _upgrades() -> void:
 	await tick()
 	check("the message about the role", ui.toasts.said.keys().any(func(w: String) -> bool: return "gun ship now" in w))
 	check("the badge: " + ui.ship.role.text, ui.ship.role.text.begins_with("GUN SHIP"))
-	check("Remove says what is lost: " + place.rows[-1].back(ui), "Twin barrel" in place.rows[-1].back(ui) and "not a gun ship" in place.rows[-1].back(ui))
-	check("the cost of the work: " + UiPlace.during(ui, "engine"), "speed" in UiPlace.during(ui, "engine") and "(about " in UiPlace.during(ui, "engine"))
+	check("Replace says what is lost: " + place.rows[-1].card.tooltip_text, place.rows[-1].do == "swap" and "Twin barrel" in place.rows[-1].card.tooltip_text and "half a gun ship" in place.rows[-1].card.tooltip_text)
+	check("the cost of the work: " + UiPlace.during(ui, "engine"), "speed" in UiPlace.during(ui, "engine"))
 	r.slots.roof_mount.on = false
 	check("a thing that is off costs nothing", UiPlace.during(ui, "roof_mount") == "")
 	r.slots.roof_mount.on = true
@@ -610,7 +742,7 @@ func _upgrades_fit(text: int) -> void:
 		var second: Control = place.rows[0].card if place.have and place.have.card.get_index() < place.rows[0].card.get_index() else place.rows[1].card if not place.have else place.have.card
 		if text <= 100 or id in ["star_room", "engine", "bow_gun"]:
 			check("%d %s: the second upgrade begins on the screen %d %d" % [text, id, second.get_global_rect().position.y, view_.end.y], second.get_global_rect().position.y + T_ROW < view_.end.y)
-		if text <= 100 and id != "fore_port":
+		if text <= 100:
 			check("%d %s: both upgrades fit without scrolling, %d of %d" % [text, id, second.get_global_rect().end.y, view_.end.y], view_.grow(1.0).encloses(second.get_global_rect()))
 		for i in place.rows.size():
 			place.step(1)

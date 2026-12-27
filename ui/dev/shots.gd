@@ -135,6 +135,7 @@ func _jobs() -> void:
 	var salt: Object = sim.island("saltmarsh")
 	var harrow: Object = sim.island("harrow")
 	var had := sim.buildings.duplicate()
+	ui.used["job"] = true # else the jobs come with the third island
 	ui.open_island("saltmarsh")
 	ui.side._tip = func(): return ui.side._job_words(salt, "port")
 	ui.refresh()
@@ -166,6 +167,31 @@ func _jobs() -> void:
 	await shot("map_jobs_change")
 	ui.open_island("harrow")
 	await shot("map_jobs_enemy")
+	# nobody is free: grey, with the reason
+	var bay := c.bay.duplicate()
+	c.bay.clear()
+	ui.open_island("harrow")
+	await shot("map_send_none")
+	c.bay = bay
+	ui.open_island("skerry")
+	await shot("map_send_unseen")
+	# the best place for a Port, far from the ship
+	salt.job = "supply"
+	var tern: Object = sim.island("tern")
+	var was: Array = [tern.owner, tern.known]
+	tern.owner = 0
+	tern.known = 0
+	sim.put("pump", 0, tern, 3)
+	c.px = 60.0; c.x = 60.0; c.pz = 60.0; c.z = 60.0
+	ui.goals.now = ui.goals._at("six")
+	ui.side._port_t = -99.0
+	ui.open_island("tern")
+	await shot("map_jobs_best")
+	ui.goals.now = ui.goals._at("foundry")
+	c.px = home.x; c.x = home.x; c.pz = home.y; c.z = home.y
+	sim.buildings.erase(tern.buildings.pop_back())
+	tern.owner = was[0]
+	tern.known = was[1]
 	for b in sim.buildings.filter(func(q: Ent) -> bool: return not had.has(q)):
 		sim.buildings.erase(b)
 		cinder.buildings.erase(b)
@@ -268,6 +294,36 @@ func _ship() -> void:
 	ui.ship.place_ui.step(1)
 	await shot("ship_free")
 	ui.ship.place_ui.leave_list()
+	# the old engine is too weak: what can stand there in its place
+	r.slots.hull = one("ok", "plates")
+	r.slots.fore_star = one("ok", "tanks")
+	r.slots.aft_port = one("ok", "stores")
+	RefitRules.refresh(s)
+	ui.ship.open("engine")
+	await shot("ship_replace_island")
+	s.island("cinder").owner = 0
+	s.sides[0].steel = 60.0
+	await shot("ship_replace")
+	r.slots.engine.hp = 40.0
+	RefitRules.refresh(s)
+	await shot("ship_engine_hurt")
+	r.slots.engine.hp = 100.0
+	RefitRules.refresh(s)
+	ui.ship.open("bow_gun")
+	await shot("ship_replace_gun")
+	ui.ship.open("aft_port")
+	await shot("ship_place")
+	ui.ship.place_ui.pick(ui.ship.place_ui.rows.find_custom(func(c: UiPlace.Choice) -> bool: return c.do == "list"))
+	await shot("ship_replace_bay")
+	ui.ship.place_ui.leave_list()
+	ui.ship.open("engine")
+	ui.ship.place_ui.pick(0)
+	ui.refresh()
+	await shot("ship_replace_work")
+	r.queue.clear()
+	r.slots.hull = one("empty", "")
+	r.slots.fore_star = one("empty", "")
+	r.slots.aft_port = one("empty", "")
 	# work, and a queue
 	s.sides[0].steel = 90.0
 	r.slots.port_room = one("empty", "")
@@ -320,6 +376,20 @@ func _ship() -> void:
 	for m in ["engine", "hangar", "crew", "weapons"]:
 		ui.mode = m
 		await shot("ship_" + m)
+	ui.mode = "engine" # free power, and the pointer on Fight
+	s.carrier(0).sys.engine.power = 1
+	s.carrier(0).sys.guns.power = 1
+	r.slots.star_room.on = false
+	RefitRules.refresh(s)
+	await shot("ship_engine_free")
+	ui.engine.sets.fight.hot = true
+	ui.refresh()
+	await shot("ship_engine_fight")
+	ui.engine.sets.fight.hot = false
+	ui.engine.use("sail")
+	await shot("ship_engine_sail")
+	r.slots.star_room.on = true
+	RefitRules.refresh(s)
 	if "wrecks" in s and ui.wrecks().is_empty():
 		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 420.0, "z": 610.0, "steel": 18.0, "found": 0.4, "known": true}])
 	ui.mode = "helm"
@@ -372,6 +442,14 @@ func _marks(s: Sim) -> void:
 	await shot("ship_mark_two")
 	ui.ship.roles.open()
 	await shot("ship_roles")
+	r.slots.fore_port.mark = "flight_store"
+	r.slots.bow_mount.mark = "search_radar"
+	RefitRules.refresh(s)
+	ui.ship.roles.hide()
+	await shot("ship_hopeless")
+	r.slots.fore_port.mark = ""
+	r.slots.bow_mount.mark = ""
+	RefitRules.refresh(s)
 	ui.ship.roles.hide()
 	# in work: a hidden lamp
 	RefitRules.order(s, "bow_gun", "mark", "twin_gun")

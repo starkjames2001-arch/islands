@@ -6,8 +6,8 @@ extends Control
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const AMBER := Color("e8c25a")
-## The cards over and under the ship, from the stern to the bow. The keys move in the same two rows.
-const ROWS := [["roof_mount", "port_room", "aft_port", "fore_port", "deck_mount", "bow_gun"], ["star_room", "engine", "aft_star", "fore_star", "hull", "bow_mount"]]
+## The cards over and under the ship, from the stern to the bow. The keys move in the same two rows. Left things are over the right ones.
+const ROWS := [["port_room", "roof_mount", "aft_port", "fore_port", "deck_mount", "bow_gun"], ["engine", "star_room", "aft_star", "fore_star", "hull", "bow_mount"]]
 const TOTALS := [["weight", "Weight"], ["engine", "Power"], ["crew", "People"], ["fuel", "Fuel used"]]
 const TROUBLES := 2 ## so many problems have a line at the right. The others are only counted
 
@@ -20,8 +20,8 @@ var place_ui: UiPlace
 var totals := {} ## key -> [Label, UiBar or null, Label with the words under it]
 var lamps: Array[UiPlace.Lamp] = [] ## one for each upgrade that the ship can carry
 var badge: UiCard
-var role: Label ## what the ship is, or how far it is
-var used: Label
+var role: Label ## what the ship is
+var gives: Label ## what that does, or how to get it
 var roles: Roles ## what the roles do. A click on the badge opens it
 var wrong: VBoxContainer ## the worst problems of the ship. A click opens the place or the station that helps
 var _wrong := "-"
@@ -99,18 +99,17 @@ func _badge() -> Control:
 	for i in RefitRules.MARKS_MAX:
 		lamps.append(UiPlace.Lamp.make("", "free", 22))
 		h.add_child(lamps[-1])
-	role = K.grow(K.label("", 18, T.TEXT, "bold"))
-	role.clip_text = true
-	role.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	used = K.label("", 16, T.MUTED)
+	role = K.label("", 18, T.TEXT, "bold")
+	gives = K.label("", 16, T.MUTED)
+	for l: Label in [role, gives]:
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	h.add_child(K.gap(0, 4))
-	h.add_child(role)
-	h.add_child(used)
+	h.add_child(K.grow(K.col(-4, [role, gives])))
 	h.add_child(K.label("Roles", 17, T.TEAL, "bold"))
 	badge = UiCard.make(h, func() -> void:
 		ui.sound.emit("click")
 		roles.open(), Vector2(8, 3))
-	badge.tooltip_text = "Upgrades that the ship has. Click: what the three roles do"
 	return badge
 
 
@@ -126,29 +125,29 @@ func _role() -> void:
 				lamps[i].put(want, "on" if there else "work")
 				lamps[i].tooltip_text = "%s: %s%s" % [UiPlace.title(id), d.name, "" if there else ", in work"]
 				i += 1
-	K.put(used, "%d of %d" % [i, lamps.size()])
 	for q in range(i, lamps.size()):
 		lamps[q].put("", "free")
 		lamps[q].tooltip_text = "Free: one more upgrade"
 	var words := role_words(ui)
 	K.put(role, words[0])
-	K.tint(role, words[1])
+	K.put(gives, words[1])
+	K.tint(role, words[2])
+	badge.tooltip_text = "%s\n%s\nClick: what the three roles do" % [words[0], words[1]]
 
 
-## [words, colour] for the role of the ship. Only upgrades that work count.
+## [what the ship is, what that does or how to get it, colour]. Only upgrades that work count.
 static func role_words(u: Ui) -> Array:
 	var now := RefitRules.role(u.sim)
-	if now != "":
-		return ["%s. %s" % [RefitRules.ROLES[now].name.to_upper(), RefitRules.ROLES[now].text], UiPlace.ROLE_COLOR[now]]
-	var n := RefitRules.role_count(u.sim)
-	var at := RefitRules.ROLE_AT
-	var names: PackedStringArray = []
-	for key: String in n:
-		if n[key] == at - 1:
-			names.append(RefitRules.ROLES[key].name)
-	if names.is_empty():
-		return ["No role yet: %d upgrades of one colour" % at, T.TEXT]
-	return ["%d of %d for %s" % [at - 1, at, " and for ".join(names)], T.TEXT]
+	var part := RefitRules.role_part(u.sim)
+	var hopeless := "No full role possible: change one upgrade for %d Steel" % RefitRules.MARK_SWAP.steel if RefitRules.role_hopeless(u.sim) else ""
+	if now == "" or part <= 0.0:
+		return ["No role yet", hopeless if hopeless != "" else "%d upgrades of one colour make half a role, %d a full one" % [UiPlace.HALF, RefitRules.ROLE_AT], T.TEXT]
+	var d: Dictionary = RefitRules.ROLES[now]
+	if part >= 1.0:
+		return [d.name.to_upper(), d.text, UiPlace.ROLE_COLOR[now]]
+	if hopeless != "":
+		return ["HALF A %s" % d.name.to_upper(), hopeless, UiPlace.ROLE_COLOR[now]]
+	return ["HALF A %s. %d more for the full role" % [d.name.to_upper(), RefitRules.ROLE_AT - UiPlace.HALF], d.half, UiPlace.ROLE_COLOR[now]]
 
 
 func _total(key: String, name: String) -> Control:
@@ -242,13 +241,13 @@ func _sums() -> void:
 	var l := place_ui.look()
 	var b := RefitRules.after(s, slot, l.item, l.hp, l.off, l.mark) if not l.is_empty() else a
 	var over: bool = b.weight > b.lift
-	_total_is("weight", "%d of %d t" % [b.weight, b.lift], b.weight / maxf(1.0, b.lift), AMBER if over else T.GOOD, RefitRules.weight_words(s, b), a.weight != b.weight or a.lift != b.lift, over)
-	var used: int = b.power - b.free
+	_total_is("weight", "%d of %d t" % [b.weight, b.lift], b.weight / maxf(1.0, b.lift), AMBER if over else T.GOOD, _weight_words(s, b, l), a.weight != b.weight or a.lift != b.lift, over)
+	var in_use: int = b.power - b.free
 	var who: PackedStringArray = []
 	for key in UiEngine.KEYS:
 		who.append("%s %d" % [Rules.SYSTEMS[key].name, b.sys[key]])
 	who.append("Equipment %d" % b.gear)
-	_total_is("engine", "%d of %d" % [used, b.power], float(used) / maxf(1.0, b.power), T.ORANGE, ", ".join(who), a.sys != b.sys or a.gear != b.gear or a.power != b.power, false)
+	_total_is("engine", "%d of %d" % [in_use, b.power], float(in_use) / maxf(1.0, b.power), T.ORANGE, ", ".join(who), a.sys != b.sys or a.gear != b.gear or a.power != b.power, false)
 	var free: PackedStringArray = []
 	var few := 0
 	var sum := 0
@@ -257,7 +256,7 @@ func _sums() -> void:
 		few += maxi(0, b.need[job] - UiPlace.posts(ui, b, job))
 	for job: String in ["engineer", "gunner", "deck"]:
 		free.append(UiPlace.crew_words({job: UiPlace.spare(ui, b, job)}))
-	_total_is("crew", "%d of %d posts" % [sum - few, sum] if sum > 0 else "No posts yet", 0.0, T.GOOD, "Free: " + ", ".join(free), a.need != b.need or a.posts.size() != b.posts.size(), few > 0)
+	_total_is("crew", "%d of %d jobs" % [sum - few, sum] if sum > 0 else "No jobs yet", 0.0, T.GOOD, "Free: " + ", ".join(free), a.need != b.need or a.posts.size() != b.posts.size(), few > 0)
 	var burns: PackedStringArray = []
 	var saves := false
 	for id: String in RefitRules.SLOTS:
@@ -274,6 +273,17 @@ func _sums() -> void:
 	if saves and burns.size():
 		burns.append("less with ship tanks")
 	_total_is("fuel", "%s a minute" % K.num(snappedf(b.fuel, 0.1)), 0.0, T.GOOD, ", ".join(burns) if burns.size() else "Nothing burns Fuel", absf(a.fuel - b.fuel) > 0.01, false)
+
+
+## l: the choice under the pointer. A damaged engine pushes less: it is said, or nobody knows where the limit comes from.
+func _weight_words(s: Sim, now: Dictionary, l: Dictionary) -> String:
+	var one: Dictionary = ui.refit().slots.engine
+	var hurt: bool = one.state == "ok" and one.on and one.stop == "" and one.hp < 99.0 and (slot != "engine" or l.is_empty() or l.hp < 99.0 and not l.off)
+	if not hurt:
+		return RefitRules.weight_words(s, now)
+	if now.weight <= now.lift:
+		return "%d t free (engine damaged)" % floori(now.lift - now.weight)
+	return "%d t too heavy (engine damaged): %d of %d kn" % [ceili(now.weight - now.lift), RefitRules.number(s, "engine", now.rate.engine), RefitRules.number(s, "engine", now.rate.engine / now.speed)]
 
 
 func _total_is(key: String, words: String, k: float, color: Color, under: String, changed: bool, bad: bool) -> void:
@@ -346,7 +356,7 @@ func _chip(j: Dictionary, i: int) -> Control:
 	c.size_flags_horizontal = SIZE_EXPAND_FILL
 	c.custom_minimum_size.y = T.u(46)
 	c.size_flags_vertical = SIZE_SHRINK_CENTER
-	c.tooltip_text = "%s: %s" % [UiPlace.title(j.slot), {"mark": "upgrade", "build": "build", "repair": "repair", "clear": "clear", "open": "open the door"}[j.do]]
+	c.tooltip_text = "%s: %s" % [UiPlace.title(j.slot), {"mark": "upgrade", "swap": "replace", "build": "build", "repair": "repair", "clear": "clear", "open": "open the door"}[j.do]]
 	if i == 0:
 		c.set_meta("bar", under)
 	return c
@@ -393,15 +403,17 @@ func back() -> bool:
 	if roles.visible:
 		roles.hide()
 		return true
-	if place_ui.focus < 0:
+	if place_ui.focus < 0 and not place_ui.listing:
 		return false
 	place_ui.leave_list()
+	refresh()
 	return true
 
 
 ## The three roles: what each one gives, and the upgrades that count for it. Under the badge, a click anywhere closes it.
 class Roles:
 	extends Control
+	const GOOD_IF := {"gun": "Good if you fight with the ship", "plane": "Good if you attack islands from the air", "yard": "Good if you win with many units"}
 	var own: UiShip
 	var box: PanelContainer
 	var _key := ""
@@ -437,7 +449,7 @@ class Roles:
 		var most := RefitRules.ROLE_AT
 		var x := K.icon("close", 14, T.MUTED)
 		var col := K.col(8, [K.row(8, [K.grow(K.label("The three roles", 20, T.TEXT, "title")), x]),
-			K.wrap("The ship carries only %d upgrades, and a role needs %d of one colour. So it can have only one role: choose early." % [RefitRules.MARKS_MAX, most], 16, T.TEXT)])
+			K.wrap("The ship carries only %d upgrades: choose one colour." % RefitRules.MARKS_MAX, 16, T.TEXT)])
 		for role: String in RefitRules.ROLES:
 			var c: Color = UiPlace.ROLE_COLOR[role]
 			var d: Dictionary = RefitRules.ROLES[role]
@@ -453,13 +465,16 @@ class Roles:
 				n += there.count(b)
 				var l := K.label("%s (%s)" % [RefitRules.MARKS[b].name, RefitRules.ITEMS[RefitRules.MARKS[b].item].name.to_lower()], 16, T.TEXT if has else T.MUTED)
 				all.add_child(K.row(4, [K.icon("check", 13, T.TEAL), l]) if has else l)
-			var gives := K.wrap(d.text, 16, T.TEXT, "medium")
-			gives.add_theme_constant_override("line_spacing", -2)
+			var gives := K.col(-2)
+			for step: Array in [[UiPlace.HALF, d.half], [most, d.text]]:
+				var l := K.wrap("%d: %s" % step, 16, T.TEXT if n >= step[0] else T.MUTED, "medium")
+				l.add_theme_constant_override("line_spacing", -3)
+				gives.add_child(l)
 			var lamp := UiPlace.Lamp.make(role, "on", 26)
 			lamp.mouse_filter = MOUSE_FILTER_IGNORE
 			lamp.size_flags_vertical = SIZE_SHRINK_BEGIN
 			col.add_child(K.line())
-			col.add_child(K.row(12, [lamp, K.grow(K.col(1, [K.row(8, [K.grow(K.label(d.name, 18, c, "bold")), K.label("%d of %d" % [mini(n, most), most], 17, T.TEXT if n else T.MUTED, "num")]), gives, all]))]))
+			col.add_child(K.row(12, [lamp, K.grow(K.col(1, [K.row(8, [K.label(d.name, 18, c, "bold"), K.grow(K.label(GOOD_IF[role], 16, T.TEXT)), K.label("%d of %d" % [mini(n, most), most], 17, T.TEXT if n else T.MUTED, "num")]), gives, all]))]))
 		box.add_child(col)
 		_put.call_deferred()
 
@@ -467,7 +482,7 @@ class Roles:
 	func _put() -> void:
 		var at := own.badge.get_global_rect()
 		box.position = Vector2(at.position.x, at.end.y + 6.0).round()
-		box.custom_minimum_size.x = at.size.x
+		box.custom_minimum_size.x = at.size.x if T.k <= 1.2 else own.right.get_global_rect().end.x - at.position.x # large words need the whole screen
 		box.reset_size()
 		await get_tree().process_frame
 		box.reset_size()
@@ -482,7 +497,7 @@ static func state(ui: Ui, id: String) -> Array:
 	var one: Dictionary = r.slots[id]
 	var j := UiPlace.job(r, id)
 	var icon: String = one.item if one.item != "" else UiPlace.STATE_ICON.get(one.state, "free")
-	if not j.is_empty() and (j.do != "mark" or r.queue[0] == j and r.mend == ""): # an upgrade that waits changes nothing yet
+	if not j.is_empty() and (j.do not in ["mark", "swap"] or r.queue[0] == j and r.mend == ""): # an upgrade or a new thing that waits changes nothing yet
 		var first := r.queue[0] == j
 		return [icon, "%d%%" % int(j.done * 100.0) if first or j.done > 0.0 else "Waits", T.TEAL if first else T.MUTED, j.done, -1.0]
 	match one.state:
@@ -687,7 +702,7 @@ class Cut:
 		return p
 
 	## The box of a place in the picture. Two places on both sides of the ship would cover each other from the side:
-	## the left one stands behind and higher, or next to the other one.
+	## the left bays stand behind and higher, and the left room is at the left of the other one, like their names say.
 	func box(id: String) -> Rect2:
 		var b: Array = ShipSlots.AT[id].box
 		var x0: float = b[0] - b[3] / 2.0
@@ -695,7 +710,7 @@ class Cut:
 		match RefitRules.SLOTS[id].kind:
 			"room":
 				var m := (x0 + x1) / 2.0
-				return _r(m + 0.2, b[1] + 0.1, x1, b[1] + 2.7) if b[2] < 0 else _r(x0, b[1] + 0.1, m - 0.2, b[1] + 2.7)
+				return _r(x0, b[1] + 0.1, m - 0.2, b[1] + 2.7) if b[2] < 0 else _r(m + 0.2, b[1] + 0.1, x1, b[1] + 2.7)
 			"bay":
 				return _r(x0, 12.45, x1, 15.0) if b[2] < 0 else _r(x0, 9.6, x1, 12.15)
 			"engine":
@@ -849,21 +864,23 @@ class Cut:
 				draw_rect(Rect2(b.position, Vector2(5, b.size.y)), UiPlace.ROLE_COLOR[RefitRules.MARKS[one.mark].role])
 			if s[4] >= 0.0 and s[4] < 0.99 and one.state == "ok":
 				UiDraw.bar(self, Rect2(b.position.x + 2, b.end.y - 4, b.size.x - 4, 3), s[4], UiKit.hp_color(s[4]))
+		if not on and not hot:
+			return
 		# the line to its card
 		var card: Control = own.cards[id]
 		var up: bool = id in ROWS[0]
 		var end := Vector2(card.position.x + card.size.x / 2.0, card.position.y + (card.size.y if up else 0.0))
 		var from := Vector2(b.position.x + 8.0 if id == "fore_port" else clampf(end.x, b.position.x + 5.0, b.end.x - 5.0), b.position.y if up else b.end.y)
 		var way := PackedVector2Array([from])
-		if id == "port_room" or id == "deck_mount": # out at the side, other things are over it
-			from = Vector2(b.end.x, b.get_center().y)
+		if id in ["port_room", "star_room", "deck_mount"]: # out at the side, other things are over it
+			from = Vector2(b.position.x if id == "port_room" else b.end.x, b.get_center().y)
 			way = PackedVector2Array([from, Vector2(end.x, from.y)])
 		elif absf(from.x - end.x) > 1.0:
 			var y := end.y + (10.0 if up else -10.0)
 			way.append_array([Vector2(from.x, y), Vector2(end.x, y)])
 		way.append(end)
-		draw_polyline(way, Color(0, 0, 0, 0.5), 4.0 if on or hot else 3.0)
-		draw_polyline(way, c if on or hot else Color(c, 0.6), 2.0 if on or hot else 1.2)
+		draw_polyline(way, Color(0, 0, 0, 0.5), 4.0)
+		draw_polyline(way, c, 2.0)
 		draw_circle(way[0], 3.0, c, true, -1, true)
 
 	## The hull shows its plates along the water.

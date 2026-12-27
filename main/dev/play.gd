@@ -422,6 +422,7 @@ func _feel() -> void:
 	g.ui.goals.update(g.ui)
 	if g.ui.goals.id != "sail" and g.ui.goals.id != "helm": # late in the war: any goal with an island
 		g.ui.goals.steps = [{"id": "test", "text": "", "why": "", "isle": "foundry", "done": func(_u: Ui) -> bool: return false}]
+		g.sim.notes.erase("next") # no goal that comes back takes its place
 		g.ui.goals.reset()
 	await tap(KEY_1)
 	await settle("helm")

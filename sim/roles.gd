@@ -87,8 +87,9 @@ static func damage(s: Sim, e: Ent) -> float:
 	return TOUGH if at.job == "hold" and active(s, at) == "hold" and e.side == at.owner else 1.0
 
 
-static func capture_speed(s: Sim, at: Island) -> float:
-	return SLOW if at.owner >= 0 and at.job == "hold" and active(s, at) == "hold" else 1.0
+## Also without its depot: else one bomb on the depot makes the capture two times as fast.
+static func capture_speed(at: Island) -> float:
+	return SLOW if at.owner >= 0 and at.job == "hold" and at.job_t <= 0.0 else 1.0
 
 
 ## The start of a war, and an old save: no gun of the enemy is silent.
@@ -144,6 +145,10 @@ static func can_undo(at: Object) -> bool:
 static func undo(s: Object, side: int, at: Object) -> String:
 	if at.owner != side or not can_undo(at):
 		return "It is too late to take this back."
+	if at.job_was == "port":
+		for one: Object in s.islands:
+			if one != at and one.owner == side and one.job == "port":
+				return "%s is your Port now. Give it another job first." % one.name
 	s.sides[side].steel += PRICE[at.job]
 	at.job = at.job_was
 	at.job_was = ""
