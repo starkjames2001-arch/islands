@@ -57,14 +57,19 @@ static func _fresh(g: UiGoals, id: String, t: float) -> bool:
 static func _guns(u: Ui) -> Dictionary:
 	var best: Island = null
 	for i: Island in u.sim.islands:
-		if i.owner == 0 and i.job != "port" and _count(i, "tower") < GUNS and u.sim.why_no_build(0, i, "tower") == "" and (best == null or i.x > best.x):
+		if i.owner == 0 and i.job != "port" and _missing(u, i) > 0 and u.sim.why_no_build(0, i, "tower") == "" and (best == null or i.x > best.x):
 			best = i
 	if best == null:
 		return {}
-	var n := GUNS - _count(best, "tower")
+	var n := _missing(u, best)
 	var what := "a gun tower" if n == 1 else "%d gun towers" % n
 	return {"id": "guns_" + best.id, "isle": best.id, "do": "tower", "text": "Build %s on %s, on the map (key {to_map})" % [what, best.name], "map": "Click %s and build %s" % [best.name, what],
 		"why": "You have %d Steel. A gun tower takes %d and needs no people" % [u.me().steel, Rules.BUILDINGS.tower.steel]}
+
+
+## Gun towers that still have work there. Anti-air guns count for the limit of the island too.
+static func _missing(u: Ui, i: Island) -> int:
+	return mini(GUNS - _count(i, "tower"), IsleRoles.limit(u.sim, i) - IsleRoles.guns(i))
 
 
 ## More tanks come before more things on the ship: they hold the islands. Only with enough of all for two of them now.
