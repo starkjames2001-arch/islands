@@ -471,6 +471,7 @@ class Roles:
 		box.reset_size()
 		await get_tree().process_frame
 		box.reset_size()
+		box.position.y = minf(box.position.y, own.ui.strip.panel.get_global_rect().position.y - box.size.y - 6.0) # with very large text it covers a part of the badge
 
 
 # ---------- one place on the picture ----------

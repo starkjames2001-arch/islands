@@ -7,9 +7,9 @@ extends RefCounted
 const LIST: Array[String] = ["supply", "hold", "port"]
 const NAMES := {"supply": "Supply", "hold": "Stronghold", "port": "Port"}
 const TEXT := {
-	"supply": "All goods go to your ship. Good near the ship and away from the front.",
-	"hold": "Good at the front. Buildings take 25% less damage, and the enemy needs twice the time to take it. Half of the goods.",
-	"port": "Good far from the ship and behind the front. Its goods need no boat, and other boats unload here. Only 1 gun works. You can have one Port.",
+	"supply": "All goods go to your ship. Good near the ship, behind the front.",
+	"hold": "Good at the front: 25% less damage, 2 times as long to take. Half of the goods.",
+	"port": "Good far from the ship: it needs no boat, and other boats unload here. Only 1 gun works. One Port only.",
 }
 const TIME := 45.0 ## seconds for a change
 const UNDO := 5.0 ## seconds in which the player can take it back

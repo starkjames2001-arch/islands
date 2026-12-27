@@ -77,6 +77,9 @@ func _run() -> void:
 	check("a second click on the card takes the best place", sim.buildings.size() == n + 1 and last()[2] == null)
 	await press("Stronghold")
 	check("a click on a job starts the change", cinder.job == "hold" and cinder.job_t > 0.0)
+	await press("Undo")
+	check("Undo takes it back", cinder.job == "supply" and cinder.job_t == 0.0)
+	sim.set_job(0, cinder, "hold")
 	await press("Supply")
 	cinder.job_t = 0.0
 	await tick()

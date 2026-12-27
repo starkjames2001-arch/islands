@@ -36,6 +36,7 @@ class MockIsland:
 	var stock := 0.0
 	var job := "supply"
 	var job_t := 0.0
+	var job_was := ""
 	var known_job := ""
 	var silent: Array[int] = []
 	var lost_t := -999.0
@@ -261,6 +262,7 @@ func set_job(_side: int, i: Object, job: String) -> String:
 	calls.append(["job", i.id, job])
 	if why == "":
 		sides[0].steel -= IsleRoles.PRICE[job]
+		i.job_was = i.job
 		i.job = job
 		i.job_t = IsleRoles.TIME
 	return why
