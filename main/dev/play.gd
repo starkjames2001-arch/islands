@@ -533,6 +533,72 @@ func _feel() -> void:
 
 
 ## A pilot is in the water. The player sees the mark on the map, and sends a boat with a right click.
+## A team leaves the ship, lands on Cinder, digs in, and the player leads it.
+func _soldiers() -> void:
+	var s := g.sim
+	var c := s.carrier(0)
+	var at := s.island("cinder")
+	c.x = at.x - 210.0
+	c.z = at.z + 40.0
+	var team: Ent = c.bay.filter(func(u: Ent) -> bool: return u.type == "soldiers")[0]
+	await tap(KEY_2)
+	await settle("map")
+	g.ui.select([team.id])
+	want(g.ui.command(at.x, at.z, null), "a click on Cinder sends them")
+	await war(5)
+	await shot("soldiers_map")
+	for n in 60:
+		if s.units.has(team) and team.ride == 0:
+			break
+		await war(1)
+	want(s.units.has(team), "they leave the ship")
+	want(s.sides[0].crew.people.any(func(p: Person) -> bool: return p.unit == team.id and p.job == "soldier"), "a soldier of the crew leads them")
+	await tap(KEY_5)
+	await settle("vehicles")
+	g.pilot.take(team)
+	await frames(30)
+	await shot("soldiers_boat")
+	want(team.hand != null, "the player leads them")
+	g.yaw = atan2(at.z - team.z, at.x - team.x)
+	await hold(KEY_W, true)
+	for n in 300:
+		var want_a := atan2(at.z - team.z, at.x - team.x)
+		var off := Rules.turn_diff(team.a, want_a)
+		await hold(KEY_D, off > 0.1)
+		await hold(KEY_A, off < -0.1)
+		g.yaw = want_a
+		await war(0.3)
+		if team.ashore:
+			break
+	want(team.ashore and team.beach != null, "they land")
+	await frames(60)
+	await shot("soldiers_beach")
+	await frames(130)
+	await shot("soldiers_run")
+	await hold(KEY_W, false)
+	await hold(KEY_A, false)
+	await hold(KEY_D, false)
+	var foe := s.add_unit("soldiers", 1, team.x + cos(team.a) * 24.0, team.z + sin(team.a) * 24.0, team.a + PI)
+	for n in 120:
+		foe.cd = 5.0
+		var d := g.world.view_pos(foe.id).origin + Vector3.UP * 1.2 - g.cam.global_position
+		g.yaw = atan2(d.z, d.x)
+		g.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		if n == 40:
+			button(MOUSE_BUTTON_LEFT, true)
+		await frames(1)
+	await shot("soldiers_fight")
+	button(MOUSE_BUTTON_LEFT, false)
+	want(foe.hp < foe.hp_max, "they hit: %d" % foe.hp)
+	want(team.hp > 60.0, "the team lives: %d" % team.hp)
+	await tap(KEY_2)
+	await settle("map")
+	g.ui.look_at.emit(at.x, at.z)
+	g._zoom_map(0.25, Vector2(720, 405))
+	await frames(400)
+	await shot("soldiers_far")
+
+
 func _swim() -> void:
 	var s := g.sim
 	var c := s.carrier(0)
@@ -650,6 +716,9 @@ func _play() -> void:
 		await tap(KEY_2)
 		await settle("map")
 		await _swim()
+		return
+	if parts == ["soldiers"]:
+		await _soldiers()
 		return
 	if parts == ["walk"]: # only the rooms of the ship
 		await _aboard()

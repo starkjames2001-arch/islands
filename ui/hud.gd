@@ -668,7 +668,8 @@ func _vehicle(c: Vector2) -> void:
 		_ring(c, 33, 1 - u.cd / maxf(0.1, d.reload))
 	if t:
 		_target(t, u, gun, 66)
-	var cells := [["Hull", "%d%%" % ceili(100 * u.hp / u.hp_max), u.hp / u.hp_max, UiKit.hp_color(u.hp / u.hp_max)]]
+	var team: bool = u.type == "soldiers"
+	var cells := [["People" if team else "Hull", "%d of %d" % [InfantryRules.people(u), InfantryRules.TEAM] if team else "%d%%" % ceili(100 * u.hp / u.hp_max), u.hp / u.hp_max, UiKit.hp_color(u.hp / u.hp_max)]]
 	if air:
 		cells.append(["Fuel", "%d s" % int(u.air), u.air / d.air, T.DANGER if u.air < d.air * 0.25 else T.TEAL])
 	if d.get("ammo", 0.0) > 0:
@@ -684,7 +685,7 @@ func _vehicle(c: Vector2) -> void:
 	var r := _plate(cw * cells.size() + 12, 72 * T.k)
 	var x := r.position.x + 16
 	for q in cells:
-		x = _cell(x, r, q[0], q[1], cw, T.DANGER if q[2] >= 0 and q[2] < 0.25 and q[0] != "Gun" or q[0] == "Hull" and struck_t < 0.8 else T.TEXT, q[2], q[3])
+		x = _cell(x, r, q[0], q[1], cw, T.DANGER if q[2] >= 0 and q[2] < 0.25 and q[0] != "Gun" or q[0] in ["Hull", "People"] and struck_t < 0.8 else T.TEXT, q[2], q[3])
 	var state := ""
 	if u.lock:
 		state = "Automatic %s" % ("take-off" if u.ph in ["taxi", "turn", "run"] else "landing")

@@ -62,6 +62,9 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 ### Lost people at sea
 `Sim.rafts`, `Sim.swim`, `rescue(id)`. Rules: `sim/swimmers.gd`. All of it: `docs/RESCUE.md`.
 
+### Soldiers on foot
+`Ent.lands()`, `dug`, `beach`. Rules: `sim/infantry.gd`. All of it: `docs/SOLDIERS.md`.
+
 ### Shipbuilding
 `sides[0].refit: ShipRefit` (null for the enemy), `Sim.wrecks`. Rules: `sim/refit.gd`, `sim/salvage.gd`. All of it: `docs/REFIT.md`.
 

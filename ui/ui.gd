@@ -515,6 +515,11 @@ static func many(name: String, n: int) -> String:
 	return name if n == 1 or name.ends_with("s") else name + "s"
 
 
+## "2 Tanks", "Soldiers: 2"
+static func count(name: String, n: int) -> String:
+	return "%s: %d" % [name, n] if name.ends_with("s") else "%d %s" % [n, many(name, n)]
+
+
 ## "3 tanks, 1 team of soldiers"
 static func force(units: Array[Ent]) -> String:
 	var teams := units.filter(func(u: Ent) -> bool: return u.type == "soldiers").size()

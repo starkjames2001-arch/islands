@@ -82,7 +82,7 @@ func _units() -> void:
 		kits[UiIcons.of(u)] = true
 	var one := l.size() == 1
 	var type: String = l[0].type
-	var title := Ui.title(l[0]) if one else "%d %s" % [l.size(), Ui.many(Ui.title(l[0]) if kits.size() == 1 else Rules.UNITS[type].name, l.size())] if types.size() == 1 else "%d units" % l.size()
+	var title := Ui.title(l[0]) if one else Ui.count(Ui.title(l[0]) if kits.size() == 1 else Rules.UNITS[type].name, l.size()) if types.size() == 1 else "%d units" % l.size()
 	var sub := K.label("", 16, T.MUTED)
 	_head(UiIcons.of(l[0]) if types.size() == 1 else "units", title, sub, T.ORANGE_HI)
 	var u0 := l[0]
@@ -123,7 +123,10 @@ func _one(u: Ent) -> void:
 	g.add_theme_constant_override("h_separation", 12)
 	g.add_theme_constant_override("v_separation", 7)
 	box.add_child(g)
-	_meter(g, "Hull", func(): return [u.hp / u.hp_max, "%d%%" % ceili(100 * u.hp / u.hp_max)], true)
+	if u.type == "soldiers":
+		_meter(g, "People", func(): return [u.hp / u.hp_max, "%d of %d" % [InfantryRules.people(u), InfantryRules.TEAM]], true)
+	else:
+		_meter(g, "Hull", func(): return [u.hp / u.hp_max, "%d%%" % ceili(100 * u.hp / u.hp_max)], true)
 	var d := Ui.spec(u)
 	if d.get("air", 0.0) > 1:
 		_meter(g, "Fuel", func(): return [u.air / d.air, "%d s" % int(u.air)])
@@ -174,7 +177,7 @@ func _actions(l: Array[Ent], types: Dictionary) -> void:
 	if types.size() == 1 and types.has("barge"):
 		return # it works alone
 	if l.size() == 1 and l[0].type != "lifter":
-		add.call("Drive" if Rules.UNITS[l[0].type].get("air", 0.0) == 0 else "Fly", "vehicles", func(): ui.used["drive"] = true; ui.drive.emit(l[0]), true)
+		add.call("Lead" if l[0].type == "soldiers" else "Drive" if Rules.UNITS[l[0].type].get("air", 0.0) == 0 else "Fly", "vehicles", func(): ui.used["drive"] = true; ui.drive.emit(l[0]), true)
 	if types.size() == 1 and types.has("scout"):
 		add.call("Find islands", "look", func(): ui.order_all({"t": "patrol"}))
 	if types.size() == 1 and types.has("striker"):

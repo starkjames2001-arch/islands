@@ -15,6 +15,7 @@ var queue_count: Label
 var board_box: GridContainer
 var board_count: Label
 var chips := {} ## unit type -> {weapon -> card}
+var hint: Label ## what the marked weapon means
 var about: Label ## the weapon that the pointer touched last
 var about_text: Label
 var _about := ["tank", ""]
@@ -40,7 +41,8 @@ func _ready() -> void:
 	list.size_flags_vertical = SIZE_EXPAND_FILL
 	for t in BUILD:
 		list.add_child(_card(t))
-	left.add_child(K.col(8, [K.heading("Build", K.label("Marked weapon: for the next unit", 16, T.MUTED)), K.scroll(list)]))
+	hint = K.label("", 16, T.MUTED)
+	left.add_child(K.col(8, [K.heading("Build", hint), K.scroll(list)]))
 	queue_box = K.col(6)
 	queue_count = K.label("", 16, T.MUTED)
 	board_box = GridContainer.new()
@@ -87,8 +89,11 @@ func _card(t: String) -> Control:
 	build.add_child(words)
 	words.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var name := K.label(d.name, 18, T.TEXT, "bold")
-	var text := K.wrap(d.text, 16)
-	var body := K.col(3, [K.row(9, [K.icon(t, 32, T.TEXT), K.grow(name), build]), text])
+	var body := K.col(3, [K.row(9, [K.icon(t, 32, T.TEXT), K.grow(name), build])])
+	var text: Label
+	if not Rules.KITS.has(t): # the others tell it at the right, so that all cards fit
+		text = K.wrap(d.text, 16)
+		body.add_child(text)
 	if t == "missile": # without a launcher the button leads to its place in the ship
 		need = K.button("", "", "", func() -> void: ui.go_build("launcher"))
 		need.custom_minimum_size.x = T.u(176)
@@ -101,6 +106,8 @@ func _card(t: String) -> Control:
 	c.add_theme_stylebox_override("panel", T.box(Color(T.RAISED, 0.55), T.LINE, 1, Vector2(10, 4)))
 	c.mouse_filter = MOUSE_FILTER_PASS
 	c.tooltip_text = d.text
+	if Rules.KITS.has(t):
+		c.mouse_entered.connect(func() -> void: _about = [t, ""]; refresh())
 	c.add_child(body)
 	cards[t] = {"build": build, "price": price, "nums": nums, "why": why, "name": name, "text": text, "ink": ink}
 	return c
@@ -169,10 +176,10 @@ func refresh() -> void:
 			one.build.visible = no == ""
 			K.put(need, {"Not built": "Build a launcher", "In work": "Launcher: in work", "Destroyed": "Repair the launcher", "Switched off": "Launcher: is off"}.get(no, "Launcher: no power"))
 			K.put(one.text, "%d of %d on board. %s" % [c.missiles, Rules.MISSILES, d.text])
-		elif Rules.KITS.has(t):
-			var chosen: bool = _chose[0] == t and ui.time - _chose[1] < 6.0
-			K.put(one.text, "Next %s: %s. Now click Build" % [d.name.to_lower(), Rules.KITS[t][s.kit.get(t, Rules.KITS[t].keys()[0])].name.to_lower()] if chosen else d.text)
-			K.tint(one.text, T.TEAL if chosen else T.MUTED)
+	var kind: String = _chose[0]
+	var chosen: bool = kind != "" and ui.time - _chose[1] < 6.0
+	K.put(hint, "Next %s: %s" % [Rules.UNITS[kind].name.to_lower(), Rules.KITS[kind][s.kit.get(kind, Rules.KITS[kind].keys()[0])].name.to_lower()] if chosen else "Marked weapon: for the next unit")
+	K.tint(hint, T.TEAL if chosen else T.MUTED)
 	_queue(c)
 	_board(c)
 	_kits(s)
@@ -275,7 +282,7 @@ func _board(c: Ent) -> void:
 		if not n.has(k):
 			continue
 		var name: String = "Robot tank" if k == "robots" else Rules.UNITS[k].name
-		var l := K.label("%d %s" % [n[k], Ui.many(name, n[k])], 17, T.TEXT, "num")
+		var l := K.label(Ui.count(name, n[k]), 17, T.TEXT, "num")
 		var card: UiCard = K.grow(UiCard.make(K.row(9, [K.icon(k, 24), K.grow(K.col(-3, [l, K.label("Send them" if n[k] > 1 else "Send it", 16, T.TEAL, "medium")]))]), func(): _send(k), Vector2(10, 4)))
 		card.tooltip_text = "Opens the map with these units selected. Then right click a place"
 		board_box.add_child(card)
@@ -297,5 +304,6 @@ func _kits(s: Object) -> void:
 		for kit in chips[t]:
 			chips[t][kit].selected = kit == now
 	var at: String = _about[1] if _about[1] != "" else s.kit.get(_about[0], Rules.KITS[_about[0]].keys()[0])
-	K.put(about, "%s: %s" % [Rules.UNITS[_about[0]].name, Rules.KITS[_about[0]][at].name.to_lower()])
-	K.put(about_text, Rules.KITS[_about[0]][at].text)
+	var kit: Dictionary = Rules.KITS[_about[0]][at]
+	K.put(about, Rules.UNITS[_about[0]].name)
+	K.put(about_text, "%s\n%s: %s" % [Rules.UNITS[_about[0]].text, kit.name, kit.text])

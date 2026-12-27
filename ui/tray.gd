@@ -94,7 +94,7 @@ func refresh() -> void:
 			on += int(ui.sel.has(u.id))
 		hp /= l.size()
 		var d: String = {"robots": "Robot tank", "carrier": "Carrier"}.get(key, Rules.UNITS.get(key, {"name": ""}).name)
-		K.put(c[1], d if key == "carrier" else "%d %s" % [l.size(), Ui.many(d, l.size())])
+		K.put(c[1], d if key == "carrier" else Ui.count(d, l.size()))
 		K.put(c[2], "%d kn" % roundi(absf(l[0].sp) * 2) if key == "carrier" else "%d on board" % inside if inside else _doing(l))
 		c[3].put(hp, K.hp_color(hp))
 		c[0].selected = on > 0

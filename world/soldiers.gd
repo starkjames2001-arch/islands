@@ -216,7 +216,7 @@ func _people(q: Team, e: Variant, v: World.View, w: World, dt: float, alpha: flo
 				m.sx = 1e9
 				m.a = front
 			elif gap > (0.15 if m.run > 0.05 else 0.9):
-				speed = minf(gap * 3.5, top)
+				speed = minf(gap * 3.5, maxf(top, gap)) # far behind: they catch up
 				var go := minf(1.0, speed * dt / gap)
 				m.x += dx * go
 				m.z += dz * go
