@@ -39,7 +39,7 @@ const ITEMS := {
 	"flak": {"name": "Anti-air gun", "fits": ["mount"], "steel": 15.0, "time": 30.0, "weight": 12.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 3, "text": "Shoots down missiles and planes near the ship."},
 	"launcher": {"name": "Missile launcher", "fits": ["mount"], "steel": 34.0, "time": 50.0, "weight": 25.0, "power": 1, "crew": {"gunner": 1}, "needs": "steel", "fuel": 0.0, "max": 1, "text": "Lets the ship build and fire cruise missiles."},
 	"tubes": {"name": "Torpedo tubes", "fits": ["mount"], "steel": 24.0, "time": 45.0, "weight": 22.0, "power": 0, "crew": {"gunner": 1}, "needs": "", "fuel": 0.0, "max": 1, "text": "Lets the ship fire torpedoes."},
-	"mast": {"name": "Radar mast", "fits": ["mount"], "steel": 22.0, "time": 40.0, "weight": 8.0, "power": 1, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship sees 35% further."},
+	"mast": {"name": "Radar mast", "fits": ["mount"], "steel": 22.0, "time": 40.0, "weight": 8.0, "power": 1, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship sees 35% further. The radio hears which island the enemy wants next."},
 	"plates": {"name": "Steel plates", "fits": ["hull"], "steel": 20.0, "time": 60.0, "weight": 60.0, "power": 0, "crew": {}, "needs": "", "fuel": 0.0, "max": 1, "text": "The ship takes 20% less damage."},
 	"armour": {"name": "Heavy armour", "fits": ["hull"], "steel": 56.0, "time": 110.0, "weight": 150.0, "power": 0, "crew": {}, "needs": "steel", "fuel": 0.0, "max": 1, "text": "The ship takes 35% less damage. It makes a weak engine very slow."},
 }

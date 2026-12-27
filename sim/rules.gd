@@ -162,10 +162,11 @@ const PRIZES := {
 ## first, wave, need: attacks on islands. max: number of units.
 ## hunt, pack: first attack on the carrier of the player, with this many units. salvo: cruise missiles at one time.
 ## gun: damage of the gun of the enemy carrier.
+const LATE := 600.0 ## seconds: from here the enemy gets more goods, all of it (`late` in LEVELS) after the same time again. So the start stays easy to learn
 const LEVELS := {
-	"easy": {"grace": 300.0, "trickle": 0.6, "wave": 185.0, "first": 540.0, "need": 1.5, "pace": 16.5, "grab": 250.0, "max": 19.0, "hunt": 900.0, "pack": 3, "salvo": 1, "gun": 0.6},
-	"normal": {"grace": 180.0, "trickle": 1.07, "wave": 120.0, "first": 400.0, "need": 1.35, "pace": 10.0, "grab": 155.0, "max": 24.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.82},
-	"hard": {"grace": 110.0, "trickle": 1.27, "wave": 96.0, "first": 280.0, "need": 1.15, "pace": 8.1, "grab": 119.0, "max": 30.0, "hunt": 480.0, "pack": 5, "salvo": 3, "gun": 1.0},
+	"easy": {"grace": 300.0, "trickle": 0.6, "late": 0.0, "wave": 185.0, "first": 540.0, "need": 1.5, "pace": 16.5, "grab": 250.0, "max": 19.0, "hunt": 900.0, "pack": 3, "salvo": 1, "gun": 0.6},
+	"normal": {"grace": 180.0, "trickle": 1.07, "late": 0.5, "wave": 120.0, "first": 400.0, "need": 1.35, "pace": 10.0, "grab": 155.0, "max": 24.0, "hunt": 620.0, "pack": 4, "salvo": 2, "gun": 0.82},
+	"hard": {"grace": 90.0, "trickle": 1.4, "late": 0.9, "wave": 90.0, "first": 280.0, "need": 1.15, "pace": 7.5, "grab": 110.0, "max": 32.0, "hunt": 480.0, "pack": 5, "salvo": 3, "gun": 1.0},
 }
 ## The deck guns. "" is the gun of the enemy carrier. far, salvo: reach and damage by hand and at a far target (SpotRules). load: seconds between two salvos.
 const SHIP_GUNS := {

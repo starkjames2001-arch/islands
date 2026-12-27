@@ -716,7 +716,7 @@ func step() -> void:
 
 
 func _trickle(side: int) -> float:
-	return numbers.trickle if side == 1 else 1.0
+	return numbers.trickle * (1.0 + numbers.late * clampf((t - Rules.LATE) / Rules.LATE, 0.0, 1.0)) if side == 1 else 1.0
 
 
 ## The slow part of the war: two times each second.
