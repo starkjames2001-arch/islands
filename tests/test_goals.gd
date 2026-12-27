@@ -757,3 +757,39 @@ func test_goals_enough_tanks_for_an_attack() -> void:
 	_goal(u, "tanks", "no people for them")
 	t.check(u.goals.text.begins_with("Wait for Manpower"), u.goals.text)
 	_free(u)
+
+
+## The second upgrade goes to another thing, and has the colour of the first one. Else the ship never gets a role.
+func test_goals_lead_to_a_role() -> void:
+	var s := Sim.new("easy", 7)
+	_own(s, ["cinder", "foundry", "saltmarsh"])
+	for id: String in ["cinder", "foundry", "saltmarsh"]:
+		_pump(s, id)
+		for k in UiAdvice.GUNS:
+			s.place("tower", 0, s.island(id), k + 2, true)
+	var r := s.sides[0].refit
+	r.queue.clear()
+	for q: Array in [["port_room", "workshop", "dock_shop"], ["aft_port", "stores", ""], ["roof_mount", "mast", ""]]:
+		r.slots[q[0]].state = "ok"
+		r.slots[q[0]].item = q[1]
+		r.slots[q[0]].mark = q[2]
+	s.sides[0].steel = 59.0
+	s.sides[0].men = 40.0
+	s.sides[0].fuel = 40.0
+	var u := _ui(s, "ship", true)
+	u.goals.now = u.goals._at("six")
+	u.goals._new = false
+	_goal(u, "mark", "a second upgrade")
+	t.same(u.goals.slot, "aft_port", "at the store, not at the workshop again")
+	t.check("Assembly line" in u.goals.text and "%" not in u.goals.text, u.goals.text)
+	t.check("Yard ship" in u.goals.why, u.goals.why)
+	u.mode = "map"
+	u.goals.update(u)
+	t.check("Assembly line" in u.goals.text and "%" not in u.goals.text and u.goals.text.length() <= 80, u.goals.text)
+	s.sides[0].steel = 40.0
+	u.goals.update(u)
+	t.check(u.goals.id != "mark", "the second one costs more")
+	for at: String in ["aft_port", "roof_mount"]:
+		r.slots[at].mark = "assembly" if at == "aft_port" else "gun_radar"
+	t.same(u.goals.best_mark(u), "", "all things have an upgrade")
+	_free(u)
