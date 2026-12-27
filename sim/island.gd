@@ -27,6 +27,7 @@ var boat := 0 ## id of the supply boat of this island, or 0
 var boat_t := 0.0 ## while there is no boat: seconds until the next one is ready
 var job := "supply" ## supply, hold or port. See IsleRoles
 var job_t := 0.0 ## seconds until a change of the job is done
+var job_was := "" ## the job before this change, for IsleRoles.undo
 var known_job := "" ## the job that the player saw last. "" = none
 var silent: Array[int] = [] ## ids of the guns above the limit of the job
 var lost_t := -999.0 ## when the enemy sank its boat

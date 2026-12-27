@@ -359,8 +359,13 @@ func _jobs(i: Object) -> void:
 	tip.custom_minimum_size.y = T.fs(16) * 2.45 # two lines, so that nothing jumps under the pointer
 	var bar := UiBar.make(6, T.TEAL)
 	bar.visible = i.job_t > 0.0
-	box.add_child(K.col(5, [h, bar, tip]))
+	var undo := K.button("Undo", "", "", func():
+		ui.result(IsleRoles.undo(ui.sim, 0, i)))
+	undo.tooltip_text = "The old job comes back at once, with the Steel"
+	undo.custom_minimum_size.y = T.u(T.BTN)
+	box.add_child(K.col(5, [h, bar, K.row(6, [K.grow(tip), undo])]))
 	live.append(func():
+		undo.visible = IsleRoles.can_undo(i)
 		bar.put(1.0 - i.job_t / IsleRoles.TIME)
 		var now: Array = _tip.call() if _tip.is_valid() else _now(i)
 		K.put(tip, now[0])
@@ -406,7 +411,7 @@ func _now(i: Object) -> Array:
 	return [("No guns." if n == 0 else "1 gun works." if n == 1 else "%d guns work." % n) + more, T.MUTED]
 
 
-## What changes with another job, before the player pays: "17 → 8 Steel a minute. Guns 3 → 6. Ready in 45 s."
+## What changes with another job, before the player pays: "17 → 8 Steel a minute. Guns 3 → 6. No goods for 45 s during the change."
 func _job_words(i: Object, job: String) -> Array:
 	if i.job == job:
 		return _now(i) if i.job_t > 0.0 else [IsleRoles.TEXT[job], T.TEXT]
@@ -421,9 +426,11 @@ func _job_words(i: Object, job: String) -> Array:
 	var most := IsleRoles.limit(ui.sim, i)
 	if most != IsleRoles.GUNS[job]:
 		words += " Guns %d → %d." % [most, IsleRoles.GUNS[job]]
+	if job == "hold":
+		words += " Buildings take 25% less damage. Twice the time to take it."
 	if IsleRoles.PRICE[job] > 0.0:
 		words += " %d Steel." % int(IsleRoles.PRICE[job]) if why == "" else " " + why
-	return [words + " Ready in %d s." % int(IsleRoles.TIME), T.TEXT if why == "" else T.ORANGE_HI]
+	return [words + " No goods for %d s during the change." % int(IsleRoles.TIME), T.TEXT if why == "" else T.ORANGE_HI]
 
 
 ## Two columns. The line under the jobs says what the building under the pointer does.

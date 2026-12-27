@@ -141,6 +141,11 @@ func place() -> void:
 	right.offset_bottom = -T.EDGE - ui.strip.height() - 10
 
 
+## The price of a unit now: a Yard ship needs fewer people.
+func _price(t: String, good: String) -> float:
+	return RefitRules.men_for(ui.sim, 0, t) if good == "men" else Rules.UNITS[t][good]
+
+
 func refresh() -> void:
 	var s := ui.me()
 	var c := ui.carrier()
@@ -156,11 +161,12 @@ func refresh() -> void:
 		for part: CanvasItem in one.ink:
 			K.tint(part, T.ON_ORANGE if main else T.TEXT if why == "" else T.FAINT)
 		for r: String in one.nums:
-			K.tint(one.nums[r], T.ON_ORANGE if main else T.DANGER if s.get(r) < d[r] else T.TEXT if why == "" else T.FAINT)
+			K.put(one.nums[r], str(int(_price(t, r))))
+			K.tint(one.nums[r], T.ON_ORANGE if main else T.DANGER if s.get(r) < _price(t, r) else T.TEXT if why == "" else T.FAINT)
 		var full := ""
 		for r: String in one.nums:
-			if s.get(r) < d[r]:
-				full += "\n" + RefitRules.short(ui.sim, r, d[r])
+			if s.get(r) < _price(t, r):
+				full += "\n" + RefitRules.short(ui.sim, r, _price(t, r))
 		one.build.tooltip_text = "Build: %s%s" % [d.name.to_lower(), full]
 		if t == "missile":
 			var no := ui.missing("launcher")
@@ -196,7 +202,7 @@ func why_not(t: String) -> String:
 	var words := "" # the good that comes last
 	var last := -1.0
 	for r: String in ["steel", "men", "fuel"]:
-		var gap: float = d[r] - ui.me().get(r)
+		var gap: float = _price(t, r) - ui.me().get(r)
 		if gap <= 0.0:
 			continue
 		var net: float = SupplyRules.flow(ui.sim, r).net

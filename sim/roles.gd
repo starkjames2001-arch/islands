@@ -7,14 +7,15 @@ extends RefCounted
 const LIST: Array[String] = ["supply", "hold", "port"]
 const NAMES := {"supply": "Supply", "hold": "Stronghold", "port": "Port"}
 const TEXT := {
-	"supply": "All goods go to your ship.",
-	"hold": "Half of the goods. Buildings take 25% less damage. The enemy needs twice the time to take it.",
-	"port": "Boats of other islands unload here when it is nearer than the ship. One Port for each side.",
+	"supply": "All goods go to your ship. Good near the ship and away from the front.",
+	"hold": "Good at the front. Buildings take 25% less damage, and the enemy needs twice the time to take it. Half of the goods.",
+	"port": "Good far from the ship and behind the front. Its goods need no boat, and other boats unload here. Only 1 gun works. You can have one Port.",
 }
 const TIME := 45.0 ## seconds for a change
+const UNDO := 5.0 ## seconds in which the player can take it back
 const PRICE := {"supply": 0.0, "hold": 0.0, "port": 10.0} ## Steel
-const GOODS := {"supply": 1.0, "hold": 0.5, "port": 1.0} ## part of the goods that the island makes
-const GUNS := {"supply": 3, "hold": 6, "port": 3} ## gun towers and anti-air guns that work
+const GOODS := {"supply": 1.0, "hold": 0.5, "port": 1.0} ## part of the goods: what the island makes, and what its boat can carry
+const GUNS := {"supply": 3, "hold": 6, "port": 1} ## gun towers and anti-air guns that work
 const TOUGH := 0.75 ## damage to the buildings of a stronghold
 const SLOW := 0.5 ## speed of the capture of a stronghold
 const LOOT := 20.0 ## the most Steel, and the most Fuel, that the taker of a port gets
@@ -129,8 +130,24 @@ static func set_job(s: Sim, side: int, at: Island, job: String) -> String:
 		for one in s.islands:
 			if one.owner == side and one.job == "port":
 				one.job = "supply"
+	at.job_was = at.job if at.job_t <= 0.0 else ""
 	at.job = job
 	at.job_t = TIME
+	return ""
+
+
+## The player clicked the wrong job: for some seconds the old one comes back at once, with the Steel.
+static func can_undo(at: Object) -> bool:
+	return at.job_was != "" and at.job_t > TIME - UNDO
+
+
+static func undo(s: Object, side: int, at: Object) -> String:
+	if at.owner != side or not can_undo(at):
+		return "It is too late to take this back."
+	s.sides[side].steel += PRICE[at.job]
+	at.job = at.job_was
+	at.job_was = ""
+	at.job_t = 0.0
 	return ""
 
 
@@ -156,6 +173,7 @@ static func taken(s: Sim, at: Island, old: int, side: int) -> void:
 		s.say(old, "", "Your Port is lost. The enemy took %d Steel and %d Fuel." % [got.steel, got.fuel], at, "danger")
 	at.job = "supply"
 	at.job_t = 0.0
+	at.job_was = ""
 	at.lost_t = -999.0
 
 

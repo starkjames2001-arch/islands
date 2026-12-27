@@ -146,7 +146,7 @@ static func _load(s: Sim, u: Ent, one: Island) -> void:
 		GroundRules.follow(s, u)
 		return
 	u.clear_path()
-	var room: float = Rules.UNITS.barge.cap
+	var room := _room(one.job)
 	u.cargo = one.res
 	var take := minf(minf(HANDS * Sim.DT, one.stock), room - u.load)
 	one.stock -= take
@@ -157,6 +157,11 @@ static func _load(s: Sim, u: Ent, one: Island) -> void:
 	if u.load >= room - 0.01 or u.wait > WAIT and u.load + u.folk * 2.0 >= LEAST:
 		u.wait = 0.0
 		u.task = "home"
+
+
+## What a boat can carry from an island with this job: a stronghold keeps half of the goods.
+static func _room(job: String) -> float:
+	return Rules.UNITS.barge.cap * IsleRoles.GOODS[job]
 
 
 # ---------- for the Supplies list and the map ----------
@@ -178,7 +183,7 @@ static func brings(s: Object, one: Object, job := "", port: Variant = -1) -> flo
 	var most := IsleRoles.makes(s, one, job)
 	if (job if job != "" else IsleRoles.active(s, one)) == "port": # the goods are in the store at once
 		return most
-	var room: float = Rules.UNITS.barge.cap
+	var room := _room(job if job != "" else one.job)
 	var time: float = way(s, one, IsleRoles.port_of(s, one.owner) if port is int else port) * 2.0 / Rules.UNITS.barge.speed
 	return minf(most, room / (time + room * 2.0 / HANDS) * 60.0)
 

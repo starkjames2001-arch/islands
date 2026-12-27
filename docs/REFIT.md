@@ -19,6 +19,9 @@ There is never room for everything, and everything has a cost.
 A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision: more than 4 only by taking something else apart.
 - Two upgrades for each of 6 things (`MARKS`), one thing carries one. Order: `do: "mark"`, item = the upgrade, 40 s. **Each one that the ship has makes the next one dearer** (`MARK`, `MARK_MORE`): 15, 25, 35, 45 Steel and 3, 8, 13, 18 Manpower. The first is for minute 5 to 10, the last ones are a choice against 5 to 7 tanks. From one to the other of the same thing: 10 Steel, 20 s. A cancelled job gives the goods back, and a cancelled change leaves the old one.
 - The thing must be `ok`. It stands still while the job is the first in the queue (`in_work`). Jobs in the queue count for the limit.
+- The thing stands still only while the engineers really work on it, not while they repair something else first (`in_work`).
+- A new thing takes its power last from the system that it helps (`HELPS`): a radar mast does not weaken the radar.
+- A thing that is destroyed while it waits for an upgrade gives the goods of that upgrade back.
 - Clearing or destroying the thing loses the upgrade. A repaired wreck has none.
 
 | Thing | Upgrade | Role | Better | Worse |
@@ -26,7 +29,7 @@ A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision:
 | Workshop | Shell workshop | gun | weapons load 15% faster | bonus of the workshop 50% → 20% |
 | | Dock workshop | yard | bonus 50% → 150% | 1 more engineer |
 | Large engine | Race engine | gun | speed x1.2 | Fuel 3 → 5 a minute |
-| | Tug engine | yard | lift 340 → 440 t | speed x0.9 |
+| | Tug engine | yard | lift 340 → 560 t | Fuel 3 → 4 a minute |
 | Heavy gun | Twin barrel | gun | reload 1.35 → 1.0 s, far salvos each 14.8 s, not 20 | 30 t, 1 more gunner |
 | | Long barrel | plane | far shots 640 → 820 m, 50 → 70 damage | reload 1.35 → 1.5 s, far salvos each 22.2 s, not 20 |
 | Radar mast | Gun radar | gun | anti-air x1.4 | sight bonus 35% → 15% |
@@ -36,8 +39,8 @@ A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision:
 | Fuel tanks | Plane tanks | plane | planes fly 30% → 60% longer | 20 t |
 | | Ship tanks | yard | equipment burns 40% less Fuel | no help for planes |
 
-**Roles** (`ROLES`): 3 upgrades of one role on things that are `ok` and not in work. Too little power or too few people do not end it.
-Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`). One unit alone has the full speed.
+**Roles** (`ROLES`): 3 upgrades of one role on things that are `ok`, switched on and not in work. Too little power or too few people do not end it.
+Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`), and each unit needs 1 Manpower less (`ROLE_MEN`). One unit alone has the full speed.
 
 `Ent.ship` holds all effects. `RefitRules._does` makes it for the war and for the preview (`after`), so both say the same.
 

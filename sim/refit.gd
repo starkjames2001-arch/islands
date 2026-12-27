@@ -52,7 +52,7 @@ const MARKS := {
 	"shell_shop": {"item": "workshop", "name": "Shell workshop", "role": "gun", "good": "All weapons of the ship load 15% faster.", "bad": "Building and repair are only 20% faster, not 50%."},
 	"dock_shop": {"item": "workshop", "name": "Dock workshop", "role": "yard", "good": "Building and repair are 150% faster, not 50%.", "bad": "It needs 1 more engineer.", "more": {"crew": {"engineer": 1}}},
 	"race_engine": {"item": "big_engine", "name": "Race engine", "role": "gun", "good": "The ship is 20% faster.", "bad": "It burns 5 Fuel a minute, not 3.", "more": {"fuel": 2.0}},
-	"tug_engine": {"item": "big_engine", "name": "Tug engine", "role": "yard", "good": "It pushes 440 t at full speed, not 340 t.", "bad": "The ship is 10% slower."},
+	"tug_engine": {"item": "big_engine", "name": "Tug engine", "role": "yard", "good": "It pushes 560 t at full speed, not 340 t.", "bad": "It burns 4 Fuel a minute, not 3.", "more": {"fuel": 1.0}},
 	"twin_gun": {"item": "heavy_gun", "name": "Twin barrel", "role": "gun", "good": "The heavy gun fires 35% more often.", "bad": "It is 30 t heavier and needs 1 more gunner.", "more": {"weight": 30.0, "crew": {"gunner": 1}}},
 	"long_gun": {"item": "heavy_gun", "name": "Long barrel", "role": "plane", "good": "Far shots reach 820 m, not 640 m, and hit harder.", "bad": "The heavy gun fires 10% less often."},
 	"gun_radar": {"item": "mast", "name": "Gun radar", "role": "gun", "good": "Anti-air guns are 40% stronger.", "bad": "The ship sees only 15% further, not 35%."},
@@ -71,16 +71,17 @@ const MARK_SWAP := {"steel": 10.0, "men": 0.0, "time": 20.0} ## from one upgrade
 const ROLES := {
 	"gun": {"name": "Gun ship", "text": "All weapons of the ship load 25% faster."},
 	"plane": {"name": "Plane ship", "text": "Attack planes hit 50% harder, and planes on the deck are ready in half the time."},
-	"yard": {"name": "Yard ship", "text": "The hangar builds two units at the same time, 40% more in total."},
+	"yard": {"name": "Yard ship", "text": "The hangar builds two units at the same time, 40% more in total. Each unit needs 1 Manpower less."},
 }
 const ROLE_AT := 3
 const ROLE_GUNS := 1.25
 const ROLE_PLANES := 2.0
 const ROLE_HIT := 1.5
 const ROLE_YARD := 1.4 ## both units together
+const ROLE_MEN := 1.0 ## Manpower that a yard ship saves with each unit
 
 const NO_ENGINE := 45.0 ## tonnes: the small engines of the ship alone
-const LIFT := {"old_engine": 170.0, "big_engine": 340.0, "tug_engine": 440.0} ## tonnes of equipment that an engine pushes at full speed. Each tonne more: slower
+const LIFT := {"old_engine": 170.0, "big_engine": 340.0, "tug_engine": 560.0} ## tonnes of equipment that an engine pushes at full speed. Each tonne more: slower
 const SLOWEST := 0.25
 const CLEAR := {"time": 20.0, "steel": 5.0} ## rests give steel
 const OPEN := {"time": 15.0}
@@ -103,12 +104,13 @@ const BEDS := 24 ## without bunks
 const BUNKS := ["engineer", "gunner", "pilot", "soldier"]
 
 # what the things do
+const HELPS := {"mast": "radar", "workshop": "repair", "heavy_gun": "guns", "launcher": "guns", "big_engine": "engine"} ## the system that a thing is for: it gives power for it last
 const WORKSHOP := {"": 0.5, "shell_shop": 0.2, "dock_shop": 1.5} ## by upgrade
 const SHELLS := 0.15
 const MAGAZINE := 0.25
 const MAST := {"": 0.35, "gun_radar": 0.15, "search_radar": 0.6}
 const GUN_RADAR := {"": 0.0, "gun_radar": 0.4, "search_radar": -0.2} ## for the anti-air guns
-const TOP := {"race_engine": 1.2, "tug_engine": 0.9} ## speed of the ship
+const TOP := {"race_engine": 1.2} ## speed of the ship
 const THRIFT := 0.4 ## Fuel that the ship tanks save
 const ASSEMBLY := 0.35
 const FLIGHT_HIT := 0.25 ## damage of attack planes with the flight store
@@ -187,10 +189,10 @@ static func trouble(s: Sim, id: String) -> String:
 
 # ---------- upgrades and roles ----------
 
-## The engineers put an upgrade into this thing now: it stands still.
+## The engineers put an upgrade into this thing now: it stands still. While they repair something else first, it works.
 static func in_work(s: Sim, id: String) -> bool:
 	var r := of(s, 0)
-	return not r.queue.is_empty() and r.queue[0].do == "mark" and r.queue[0].slot == id
+	return r.mend == "" and not r.queue.is_empty() and r.queue[0].do == "mark" and r.queue[0].slot == id
 
 
 ## How many upgrades the ship has, with those that wait in the queue.
@@ -204,7 +206,7 @@ static func marks(s: Sim) -> int:
 	return n
 
 
-## {gun, plane, yard: upgrades that count for this role now}. Equipment that is a wreck or in work does not count.
+## {gun, plane, yard: upgrades that count for this role now}. Equipment that is a wreck, switched off or in work does not count.
 static func role_count(s: Sim) -> Dictionary:
 	return _role_count(s, "", "")
 
@@ -217,7 +219,7 @@ static func _role_count(s: Sim, slot: String, mark: String) -> Dictionary:
 		return out
 	for id: String in r.slots:
 		var one: Dictionary = r.slots[id]
-		var has_mark: String = mark if id == slot else one.get("mark", "") if one.state == "ok" and not in_work(s, id) else ""
+		var has_mark: String = mark if id == slot else one.get("mark", "") if one.state == "ok" and one.on and not in_work(s, id) else ""
 		if has_mark != "":
 			out[MARKS[has_mark].role] += 1
 	return out
@@ -233,6 +235,12 @@ static func _role_of(n: Dictionary) -> String:
 		if n[key] >= ROLE_AT:
 			return key
 	return ""
+
+
+## Manpower that the ship of this side needs for a unit of this type.
+static func men_for(s: Object, side: int, type: String) -> float:
+	var r = s.sides[side].get("refit") # the test war of the UI has none
+	return maxf(0.0, Rules.UNITS[type].men - (ROLE_MEN if r != null and r.role == "yard" else 0.0))
 
 
 ## A number of a thing with its upgrade: weight, power or fuel.
@@ -504,26 +512,30 @@ static func switch(s: Sim, slot: String, on: bool) -> void:
 static func _plug_in(s: Sim, one: Dictionary) -> void:
 	one.since = s.t
 	one.stop = ""
-	_make_room(s)
+	_make_room(s, HELPS.get(one.item, ""))
 
 
-## The systems give units until there are enough for all equipment.
-static func _make_room(s: Sim) -> void:
+## The systems give units until there are enough for all equipment. keep: the system that gives last.
+static func _make_room(s: Sim, keep := "") -> void:
 	var c := s.carrier(0)
 	var now := stats(s)
 	while _system_power(c) + now.used > now.power:
-		var rich := _rich(_units(c))
+		var rich := _rich(_units(c), keep)
 		if c.sys[rich].power < 2:
 			return
 		c.sys[rich].power -= 1
 
 
-## The system with the most power. When two have the same, the engine keeps its power.
-static func _rich(units: Dictionary) -> String:
+## The system with the most power. When two have the same, the engine keeps its power. keep: only when no other has two units.
+static func _rich(units: Dictionary, keep := "") -> String:
 	var rich := "repair"
 	for key: String in ["radar", "guns", "engine"]:
 		if units[key] > units[rich]:
 			rich = key
+	if rich == keep:
+		for key: String in ["repair", "radar", "guns", "engine"]:
+			if key != keep and units[key] >= 2 and (rich == keep or units[key] > units[rich]):
+				rich = key
 	return rich
 
 
@@ -740,7 +752,7 @@ static func after(s: Sim, slot := "", item := "", hp := 100.0, off := false, mar
 			list.append(id)
 	if stands != "":
 		while _sum(units) + out.used > most:
-			var rich := _rich(units)
+			var rich := _rich(units, HELPS.get(stands, ""))
 			if units[rich] < 2:
 				break
 			units[rich] -= 1
@@ -778,7 +790,7 @@ static func after(s: Sim, slot := "", item := "", hp := 100.0, off := false, mar
 		if LIFT.has(key):
 			out.lift = maxf(out.lift, LIFT.old_engine * full if stop and not still else LIFT.get(has_mark, LIFT[key]) * k)
 	out.speed = clampf(out.lift / maxf(out.weight, 1.0), SLOWEST, 1.0)
-	out.role = _role_of(_role_count(s, slot, mark))
+	out.role = _role_of(_role_count(s, slot, up))
 	out.ship = _does(parts, out.speed, out.role)
 	var crew := s.sides[0].crew
 	out.hands = CrewRules.hands(s, out.posts, _tired(crew, parts)) if crew != null else c.hands
@@ -991,7 +1003,7 @@ static func _finish(s: Sim, r: ShipRefit, job: Dictionary) -> void:
 	match job.do:
 		"mark":
 			one.mark = job.item
-			_make_room(s)
+			_make_room(s, HELPS.get(one.item, ""))
 		"build", "repair":
 			one.state = "ok"
 			one.hp = 100.0
@@ -1144,9 +1156,12 @@ static func _lose(s: Sim, id: String) -> void:
 	one.hp = 0.0
 	one.stop = ""
 	var r := of(s, 0)
-	for job in r.queue.duplicate(): # somebody took it apart just now
+	var back := ""
+	for job in r.queue.duplicate(): # somebody took it apart, or an upgrade was on its way
 		if job.slot == id:
-			r.queue.erase(job)
+			if job.do == "mark":
+				back = " The work on %s stops: %d Steel and its Manpower come back." % [MARKS[job.item].name.to_lower(), floori(job.steel * (1.0 - job.done))]
+			cancel(s, id)
 	var text := "%s: %s destroyed. %s." % [SLOTS[id].name, ITEMS[item].name.to_lower(), LOST[item]]
 	if item == "magazine" or item == "tanks":
 		text = "%s: the %s!" % [SLOTS[id].name, "magazine explodes" if item == "magazine" else "fuel tanks explode"]
@@ -1159,5 +1174,6 @@ static func _lose(s: Sim, id: String) -> void:
 					CrewRules._wound(s, p, 25.0 + s.rnd() * 30.0)
 	if had != "":
 		text += " Its upgrade is lost too: %s." % MARKS[had].name.to_lower()
+	text += back
 	s.emit("refit_lost", {"slot": id, "item": item, "text": text})
 	refresh(s)

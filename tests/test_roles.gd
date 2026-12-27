@@ -134,6 +134,33 @@ func test_job_stronghold() -> void:
 	t.same(s.island("cinder").job, "supply", "the new owner starts with Supply")
 
 
+func test_job_undo() -> void:
+	var s := _war(["cinder"])
+	var at := s.island("cinder")
+	s.sides[0].steel = 50.0
+	t.same(IsleRoles.undo(s, 0, at), "It is too late to take this back.", "nothing to undo")
+	s.set_job(0, at, "port")
+	t.run(s, 2.0)
+	var steel: float = s.sides[0].steel
+	t.same(IsleRoles.undo(s, 0, at), "", "undo")
+	t.same([at.job, at.job_t, IsleRoles.active(s, at)], ["supply", 0.0, "supply"], "the old job works at once")
+	t.near(s.sides[0].steel - steel, 10.0, 0.001, "the Steel comes back")
+	s.set_job(0, at, "hold")
+	t.run(s, IsleRoles.UNDO + 0.5)
+	t.check(IsleRoles.undo(s, 0, at) != "" and at.job == "hold", "too late")
+
+
+## A stronghold far from the ship also pays: its boat carries half.
+func test_job_far_stronghold() -> void:
+	var s := _war(["cinder"])
+	var c := s.carrier(0)
+	for x: float in [c.x, 2400.0]:
+		c.x = x
+		var full := SupplyRules.brings(s, s.island("cinder"), "supply")
+		var half := SupplyRules.brings(s, s.island("cinder"), "hold")
+		t.check(half < full * 0.62, "%.1f of %.1f" % [half, full])
+
+
 func test_job_port() -> void:
 	var s := _war(["cinder", "foundry", "tern"])
 	var port := s.island("foundry")

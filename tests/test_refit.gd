@@ -862,8 +862,9 @@ func test_refit_mark_effects() -> void:
 	t.run(s, 60.0)
 	t.near(fuel + SupplyRules.ON_BOARD.fuel - s.sides[0].fuel, 6.5, 0.05, "race engine: burns it")
 	_put(s, "engine", "big_engine", "tug_engine")
-	t.near(c.ship.engine, 0.9, 0.001, "tug engine: speed")
-	t.near(RefitRules.stats(s).lift, 440.0, 0.001, "tug engine: lift")
+	t.near(c.ship.engine, 1.0, 0.001, "tug engine: speed")
+	t.near(RefitRules.stats(s).fuel, 5.5, 0.001, "tug engine: Fuel")
+	t.near(RefitRules.stats(s).lift, 560.0, 0.001, "tug engine: lift")
 	_put(s, "engine", "big_engine")
 	var weight: float = RefitRules.stats(s, "bow_gun", "heavy_gun").weight
 	_put(s, "bow_gun", "heavy_gun", "twin_gun")
@@ -991,6 +992,59 @@ func test_refit_mark_preview() -> void:
 					t.same(said.ship, s.carrier(0).ship, text + ", all effects")
 					said = RefitRules.after(s, slot, item, hp)
 					_same_ship(s, said, text + ", the same mark")
+
+
+## While the engineers repair something else first, the thing works. A hit gives the goods of the upgrade back.
+func test_refit_mark_waits_and_comes_back() -> void:
+	var s := _wreck()
+	_put(s, "star_room", "workshop")
+	_put(s, "aft_port", "stores")
+	s.sides[0].steel = 100.0
+	s.sides[0].men = 20.0
+	_slot(s, "aft_port").hp = 10.0
+	s.step()
+	t.same(RefitRules.order(s, "star_room", "mark", "dock_shop"), "", "order")
+	s.step()
+	t.check(not RefitRules.in_work(s, "star_room") and RefitRules.works(s, "star_room") > 0.4, "the store comes first")
+	_slot(s, "aft_port").hp = 100.0
+	s.step()
+	s.step()
+	t.check(RefitRules.in_work(s, "star_room"), "now they work on it")
+	var steel := s.sides[0].steel
+	var men := s.sides[0].men
+	RefitRules.hurt(s, "star_room", 500.0)
+	t.check(s.sides[0].steel - steel >= 14.0 and s.sides[0].men - men == 3.0, "the goods come back")
+	t.check(s.sides[0].refit.queue.is_empty() and RefitRules.marks(s) == 0, "no job is left")
+
+
+## A radar mast does not take its power from the radar, and the preview says the same.
+func test_refit_mast_keeps_the_radar() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	c.sys.radar.power = 3
+	c.sys.engine.power = 2
+	c.sys.guns.power = 2
+	c.sys.repair.power = 1
+	var said := RefitRules.after(s, "bow_mount", "mast")
+	_put(s, "bow_mount", "mast")
+	t.same(c.sys.radar.power, 3, "radar")
+	t.same(said.sys.radar, 3, "preview")
+
+
+func test_refit_role_switched_off() -> void:
+	var s := _wreck()
+	for q: Array in ROLE_SHIP.yard.slice(0, 3):
+		_put(s, q[0], q[1], q[2])
+	t.same(RefitRules.role(s), "yard", "a yard ship")
+	t.same(RefitRules.men_for(s, 0, "tank"), 2.0, "fewer people for a tank")
+	s.sides[0].men = 5.0
+	s.sides[0].steel = 100.0
+	s.train(s.carrier(0), "tank")
+	t.near(s.sides[0].men, 3.0, 0.001, "2 Manpower")
+	RefitRules.switch(s, "star_room", false)
+	t.same(RefitRules.role(s), "", "a thing that is off does not count")
+	s.cancel(s.carrier(0), 0)
+	t.near(s.sides[0].men, 5.0, 0.001, "never more back than it cost")
 
 
 func test_refit_mark_save() -> void:

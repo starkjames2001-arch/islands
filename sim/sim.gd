@@ -409,6 +409,7 @@ func place_at(type: String, side: int, at: Island, x: float, z: float, a: float,
 func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
+	var men := RefitRules.men_for(self, maker.side, type) if maker.kind != "building" else d.men
 	if type == "barge":
 		return "Each island with a supply depot has its own supply boat."
 	if type == "missile" and maker.kind != "building" and RefitRules.has(self, maker.side, "launcher") <= 0.0:
@@ -427,14 +428,14 @@ func train(maker: Ent, type: String) -> String:
 		return "You cannot have more than %d units." % SupplyRules.MOST
 	if side.steel < d.steel:
 		return "You need %d Steel." % d.steel
-	if side.men < d.men:
-		return "You need %d Manpower." % d.men
+	if side.men < men:
+		return "You need %d Manpower." % men
 	if side.fuel < d.fuel:
 		return "You need %d Fuel." % d.fuel
 	side.steel -= d.steel
-	side.men -= d.men
+	side.men -= men
 	side.fuel -= d.fuel
-	maker.queue.append({"type": type, "left": d.time, "kit": _kit_for_new(maker.side, type)})
+	maker.queue.append({"type": type, "men": men, "left": d.time, "kit": _kit_for_new(maker.side, type)})
 	return ""
 
 
@@ -460,7 +461,7 @@ func cancel(maker: Ent, i: int) -> String:
 		return "There is nothing to cancel."
 	var d := Spec.of(maker.queue[i].type)
 	sides[maker.side].steel += d.steel
-	sides[maker.side].men += d.men
+	sides[maker.side].men += maker.queue[i].get("men", d.men)
 	sides[maker.side].fuel += d.fuel
 	maker.queue.remove_at(i)
 	return ""

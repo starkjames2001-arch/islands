@@ -35,9 +35,10 @@ Order: `Sim.set_job(side, island, job)`. It returns "" or the reason why not. Ea
 | Job | Price | Goods | Guns that work | More |
 |---|---|---|---|---|
 | `supply` Supply | free | all | 3 | the job at first, and after a change of owner |
-| `hold` Stronghold | free | half | 6 | buildings and trenches take 25% less damage, the capture takes 2 times as long |
-| `port` Port, one for each side | 10 Steel | all, at once, without a boat | 3 | boats of other islands unload here when it is nearer than the ship. Who takes it gets up to 20 Steel and 20 Fuel of the old owner |
+| `hold` Stronghold | free | half, and its boat carries half | 6 | buildings and trenches take 25% less damage, the capture takes 2 times as long |
+| `port` Port, one for each side | 10 Steel | all, at once, without a boat | 1 | boats of other islands unload here when it is nearer than the ship. Who takes it gets up to 20 Steel and 20 Fuel of the old owner |
 
+- For 5 s the player can take a change back (`IsleRoles.undo`), with the Steel.
 - A change takes 45 s. Until then the island makes nothing and has no job (3 guns work). It cannot start while enemies are at the island (`Sim.siege`).
 - No working depot = no job: 3 guns work. So the depot of a stronghold is a good target for planes. The chosen job comes back with a new depot.
 - Guns = gun towers and anti-air guns. Above the limit the newest are silent: they do not shoot and do not stop a capture. An island of nobody has no limit.
