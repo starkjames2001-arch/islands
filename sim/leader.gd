@@ -118,6 +118,11 @@ func think() -> void:
 	if at.owner == side:
 		_won(s, at, fit)
 		return
+	if side == 1 and _must_turn(s, at, fit):
+		phase = "idle"
+		goal = ""
+		_rally_for = ""
+		return
 	var foe := threat(s, at)
 	if phase == "gather":
 		_gather(s, at, fit, tanks, power, foe)
@@ -186,7 +191,7 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 	for one in s.islands:
 		if one.owner == side or _avoid.get(one.id, 0.0) > s.t:
 			continue
-		if side == 1 and one.owner == 0 and _too_soon(s, one):
+		if side == 1 and (one.owner == 0 and _too_soon(s, one) or _in_the_way(s, Vector2(x, z), one)):
 			continue
 		var foe := threat(s, one)
 		if tanks < 1 or power < foe.sum * need:
@@ -208,6 +213,29 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 ## The enemy leaves the player some time: at the start of the war, and after each island that he takes. A counter-attack comes later.
 static func _too_soon(s: Sim, one: Island) -> bool:
 	return s.t < s.numbers.first or s.t < one.taken + s.numbers.grace
+
+
+## The player took this island while the group was on its way, or one that lies on the way. A fight that has begun goes on.
+func _must_turn(s: Sim, at: Island, fit: Array[Ent]) -> bool:
+	if fit.any(func(u: Ent) -> bool: return at.dist_to(u) < at.r + 15.0):
+		return false
+	if at.owner == 0 and _too_soon(s, at):
+		return true
+	var mid := Vector2.ZERO
+	for u in fit:
+		mid += Vector2(u.x, u.z) / fit.size()
+	return phase == "gather" and _in_the_way(s, mid, at)
+
+
+## Tanks drive straight over the islands on their way, and shoot at all that they meet there. So the time that the player has
+## after he took an island counts for these too.
+static func _in_the_way(s: Sim, from: Vector2, to: Island) -> bool:
+	for one in s.islands:
+		if one != to and one.owner == 0 and _too_soon(s, one):
+			var p := Geometry2D.get_closest_point_to_segment(Vector2(one.x, one.z), from, Vector2(to.x, to.z))
+			if one.dist_xz(p.x, p.y) < one.r + 40.0 and one.dist_xz(from.x, from.y) > one.r:
+				return true
+	return false
 
 
 func _worth(s: Sim, one: Island) -> float:

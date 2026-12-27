@@ -63,7 +63,7 @@ func _init() -> void:
 			"why": "%d upgrades of one colour give your ship a strong ability" % RefitRules.ROLE_AT,
 			"again": "ship", # after its time it still stands in this station
 			"done": func(u: Ui) -> bool: return u.refit() == null or RefitRules.marks(u.sim) > 0,
-			"wait": func(u: Ui) -> bool: return _built(u) < 3 or best_mark(u) == ""},
+			"wait": func(u: Ui) -> bool: return _built(u) < 2 or best_mark(u) == ""},
 		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "hangar": "On the card Tank, click Build: you need 2 more tanks", "why": "Foundry has a gun tower. A larger group wins the fight",
 			"done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
 		{"id": "scout", "text": "Open the map (key {to_map}) and scout Foundry", "map": "Click Foundry, then click Scout it", "why": "The scout plane shows you the guns before your tanks go", "isle": "foundry",
@@ -136,6 +136,8 @@ func update(u: Ui) -> void:
 		s = _round(s, u)
 	elif s.id != "raid" and not help.is_empty(): # people in the water, the first time in this war
 		s = help
+	elif s == steps[now]:
+		s = UiAdvice.look(self, s, u)
 	_began.get_or_add(s.id, u.sim.t)
 	why = s.why
 	isle = s.get("isle", "")
@@ -219,12 +221,8 @@ func _tell(s: Dictionary, u: Ui) -> String:
 			return "Press {next} until you drive a tank"
 	var more := ""
 	if s.id == "six":
-		more = ". You have %d" % _held(u)
-		var gone: Array[String] = WarLog.gone(u.sim) if u.sim is Sim else ([] as Array[String])
-		if not gone.is_empty():
-			isle = gone[-1]
-			more = ". You hold %d of 6 islands" % _held(u)
-	if isle == "" or s.id == "sail" or foe != null:
+		more = ". You hold %d of 6 islands" % _held(u)
+	if isle == "" or s.id == "sail" or foe != null or s.has("do") or s.id == "tanks":
 		return _words(s, u) + more
 	var at: Object = u.sim.island(isle)
 	if at.owner != 0:

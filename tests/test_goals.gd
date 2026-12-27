@@ -89,7 +89,7 @@ func test_goals_from_start_to_end() -> void:
 	t.check(u.goals.text == "Build a supply depot on Saltmarsh", u.goals.text)
 	_pump(s, "saltmarsh")
 	_goal(u, "six", "more islands")
-	t.check(u.goals.text.ends_with("You have 3"), u.goals.text)
+	t.check(u.goals.text.ends_with("You hold 3 of 6 islands"), u.goals.text)
 	_own(s, ["tern", "harrow", "maren"])
 	_goal(u, "kettle", "Kettle")
 	_own(s, ["kettle"])
