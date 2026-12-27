@@ -1,21 +1,27 @@
 class_name Pilot
 extends RefCounted
-## The weapons station, driving of units, and the camera under a drone.
+## The weapons station, driving of units, and the camera under a plane.
 
-const SEE := {"scout": 520.0, "striker": 340.0} ## how far the camera of a drone sees
+const SEE := {"scout": 520.0, "striker": 340.0} ## how far the camera of a plane sees
 const AIM_TIME := 4.0 ## seconds until the deck gun knows the place
 const CAM_WIDE := 48.0
 const CAM_NEAR := 6.0
+const TAP := 0.25 ## seconds that a short click waits for the next step of the rules
+const AT_WRECK := 3.5 ## seconds until the next vehicle is offered
 
 var g: Game
 var id := 0 ## the unit that the player drives
 var aimed: Ent = null ## the enemy in the crosshair
+var point := Vector3.ZERO ## the place under the crosshair
 var steered := 0 ## the missile that follows the crosshair
 var _eye := Vector3.ZERO ## smooth place of the camera
 var _fresh := true
-var _lost := 0.0 ## seconds since the driven unit was lost
+var tap := 0.0 ## a click that no step of the rules has read yet: seconds that it still counts
+var lost := {} ## the driven unit is gone: {text, t: seconds since then}. The view stays at its place
+var _unit: Ent = null ## the driven unit, also when it is gone
+var _hurt := 0.0 ## the time of the last hit on it that the player felt
 
-# the camera under a drone
+# the camera under a plane
 var spotting := false
 var spot_fov := CAM_WIDE
 var spot_aim := 0.0
@@ -37,6 +43,9 @@ func reset() -> void:
 	steered = 0
 	spotting = false
 	track = 0
+	tap = 0.0
+	lost = {}
+	_unit = null
 
 
 func driven() -> Ent:
@@ -49,6 +58,7 @@ func driven() -> Ent:
 func start(mode: String, _old: String) -> bool:
 	_fresh = true
 	aimed = null
+	lost = {}
 	var c := g.sim.carrier(0)
 	if mode == "weapons":
 		g.sim.take_hand(c)
@@ -84,6 +94,9 @@ func _free() -> void:
 		if u.hand != null:
 			g.sim.free_hand(u)
 		g.world.set_hidden(u.id, false)
+	elif not lost.is_empty():
+		id = 0
+	lost = {}
 	spotting = false
 	track = 0
 
@@ -102,6 +115,10 @@ func next(quiet := false) -> void:
 	var l := list()
 	if l.is_empty():
 		return
+	if not lost.is_empty():
+		take(_offer())
+		g.audio.ui("click")
+		return
 	var at := -1
 	for i in l.size():
 		if l[i].id == id:
@@ -109,6 +126,15 @@ func next(quiet := false) -> void:
 	take(l[(at + 1) % l.size()])
 	if not quiet:
 		g.audio.ui("click")
+
+
+## After a loss: the nearest other unit. Those on the deck come last.
+func _offer() -> Ent:
+	var best: Ent = null
+	for u in list():
+		if best == null or u.deck == best.deck and u.dist_to(_unit) < best.dist_to(_unit) or best.deck and not u.deck:
+			best = u
+	return best
 
 
 func take(u: Ent) -> bool:
@@ -124,8 +150,12 @@ func take(u: Ent) -> bool:
 
 func _take(u: Ent) -> void:
 	id = u.id
+	_unit = u
+	_hurt = u.hurt
+	lost = {}
+	g.zoomed = false
 	_fresh = true
-	g.yaw = u.ta if u.type == "tank" else u.a
+	g.yaw = u.ta if u.lands() else u.a
 	g.pitch = -0.14
 	var why := g.sim.take_hand(u)
 	if why != "":
@@ -134,11 +164,21 @@ func _take(u: Ent) -> void:
 
 # ---------- keys ----------
 
-func key(k: Key) -> bool:
-	match k:
-		KEY_R:
-			if g.mode == "weapons" or g.mode == "vehicles" and spotting:
+func key(act: String) -> bool:
+	match act:
+		"missile":
+			if g.mode == "map":
+				g.ui.arm_missile()
+			elif g.mode == "vehicles" and not spotting and aimed == null:
+				g.ui.result("Point at an enemy first.")
+			elif g.mode in ["weapons", "vehicles"]:
 				_missile()
+			else:
+				g.ui.result(Keys.fill("Fire missiles from the weapons station ({to_weapons}) or the map ({to_map})."))
+			return true
+		"home":
+			if g.mode == "map":
+				g.ui.come_back()
 				return true
 			if g.mode == "vehicles":
 				var u := driven()
@@ -148,11 +188,16 @@ func key(k: Key) -> bool:
 					if g.ui.result(g.sim.command(0, l, c.x, c.z, c)):
 						g.ui.toast("%s returns to the carrier." % Ui.title(u), "info")
 				return true
-		KEY_G:
-			if g.mode == "weapons":
-				g.ui.result(g.sim.fire_torp(0, g.yaw))
+		"torpedo":
+			if g.mode != "weapons":
+				g.ui.result(Keys.fill("Fire torpedoes from the weapons station ({to_weapons})."))
 				return true
-		KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT: # after "send it home", a key takes the control again
+			# it starts next to the middle of the ship, not at the gun
+			var c := g.sim.carrier(0)
+			var near := c.dist_xz(point.x, point.z) < 60.0
+			g.ui.result(g.sim.fire_torp(0, g.yaw if near else atan2(point.z - c.z, point.x - c.x)))
+			return true
+		"forward", "left", "back", "right": # after "send it home", a key takes the control again
 			if g.mode == "vehicles" and not spotting:
 				var u := driven()
 				if u and u.hand == null and not (u.app == 2 and not u.deck) and u.ph == "":
@@ -162,7 +207,7 @@ func key(k: Key) -> bool:
 	return false
 
 
-## Z: decoys against missiles, and a noisemaker against torpedoes.
+## Decoys against missiles, and a noisemaker against torpedoes.
 func defend() -> void:
 	var c := g.sim.carrier(0)
 	var torp := false
@@ -185,29 +230,24 @@ func _missile() -> void:
 		why = g.sim.fire_missile(0, aimed.id)
 		steered = 0
 	else:
-		var p = _cross_point(1290.0)
-		if p == null:
-			why = "Point at an enemy, the sea or the land."
-		else:
-			why = g.sim.steer_missile(0, p.x, p.y, true)
-			if why == "":
-				steered = g.sim.missiles[-1].id
+		var p := _cross_point(1290.0)
+		why = g.sim.steer_missile(0, p.x, p.y, true)
+		if why == "":
+			steered = g.sim.missiles[-1].id
 	if g.ui.result(why):
 		g.ui.toast("Missile away." if steered == 0 else "Missile away. It follows your crosshair.", "info")
 
 
 ## The place under the crosshair, at most `far` from the carrier
-func _cross_point(far: float) -> Variant:
-	var o := g.cam.global_position
-	var p = g.ground_ray(o, -g.cam.global_basis.z, far * 1.5)
+func _cross_point(far: float) -> Vector2:
 	var c := g.sim.carrier(0)
 	var here := Vector2(c.x, c.z)
-	if p == null:
-		return here + Vector2(cos(g.yaw), sin(g.yaw)) * far
-	return here + (p - here).limit_length(far)
+	return here + (Vector2(point.x, point.z) - here).limit_length(far)
 
 
 func click() -> void:
+	if g._hold_fire <= 0.0 and g._next == "":
+		tap = TAP
 	if g.mode == "vehicles" and spotting:
 		if track == 0:
 			g.ui.result("Look at an enemy first.")
@@ -217,9 +257,12 @@ func click() -> void:
 			g.ui.toast("The deck gun fires at the target.", "info")
 
 
-func wheel(by: float) -> void:
-	if spotting:
-		spot_fov = clampf(spot_fov * (0.86 if by > 0 else 1.16), CAM_NEAR, CAM_WIDE)
+func zoom_by(factor: float) -> void:
+	spot_fov = clampf(spot_fov / maxf(0.1, factor), CAM_NEAR, CAM_WIDE)
+
+
+func zoom_key() -> void:
+	spot_fov = CAM_WIDE if spot_fov < CAM_WIDE * 0.8 else CAM_WIDE * 0.3
 
 
 ## The right mouse button. True: it is used up, no normal zoom.
@@ -232,6 +275,7 @@ func second_button() -> bool:
 	track = 0
 	spot_aim = 0.0
 	spot_fov = CAM_WIDE
+	g.zoomed = false
 	if spotting:
 		g.sim.free_hand(u)
 		var l: Array[Ent] = [u]
@@ -262,29 +306,24 @@ func look(d: Vector2) -> bool:
 
 func control(dt: float) -> void:
 	if g._next != "" or dt <= 0.0:
+		tap = 0.0
 		return
+	tap -= dt
 	var c := g.sim.carrier(0)
 	if g.mode == "weapons":
 		if c.hand == null:
 			g.sim.take_hand(c)
 		c.hand.aim = g.yaw
-		c.hand.fire = g.firing()
+		c.hand.fire = _trigger()
 	elif g.mode == "vehicles":
 		var u := driven()
-		if u == null: # it is lost: look at the place for a moment, then take the next one
-			_lost += dt
-			if _lost < 1.8:
-				return
-			_lost = 0.0
-			id = 0
-			next(true)
-			if id == 0:
-				g.ui.toast("No vehicles are left outside.", "info")
-				g.enter("bridge")
+		_watch_hull()
+		if u == null: # it is lost: the view stays there until the player takes another one
+			lost.t += dt
 			return
 		if spotting:
 			if u.deck or u.back:
-				g.ui.toast("The drone flies home. The camera is off.", "warn")
+				g.ui.toast("The plane flies home. The camera is off.", "warn")
 				g.world.set_hidden(u.id, false)
 				spotting = false
 			else:
@@ -296,15 +335,69 @@ func control(dt: float) -> void:
 		if m == null:
 			steered = 0
 		elif m.goal != null and (g.mode == "weapons" or spotting):
-			var p = _cross_point(1290.0)
-			if p != null:
-				m.goal = p
+			m.goal = _cross_point(1290.0)
+
+
+func _trigger() -> bool:
+	return g.firing() or tap > 0.0
+
+
+## After each step of the rules: it has read a short click, so this click does not fire again.
+func stepped() -> void:
+	tap = 0.0
+	var u := g.sim.carrier(0) if g.mode == "weapons" else driven()
+	if u != null and u.hand != null and not g.firing():
+		u.hand.fire = false
+
+
+## A hit on the driven unit, or its loss.
+func _watch_hull() -> void:
+	if _unit == null or not lost.is_empty():
+		return
+	var by := g.sim.ent(_unit.from_id) if g.sim.t - _unit.hurt < 0.3 else null
+	if by != null and by.kind != "missile" and by.dist_to(_unit) > maxf(by.spec.range, by.spec.far) + 40.0: # an older hit: this one has no enemy
+		by = null
+	if _unit.hurt > _hurt:
+		_hurt = _unit.hurt
+		g.ui.hud.event({"type": "struck", "at": Vector2(by.x, by.z) if by != null else null})
+		g.world.shake = maxf(g.world.shake, 0.5)
+		g.audio.ui("thud")
+	if g.sim.ent(id) != null:
+		return
+	var name := Ui.title(_unit)
+	var text := "%s lost" % name
+	if _unit.hp > 0.0:
+		text = "The %s is inside the carrier" % name.to_lower() if _unit.aboard else "A lifter carries the %s now" % name.to_lower()
+	elif by != null:
+		text += ". %s hit it" % _who(by)
+	elif _unit.flies and _unit.air <= 0.0:
+		text += ". It had no fuel"
+	lost = {"text": text, "t": 0.0}
+	g.world.set_hidden(id, false)
+	aimed = null
+	g.zoomed = false
+	spotting = false
+	track = 0
+
+
+static func _who(e: Ent) -> String:
+	if e.type == "carrier":
+		return "The enemy carrier"
+	return "An enemy %s" % Ui.title(e).to_lower()
+
+
+## For the screen after a loss: {text, ready: offer the next one, next: Ent or null, far, inside: units that wait in the ship}. Empty: nothing is lost.
+func lost_view() -> Dictionary:
+	if lost.is_empty() or g.mode != "vehicles":
+		return {}
+	var u := _offer()
+	return {"text": lost.text, "ready": lost.t > AT_WRECK, "next": u, "far": u.dist_to(_unit) if u != null else 0.0, "inside": g.sim.carrier(0).bay.size() + g.sim.carrier(0).out.size()}
 
 
 func _drive(u: Ent) -> void:
 	var k := g.keys()
 	var h: Dictionary = u.hand
-	h.fire = g.firing()
+	h.fire = _trigger()
 	h.aim = g.yaw
 	if not u.flies:
 		h.gas = k.y if k.y > 0.0 else k.y * 0.5
@@ -331,24 +424,27 @@ func camera(dt: float) -> float:
 		var f := Vector3(cos(g.yaw), 0, sin(g.yaw))
 		g.cam.global_position = gun + Vector3.UP * 7.5 - f * 13.0
 		g.cam.global_basis = Game._look(g.yaw, g.pitch)
-		_find_aim(c, c.spec.range * 1.15 + 900.0)
-		return 17.0 if g.zoomed else 0.0
+		_find_aim(c, 1300.0)
+		return g.lens(17.0)
 	var u := g.sim.ent(id)
-	if u == null:
-		return 0.0
-	var x := g.world.view_pos(u.id)
+	var gone := u == null
+	if gone: # look around at the wreck
+		if lost.is_empty():
+			return 0.0
+		u = _unit
+	var x := Transform3D(Basis(), _eye) if gone else g.world.view_pos(u.id)
 	if spotting:
+		_eye = x.origin
 		g.world.set_hidden(u.id, true)
 		g.cam.global_position = x.origin + Vector3.DOWN * 1.5
 		g.cam.global_basis = Game._look(g.yaw, g.pitch)
 		return spot_fov
-	if u.lock or u.hand == null: # the unit works alone: the view turns with it slowly
+	if not gone and (u.lock or u.hand == null): # the unit works alone: the view turns with it slowly
 		if u.flies:
 			g.yaw = lerp_angle(g.yaw, u.a, 1.0 - exp(-dt * 1.5))
-	var back := 21.0 if u.flies else 14.0 if u.type == "tank" else 24.0
-	var up := 5.0 if u.flies else 4.6 if u.type == "tank" else 8.0
-	if g.zoomed:
-		back *= 0.75
+	var back := 21.0 if u.flies else 14.0 if u.type == "tank" else 13.0 if u.type == "soldiers" else 24.0
+	var up := 5.0 if u.flies else 4.6 if u.type == "tank" else 4.4 if u.type == "soldiers" else 8.0
+	back *= 1.0 - 0.25 * g.zoom
 	var p := clampf(g.pitch, -1.1, 0.7)
 	var look := Game._look(g.yaw, p)
 	# the middle is smooth, so that bumps and the steps of the rules do not shake the picture
@@ -357,22 +453,18 @@ func camera(dt: float) -> float:
 	var at := _eye + Vector3.UP * up + look.z * back
 	at.y = maxf(at.y, g.world.ground_y(at.x, at.z) + 1.8)
 	g.cam.global_transform = Transform3D(look, at)
-	_find_aim(u, maxf(u.spec.range * 1.4, 160.0))
-	return 26.0 if g.zoomed else 0.0
+	if not gone:
+		_find_aim(u, maxf(u.spec.range * 1.4, 400.0))
+	return g.lens(26.0)
 
 
-## The enemy nearest to the middle of the picture
+## The place and the enemy under the crosshair. The gun points there.
 func _find_aim(from: Ent, far: float) -> void:
-	aimed = null
-	var least := 0.05 * g.cam.fov / 62.0
-	for l: Array in [g.sim.foe_units(0), g.sim.foe_buildings(0)]:
-		for e: Ent in l:
-			if e.deck or e.hp <= 0.0 or e.dist_to(from) > far or not (g.sim.visible(e) or e.kind == "building" and e.known):
-				continue
-			var off := _off(e) - atan2(e.r, e.dist_to(from)) * 0.7
-			if off < least:
-				least = off
-				aimed = e
+	var seen := AimRules.look(g.sim, from, g.cam.global_position, -g.cam.global_basis.z, far)
+	point = seen.at
+	aimed = seen.e
+	if from.hand != null:
+		from.hand.point = point
 
 
 func _off(e: Ent) -> float:
@@ -385,10 +477,12 @@ func _middle(e: Ent) -> Vector3:
 	return x + Vector3.UP * (7.0 if e.kind == "building" else 12.0 if e.type == "carrier" else 1.5)
 
 
-# ---------- the camera under a drone ----------
+# ---------- the camera under a plane ----------
 
 func _spot(u: Ent, dt: float) -> void:
 	aimed = null
+	var dir := -g.cam.global_basis.z
+	point = g.cam.global_position + dir * minf(AimRules.ground_on_ray(g.sim, g.cam.global_position, dir, 1500.0), 1500.0)
 	var far: float = SEE[u.type] * g.sim.weather().sight
 	var eye := g.cam.global_position
 	var e := g.sim.ent(track) if track else null
@@ -431,7 +525,7 @@ func _spot(u: Ent, dt: float) -> void:
 			g.audio.ui("switch")
 		var p = g.ground_ray(eye, -g.cam.global_basis.z, 900.0)
 		spot_dist = Vector2(eye.x, eye.z).distance_to(p) if p != null else 0.0
-	# the drone flies circles around the place that the player watches
+	# the plane flies circles around the place that the player watches
 	_orbit_in -= dt
 	if _orbit_in < 0.0:
 		_orbit_in = 1.5
@@ -459,8 +553,8 @@ func spot_view() -> Variant:
 	if e:
 		if g.sim.shielded(e):
 			words = "Shield. Take Kettle first"
-		elif e.dist_to(c) > SpotRules.RANGE:
-			words = "Too far for the deck gun: %d of %d m" % [e.dist_to(c), SpotRules.RANGE]
+		elif e.dist_to(c) > c.spec.far:
+			words = "Too far for the deck gun: %d of %d m" % [e.dist_to(c), c.spec.far]
 		elif c.gun_load > 0.0:
 			words = "The deck gun loads: %d s" % ceili(c.gun_load)
 	return {"zoom": tan(deg_to_rad(CAM_WIDE / 2)) / tan(deg_to_rad(g.cam.fov / 2)), "aim": spot_aim, "target": e, "dist": spot_dist, "text": words}

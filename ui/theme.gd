@@ -5,14 +5,14 @@ extends RefCounted
 const BG := Color("10171b")
 const PANEL := Color(0.0627, 0.0902, 0.1059, 0.9)
 const PANEL_CARD := Color(0.0627, 0.0902, 0.1059, 0.95) ## over the map, where names would shine through
-const PANEL_SOFT := Color(0.0627, 0.0902, 0.1059, 0.72)
+const PANEL_SOFT := Color(0.0627, 0.0902, 0.1059, 0.82)
 const RAISED := Color("1c272d")
 const RAISED_HI := Color("26353c")
 const RAISED_LO := Color("0c1215")
 const LINE := Color("2f4148")
 const TEXT := Color("e6f2ef")
-const MUTED := Color("8fb8b2")
-const FAINT := Color("5d7a78")
+const MUTED := Color("b3d1cc")
+const FAINT := Color("7f9c99")
 const TEAL := Color("5cc9c0")
 const ORANGE := Color("e07b2a")
 const ORANGE_HI := Color("f19244")
@@ -20,8 +20,11 @@ const ORANGE_LO := Color("b85f1b")
 const ON_ORANGE := Color("120b05")
 const DANGER := Color("ff7a66")
 const DANGER_BG := Color("4a1f1b")
+const ENEMY_BG := Color("8f2a22") ## behind the largest red news
+const COVER := 0.99 ## how much of the console behind a station with panels is hidden
 const GOOD := Color("7ccf5e")
 const ENEMY := Color("d8483c")
+const COUNT := Color("c93a2e") ## the red number: white text on it has a contrast of 5.1
 const NOBODY := Color("c9c2a4")
 
 const BTN := 44.0 ## height of all things to click. 39 real pixels at 1280x720
@@ -33,9 +36,9 @@ static var k := 1.0 ## the text size setting, 0.9 to 1.4
 static var _fonts := {}
 
 
-## Font size after the text size setting. Nothing is smaller than 15 at 100%.
+## Font size after the text size setting. Nothing is smaller than 16.
 static func fs(n: float) -> int:
-	return roundi(n * k)
+	return maxi(16, roundi(n * k))
 
 
 ## A length that has to grow together with the text, for example the height of a row.
@@ -85,6 +88,7 @@ static func make() -> Theme:
 	t.set_constant("line_spacing", "Label", 0)
 	_button(t, "Button", RAISED, RAISED_HI, RAISED_LO, TEXT, LINE)
 	_button(t, "MainButton", ORANGE, ORANGE_HI, ORANGE_LO, ON_ORANGE, Color.TRANSPARENT)
+	_button(t, "BuildButton", Color("2f434c"), Color("3b545f"), RAISED_LO, TEXT, FAINT) # it stands out from the choices next to it
 	_button(t, "FlatButton", Color.TRANSPARENT, RAISED_HI, RAISED_LO, TEXT, Color.TRANSPARENT)
 	_button(t, "DangerButton", DANGER_BG, Color("65291f"), Color("351512"), Color("ffd9d2"), Color("7c382f"))
 	_button(t, "MenuButton2", Color.TRANSPARENT, RAISED_HI, RAISED_LO, TEXT, Color.TRANSPARENT)
@@ -99,7 +103,7 @@ static func make() -> Theme:
 	t.set_stylebox("grabber_pressed", "VScrollBar", box(TEAL, Color.TRANSPARENT, 0, Vector2(3, 3)))
 	t.set_stylebox("panel", "TooltipPanel", box(BG, LINE, 1, Vector2(10, 6)))
 	t.set_color("font_color", "TooltipLabel", TEXT)
-	t.set_font_size("font_size", "TooltipLabel", fs(15))
+	t.set_font_size("font_size", "TooltipLabel", fs(16))
 	return t
 
 

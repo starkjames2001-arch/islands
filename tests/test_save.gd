@@ -14,7 +14,7 @@ static func _play(s: Sim, steps: int) -> String:
 		s.events.clear()
 	for u: Ent in s.units + s.buildings + s.missiles:
 		log.append("%d %s %.9f %.9f %.9f %.9f" % [u.id, u.type, u.x, u.z, u.a, u.hp])
-	log.append("%d %.9f %.9f" % [s._dice, s.sides[0].parts, s.sides[1].fuel])
+	log.append("%d %.9f %.9f" % [s._dice, s.sides[0].steel, s.sides[1].fuel])
 	return "\n".join(log).md5_text()
 
 

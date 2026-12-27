@@ -30,7 +30,7 @@ func test_units_in_the_bay_launch_alone() -> void:
 	t.same(tank.next.size(), 1, "the order waits")
 	t.run(s, 3.0)
 	t.check(not tank.aboard and s.by_id.has(tank.id), "outside")
-	t.same(c.bay.size(), 2, "the others stay inside")
+	t.same(c.bay.size(), 3, "the others stay inside")
 	t.check(t.until(s, 150.0, func() -> bool: return at.owner == 0) > 0.0, "the island is ours")
 	t.run(s, 5.0)
 	t.same(tank.order.t, "idle", "the tank guards it")
@@ -201,7 +201,7 @@ func test_build() -> void:
 	t.same(s.build(0, at, "pump"), "Take this island first.", "not ours")
 	at.owner = 0
 	t.same(s.build(0, at, "pump"), "", "pump")
-	t.same(s.build(0, at, "pump"), "Cinder already has a pump.", "one pump")
+	t.same(s.build(0, at, "pump"), "Cinder already has a supply depot.", "one pump")
 	t.same(s.build(0, at, "tower"), "", "tower")
 	t.same(s.build(0, at, "tower"), "", "second tower")
 	var towers := at.buildings.filter(func(b: Ent) -> bool: return b.type == "tower")
@@ -209,8 +209,9 @@ func test_build() -> void:
 	t.check(towers[0].dist_xz(at.dock_at.x, at.dock_at.y) < at.buildings[0].dist_xz(at.dock_at.x, at.dock_at.y), "towers stand at the front")
 	t.run(s, 9.0)
 	t.near(at.buildings[0].prog, 1.0, 0.001, "ready")
-	s.sides[0].parts = 2.0
-	t.same(s.build(0, at, "factory"), "You need 12 Parts.", "no parts")
-	s.sides[0].parts = 200.0
+	s.sides[0].steel = 2.0
+	t.same(s.build(0, at, "factory"), "You need 12 Steel.", "no steel")
+	s.sides[0].steel = 200.0
 	s.add_unit("tank", 1, at.x, at.z + 40.0, 0.0)
-	t.same(s.build(0, at, "factory"), "You cannot build there. Enemies are too near.", "battle")
+	t.same(s.build(0, at, "factory"), "You cannot build: an enemy tank is too near. Send your tanks.", "battle")
+	t.check("gunboats" in Orders.too_near(s.add_unit("gunboat", 1, at.x + 90.0, at.z, 0.0)), "a gunboat needs another answer")

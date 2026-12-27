@@ -30,7 +30,7 @@ var cd := 0.0 ## seconds until the gun is ready
 var sight := 0.0
 var v := 0.0 ## speed now, always positive
 var sp := 0.0 ## speed, negative = backwards
-var rud := 0.0 ## rudder of the carrier now, -1 to 1
+var rud := 0.0 ## rudder of the carrier now, -1 to 1. A tank or boat by hand: how fast it turns, radians each second
 
 # orders
 var order := {"t": "idle"} ## t: idle move go hold attack board patrol guard drop fetch. With x, z or target (an id)
@@ -60,6 +60,7 @@ var spot := -1
 var slung: Ent = null ## the tank under a lifter
 var flies := false ## it is an aircraft
 var plane := false ## it is an aircraft that needs the runway
+var ride := 0 ## it moves with the ship but does not stand on it. Aircraft: 1 = goes straight up or down. Tanks and boats: 1 to 4 = leave by this door, -1 to -4 = come in
 var lx := 0.0 ## place on the deck: along the ship and across it, in metres. la: heading against the ship
 var lz := 0.0
 var la := 0.0
@@ -67,6 +68,8 @@ var plx := 0.0 ## the same, one step ago
 var plz := 0.0
 var pla := 0.0
 var long_air := false ## it has the large fuel tanks
+var more_air := false ## it was filled from the fuel tanks of the ship (RefitRules)
+var most_air := false ## the same, from plane tanks
 var low := 0.0 ## lifter: seconds that it already hovers over the place for the tank
 var miss := 0.0 ## the landing failed, and it flies around until this time
 var climb := 0.0 ## metres each second up, or down
@@ -74,9 +77,18 @@ var climb := 0.0 ## metres each second up, or down
 # barge
 var load := 0.0
 var cargo := ""
+var folk := 0.0 ## people from the houses of its island
 
 # tank with robots
 var bots := 0.0
+
+# soldiers on foot: InfantryRules
+var dug := false ## they kneel or lie in cover
+var still := 0.0 ## seconds since they stopped
+var beach = null ## null, or [x, z, a]: where their rubber boat lies
+var ashore := false
+var den := Vector2.INF ## the place in cover that they run to
+var den_t := 0.0 ## time for the next look for cover
 
 # building
 var prog := 1.0 ## 0 to 1 while it is built
@@ -92,6 +104,10 @@ var missiles := 0
 var flares := 0
 var tube := 0.0 ## seconds until the missile launcher is ready
 var sys := {} ## engine, radar, guns, repair: {hp, power, out}
+var hands := {} ## how well the crew does each work: repair, guns, deck. 1 = normal, no entry = normal
+var power_max := Rules.POWER ## units of power for the four systems. More with a generator, less when equipment takes some
+var gun := "" ## the deck gun: a key of Rules.SHIP_GUNS
+var ship := {} ## what the equipment of the ship does: engine, radar, repair, guns, gun, flak, planes, build. 1 = normal, no entry = normal. RefitRules writes it
 var rally = null ## null, or a Vector2: new units go there
 var eels := 0 ## torpedoes in the tubes of the carrier
 var pings := 0 ## noisemakers
@@ -99,6 +115,8 @@ var eel_load := 0.0 ## seconds since the loading of the next torpedo began. 0 = 
 var eel_wait := 0.0 ## seconds until the next tube can fire
 var gun_load := 0.0 ## seconds until the deck gun can fire at a far target again
 var hold := false ## no take-offs
+var doors: Array[float] = [0.0, 0.0, 0.0, 0.0] ## the side doors stay open until this time: left back, left front, right back, right front
+var gate := -1 ## the door for the next unit that leaves
 var busy := 0 ## id of the aircraft that uses the runway
 
 # missile and torpedo
@@ -125,15 +143,22 @@ var nudge := Vector2.ZERO ## push from other units that Sim.frame() still has to
 var scan_t := -1.0
 var scan_near := 0.0
 var scan_version := -1
+# hills between the gun and its target (Combat.sees, Combat.or_open)
+var sight_id := 0 ## the target of the last look
+var sight_t := -1.0 ## look again at this time
+var sight_ok := true
+var look_t := -1.0 ## when it may look for another target again
+var blind_id := 0 ## gunboat: no water with a free line to this target, until blind_t
+var blind_t := -1.0
 
-var auto := false ## an attack drone that protects the ship alone
+var auto := false ## an attack plane that protects the ship alone
 var by_hand := false ## the player started this take-off
 var run := 0.0 ## speed on the runway
 var spot_wait := -1 ## the place on the deck that a lifter flies to
 var app_t := 0.0
 var tried := false ## this landing already had its test for wind
 var tries := 0 ## failed landings
-var mark := 0 ## id of the thing that a guard drone attacks
+var mark := 0 ## id of the thing that a guard plane attacks
 var pass_t := 0.0 ## fly straight on until this time, after an attack run
 var visit := "" ## the island that a patrol flies to
 
@@ -160,6 +185,11 @@ var seen_by_foe := false
 var any := false ## a steered missile that also hits an enemy on its way
 
 
+## It drives or walks on islands and takes them, and it crosses the water without the ways of ships.
+func lands() -> bool:
+	return type == "tank" or type == "soldiers"
+
+
 func set_kit(new_kit: String) -> void:
 	kit = new_kit
 	refresh_spec()
@@ -167,7 +197,9 @@ func set_kit(new_kit: String) -> void:
 
 func refresh_spec() -> void:
 	base = Spec.of(type, "", false)
-	spec = Spec.of(type, kit, long_air)
+	spec = Spec.of(type, gun if type == "carrier" else kit, long_air, more_air, most_air)
+	if Traits.reach(self) != 1.0:
+		spec = Spec.high(type, Traits.reach(self))
 	cls = base.cls
 	flies = kind == "unit" and base.air > 0.0
 	plane = flies and type != "lifter"
@@ -187,6 +219,11 @@ func clear_path() -> void:
 	if not path.is_empty():
 		path = PackedVector2Array()
 	best = INF
+
+
+## Its place is lx, lz on the ship, and not a place in the world.
+func on_ship() -> bool:
+	return flies and deck or ride != 0
 
 
 ## No order, and this place is its post.
@@ -219,7 +256,7 @@ func snapshot() -> void:
 	pa = a
 	pta = ta
 	palt = alt
-	if deck:
+	if on_ship():
 		plx = lx
 		plz = lz
 		pla = la

@@ -128,10 +128,12 @@ static func step_robot(s: Sim, u: Ent) -> void:
 	u.a = atan2(at.z - u.z, at.x - u.x)
 	u.ta = u.a
 	u.v = u.spec.speed * (1.4 if s.has_prize(u.side, "robots") else 1.0)
+	u.v *= SiteRules.crossing(at, u.side, u.x, u.z)
 	u.x += cos(u.a) * u.v * Sim.DT
 	u.z += sin(u.a) * u.v * Sim.DT
 	for b in at.buildings:
-		_around(u, b.x, b.z, b.r)
+		if b.type != "trench":
+			_around(u, b.x, b.z, b.r)
 	for i in range(1, at.solid.size()):
 		_around(u, at.solid[i].x, at.solid[i].z, at.solid[i].r)
 
@@ -180,13 +182,21 @@ static func step(s: Sim) -> void:
 		if u.type == "robot":
 			if u.inside:
 				_add(robots, s.island(u.isle), u.side)
-		elif u.type == "tank":
+		elif u.lands():
 			var at := s.island_at(u.x, u.z)
 			if at != null:
 				_add(tanks, at, u.side)
 	for one in s.islands:
-		if one.owner >= 0 and one.res != "food" and s.has_pump(one):
-			one.stock = minf(60.0, one.stock + 0.28 * Sim.DT)
+		if one.owner >= 0:
+			var pump := s.has_pump(one)
+			IsleRoles.step(s, one, pump)
+			if pump and one.job_t <= 0.0:
+				one.stock = minf(SupplyRules.STORE, one.stock + SupplyRules.PUMP[one.res] * IsleRoles.GOODS[one.job] / 60.0 * Sim.DT)
+			SiteRules.step(one)
+			if pump and one.job == "port" and one.job_t <= 0.0:
+				SupplyRules.step_port(s, one)
+			elif pump or one.folk >= 1.0:
+				SupplyRules.step_dock(s, one)
 		_capture(s, one, tanks.get(one, [0, 0]), robots.get(one, [0, 0]))
 
 
@@ -203,10 +213,10 @@ static func _only_side(n: Array) -> int:
 	return 1 if n[1] > 0 and n[0] == 0 else -1
 
 
-## Is a finished gun tower here that is not of this side?
+## Is a finished gun tower here that is not of this side? Silent ones stop nobody.
 static func _has_tower(one: Island, side: int, prog := 1.0) -> bool:
 	for b in one.buildings:
-		if b.side != side and b.type == "tower" and b.prog >= prog:
+		if b.side != side and b.type == "tower" and b.prog >= prog and not one.silent.has(b.id):
 			return true
 	return false
 
@@ -233,7 +243,7 @@ static func _capture(s: Sim, one: Island, tanks: Array, robots: Array) -> void:
 	if one.cap_side != taker:
 		one.cap_side = taker
 		one.cap = 0.0
-	one.cap += speed * Sim.DT
+	one.cap += speed * IsleRoles.capture_speed(one) * Sim.DT
 	if one.cap >= 1.0:
 		_change_owner(s, one, taker)
 
@@ -242,6 +252,7 @@ static func _change_owner(s: Sim, one: Island, side: int) -> void:
 	var old := one.owner
 	var guns := 0
 	one.owner = side
+	one.taken = s.t
 	one.cap = 0.0
 	one.cap_side = -1
 	for b: Ent in one.buildings.duplicate():
@@ -257,7 +268,10 @@ static func _change_owner(s: Sim, one: Island, side: int) -> void:
 			Combat.kill(s, b)
 	if one.known != null and (side == 0 or old == 0):
 		one.known = side
+	IsleRoles.taken(s, one, old, side)
 	s.version += 1
+	if side == 0:
+		SalvageRules.island_taken(s, one)
 	s.emit("capture", {"island": one.id, "side": side, "old": old, "guns": guns})
 	if not one.prize.is_empty() and not s.sides[side].prizes.has(one.prize.key):
 		s.sides[side].prizes[one.prize.key] = true

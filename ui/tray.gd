@@ -4,7 +4,7 @@ extends Control
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
-const ORDER := ["carrier", "tank", "robots", "gunboat", "striker", "scout", "lifter", "barge"]
+const ORDER := ["carrier", "tank", "robots", "soldiers", "gunboat", "striker", "scout", "lifter"]
 
 var ui: Ui
 var flow: HFlowContainer
@@ -26,12 +26,12 @@ func _ready() -> void:
 
 
 func _make(key: String) -> void:
-	var icon := K.icon(key, 26)
+	var icon := K.icon(key, 24)
 	var name := K.label("", 18, T.TEXT, "num")
-	var sub := K.label("", 15, T.MUTED, "cond")
+	var sub := K.label("", 16, T.MUTED, "cond")
 	var bar := UiBar.make(4)
-	var card := UiCard.make(K.col(4, [K.row(9, [icon, K.col(-3, [name, sub])]), bar]), Callable(), Vector2(10, 5))
-	card.custom_minimum_size.x = T.u(116)
+	var card := UiCard.make(K.col(4, [K.row(7, [icon, K.col(-3, [name, sub])]), bar]), Callable(), Vector2(8, 5))
+	card.custom_minimum_size.x = T.u(104)
 	card.pressed.connect(func(shift: bool): _pick(key, shift))
 	card.twice.connect(func(): _go(key))
 	card.tooltip_text = "Click: select. Double click: go there"
@@ -93,8 +93,8 @@ func refresh() -> void:
 			hp += u.hp / u.hp_max
 			on += int(ui.sel.has(u.id))
 		hp /= l.size()
-		var d: String = {"robots": "Robot tank", "scout": "Scout", "striker": "Attack drone", "carrier": "Carrier"}.get(key, Rules.UNITS.get(key, {"name": ""}).name)
-		K.put(c[1], d if key == "carrier" else "%d %s%s" % [l.size(), d, "" if l.size() == 1 else "s"])
+		var d: String = {"robots": "Robot tank", "carrier": "Carrier"}.get(key, Rules.UNITS.get(key, {"name": ""}).name)
+		K.put(c[1], d if key == "carrier" else Ui.count(d, l.size()))
 		K.put(c[2], "%d kn" % roundi(absf(l[0].sp) * 2) if key == "carrier" else "%d on board" % inside if inside else _doing(l))
 		c[3].put(hp, K.hp_color(hp))
 		c[0].selected = on > 0

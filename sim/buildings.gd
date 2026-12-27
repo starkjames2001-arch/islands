@@ -16,12 +16,15 @@ static func step(s: Sim, b: Ent) -> void:
 		return
 	if s.t - b.hurt > 10.0:
 		b.hp = minf(b.hp_max, b.hp + 2.5 * Sim.DT)
+	if IsleRoles.is_silent(s, b):
+		b.aim = 0
+		return
 	match b.type:
 		"factory":
 			s.produce(b)
 		"flak":
 			_step_flak(s, b)
-		"tower":
+		"tower", "trench":
 			_step_tower(s, b)
 
 
@@ -30,11 +33,12 @@ static func _step_tower(s: Sim, b: Ent) -> void:
 	var e := s.ent(b.aim) if b.aim != 0 else null
 	if e == null or e.side == b.side or b.dist_to(e) - e.r > b.spec.range:
 		e = Combat.find_target(s, b, b.spec.range) if b.cd <= 0.2 else null
+	e = Combat.or_open(s, b, e, b.spec.range)
 	b.aim = e.id if e != null else 0
 	if e == null:
 		return
 	b.ta = Rules.turn_to(b.ta, b.bearing(e), 3.0 * Sim.DT)
-	if b.cd <= 0.0:
+	if b.cd <= 0.0 and Combat.sees(s, b, e):
 		Combat.fire(s, b, e)
 
 

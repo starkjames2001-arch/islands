@@ -36,8 +36,7 @@ func test_start() -> void:
 	t.same(s.islands.size(), 12, "islands")
 	t.same(s.count(0), 6, "own units")
 	t.same(s.count(0, "robots"), 1, "robot tanks")
-	t.same(s.cap(0), 20, "limit")
-	t.same(s.carrier(0).bay.size(), 4, "in the bay")
+	t.same(s.carrier(0).bay.size(), 5, "in the bay")
 	t.check(s.shielded(s.carrier(1)), "the enemy carrier has a shield")
 	t.same(s.leaders.size(), 1, "the side of the player has no leader")
 	for one in s.islands:
@@ -55,39 +54,48 @@ func test_no_crew_for_player() -> void:
 		s.events.clear()
 	t.same(spoke, 0, "lines of the leader")
 	t.same(s.units.filter(func(u: Ent) -> bool: return u.side == 0 and u.led).size(), 0, "units with a leader")
-	t.same(s.carrier(0).bay.size(), 4, "nobody launched the units of the player")
+	t.same(s.carrier(0).bay.size(), 5, "nobody launched the units of the player")
 
 
 func test_train_and_cancel() -> void:
 	var s: Sim = t.quiet()
 	var c := s.carrier(0)
 	t.same(s.train(c, "tank"), "", "train")
-	t.near(s.sides[0].parts, 494.0, 0.001, "price")
+	t.near(s.sides[0].steel, 494.0, 0.001, "price")
 	t.same(s.cancel(c, 0), "", "cancel")
-	t.near(s.sides[0].parts, 500.0, 0.001, "money back")
+	t.near(s.sides[0].steel, 500.0, 0.001, "money back")
 	s.train(c, "tank")
 	t.run(s, 9.5)
-	t.same(c.bay.size(), 5, "the tank is in the bay")
-	s.sides[0].parts = 1.0
-	t.same(s.train(c, "tank"), "You need 6 Parts.", "no parts")
-	s.sides[0].parts = 500.0
+	t.same(c.bay.size(), 6, "the tank is in the bay")
+	s.sides[0].steel = 1.0
+	t.same(s.train(c, "tank"), "You need 6 Steel.", "no steel")
+	s.sides[0].steel = 500.0
 	for i in 6:
 		s.train(c, "missile")
 	t.same(s.train(c, "tank"), "", "4 missiles are the limit")
 	t.check(s.train(c, "missile") != "", "missile store is full")
 	var factory := s.place("factory", 0, s.island("cinder"), 0, true)
-	t.same(s.train(factory, "scout"), "Only the carrier builds drones.", "no drones in a factory")
+	t.same(s.train(factory, "scout"), "Only the carrier builds aircraft.", "no planes in a factory")
 
 
-func test_unit_limit() -> void:
+func test_manpower() -> void:
 	var s: Sim = t.quiet()
-	for i in 14:
+	var c := s.carrier(0)
+	s.sides[0].men = 4.0
+	t.same(s.train(c, "tank"), "", "a tank")
+	t.near(s.sides[0].men, 1.0, 0.001, "3 people")
+	t.same(s.train(c, "tank"), "You need 3 Manpower.", "nobody is left")
+	t.same(s.train(c, "scout"), "", "one person can fly")
+	s.cancel(c, 0)
+	t.near(s.sides[0].men, 3.0, 0.001, "the people of the tank are back")
+	var camp := s.island("saltmarsh")
+	camp.owner = 0
+	s.place("pump", 0, camp, 0, true)
+	t.run(s, 180.0)
+	t.check(s.sides[0].men > 3.0 + 6.0 + 4.0, "people came by boat: %.1f" % s.sides[0].men)
+	for i in SupplyRules.MOST:
 		s.add_unit("tank", 0, 200.0 + i * 9.0, 700.0, 0.0)
-	t.same(s.train(s.carrier(0), "tank"), "Unit limit. Each farm feeds 6 more units.", "limit")
-	var farm := s.island("saltmarsh")
-	farm.owner = 0
-	s.place("pump", 0, farm, 0, true)
-	t.same(s.cap(0), 26, "a farm gives 6 more")
+	t.check(s.train(c, "tank").contains("more than"), "limit")
 
 
 func test_kits_and_power() -> void:
@@ -104,6 +112,17 @@ func test_kits_and_power() -> void:
 	for part: Dictionary in c.sys.values():
 		sum += part.power
 	t.same(sum, Rules.POWER, "the sum stays")
+	# a broken system gives first, also when others have more. What the screen says before the click is what happens
+	for key: String in c.sys:
+		c.sys[key].power = {"engine": 3, "repair": 1, "radar": 2, "guns": 2}[key]
+	c.sys.guns.out = true
+	var said := CarrierRules.power_after(c, "repair", 4)
+	t.same(said, {"engine": 2, "repair": 4, "radar": 2, "guns": 0}, "two from the broken weapons, then one from the engine")
+	for i in 3:
+		s.set_power(0, "repair", 1)
+	t.same(c.sys.keys().map(func(k: String) -> int: return c.sys[k].power), c.sys.keys().map(func(k: String) -> int: return said[k]), "as it said")
+	t.check(not s.set_power(0, "repair", 1), "4 is the most")
+	t.same(CarrierRules.power_after(c, "repair", 3).repair, 3, "less takes nothing from others")
 
 
 func test_tanks_take_island() -> void:
@@ -228,7 +247,7 @@ func test_squad_takes_island() -> void:
 	t.same(s.command(0, members, at.x, at.z), "", "one order for the squad")
 	t.same(s.squads.find("Alpha").kind, "attack", "the squad attacks")
 	t.check(t.until(s, 300.0, func() -> bool: return at.owner == 0) > 0.0, "the squad takes Harrow")
-	t.same(s.squads.make([members[0]]), "Select 2 or more tanks or gunboats for a squad.", "too few")
+	t.same(s.squads.make([members[0]]), "Select 2 or more tanks, soldiers or gunboats for a squad.", "too few")
 
 
 func test_no_leaks() -> void:

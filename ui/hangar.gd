@@ -1,30 +1,33 @@
 class_name UiHangar
 extends Control
-## Left: what the ship can build. Right: the queue, the units on board and their weapons. The middle stays free for the view of the deck.
+## Left: what the ship can build. Each card has one button Build with the price, and the weapons of the next unit. Right: the queue and the units on board. The middle stays free for the view of the deck.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
-const BUILD := ["tank", "gunboat", "barge", "scout", "striker", "lifter", "missile"]
-const ARMED := ["tank", "gunboat", "striker", "scout"]
-const KIT_ICON := {"cannon": "tower", "missile": "missile", "aa": "flak", "robots": "robots", "torpedo": "torpedo", "rocket": "missile", "bomb": "load", "camera": "camera", "radar": "radar"}
+const BETTER := {
+	"tank": "Better than soldiers on open ground and against gun towers.",
+	"soldiers": "Better than a tank in trenches, behind rocks and on steep islands. They need less Steel and Fuel, but more Manpower.",
+} ## which of the two takes this island? See docs/SOLDIERS.md
+const BUILD := ["tank", "soldiers", "gunboat", "scout", "striker", "lifter", "missile"]
 
 var ui: Ui
 var left: PanelContainer
 var right: PanelContainer
-var cards := {}
+var cards := {} ## unit type -> {"build": Button, "price": the first line on it, "nums": {good: Label}, "why": Label, "name": Label, "text": Label, "ink": what has the colour of the words}
 var queue_box: VBoxContainer
 var queue_count: Label
 var board_box: GridContainer
 var board_count: Label
-var tabs := {}
-var chips: GridContainer
-var kit_text: Label
-var arm := "tank"
-var bar: UiBar
-var left_time: Label
+var chips := {} ## unit type -> {weapon -> card}
+var hint: Label ## what the marked weapon means
+var about: Label ## the weapon that the pointer touched last
+var about_text: Label
+var _about := ["tank", ""]
+var bars: Array = [] ## for each unit in work: [UiBar, Label with the time]
+var _chose := ["", -99.0] ## the type whose weapon the player chose last, and when
+var need: Button
 var _q := "-"
 var _b := "-"
-var _k := "-"
 
 
 func _ready() -> void:
@@ -41,7 +44,8 @@ func _ready() -> void:
 	list.size_flags_vertical = SIZE_EXPAND_FILL
 	for t in BUILD:
 		list.add_child(_card(t))
-	left.add_child(K.col(10, [K.heading("Build"), K.scroll(list)]))
+	hint = K.label("", 16, T.MUTED)
+	left.add_child(K.col(8, [K.heading("Build", hint), K.scroll(list)]))
 	queue_box = K.col(6)
 	queue_count = K.label("", 16, T.MUTED)
 	board_box = GridContainer.new()
@@ -49,56 +53,95 @@ func _ready() -> void:
 	board_box.add_theme_constant_override("h_separation", 6)
 	board_box.add_theme_constant_override("v_separation", 6)
 	board_count = K.label("", 16, T.MUTED)
-	var tab_row := K.row(4)
-	for t in ARMED:
-		var c: UiCard = K.grow(UiCard.make(K.row(0, [K.grow(K.gap()), K.icon(t, 24), K.grow(K.gap())]), func(): arm = t; ui.sound.emit("click"); refresh(), Vector2(4, 6)))
-		c.tooltip_text = Rules.UNITS[t].name
-		tab_row.add_child(c)
-		tabs[t] = c
-	chips = GridContainer.new()
-	chips.columns = 2
-	chips.add_theme_constant_override("h_separation", 6)
-	chips.add_theme_constant_override("v_separation", 6)
-	kit_text = K.wrap("", 16)
-	kit_text.custom_minimum_size.y = T.u(42)
-	kit_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	about = K.label("", 20, T.TEXT, "num")
+	about_text = K.wrap("", 16)
 	var all := K.col(9, [
 		K.heading("In work", queue_count), queue_box, K.gap(4),
 		K.heading("On board", board_count), board_box, K.gap(4),
-		K.heading("Weapons"), tab_row, chips, kit_text])
+		about, about_text])
 	right.add_child(K.scroll(all))
 	place()
 
 
-func _card(t: String) -> UiCard:
+func _card(t: String) -> Control:
 	var d: Dictionary = Rules.UNITS[t]
-	var cost := K.row(4)
+	var price := K.row(4)
+	price.alignment = BoxContainer.ALIGNMENT_CENTER
+	var word := K.label("Build", 17, T.TEXT, "bold")
+	price.add_child(word)
+	price.add_child(K.gap(0, 4))
 	var nums := {}
-	for r in ["parts", "fuel"]:
+	var ink := [word]
+	for r in ["steel", "men", "fuel"]:
 		if d[r] > 0:
 			var n := K.label(str(int(d[r])), 18, T.TEXT, "num")
-			cost.add_child(K.icon(r, 15, T.ORANGE_HI if r == "parts" else Color("e8c25a")))
-			cost.add_child(n)
-			cost.add_child(K.gap(0, 3))
+			var i := K.icon(r, 15, T.MUTED)
+			price.add_child(i)
+			price.add_child(n)
+			price.add_child(K.gap(0, 1))
 			nums[r] = n
-	var name := K.row(8, [K.grow(K.label(d.name, 18, T.TEXT, "bold")), cost])
-	var text := K.wrap(d.text, 15)
-	text.add_theme_constant_override("line_spacing", -2)
-	var c := UiCard.make(K.row(14, [K.icon(t, 38, T.TEXT), K.grow(K.col(0, [name, text]))]), func():
+			ink.append(i)
+	var why := K.label("", 16, Color("e8c25a"), "cond")
+	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var words := K.col(-5, [price, why])
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	var build := K.button("", "", "", func() -> void:
 		ui.used["train"] = true
-		ui.result(ui.sim.train(ui.carrier(), t), "click"), Vector2(14, 8))
-	c.custom_minimum_size.y = T.u(82)
-	c.size_flags_vertical = SIZE_EXPAND_FILL
-	cards[t] = [c, nums, name.get_child(0)]
+		ui.result(ui.sim.train(ui.carrier(), t), "click"))
+	build.custom_minimum_size.x = T.u(176)
+	build.add_child(words)
+	words.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var name := K.label(d.name, 18, T.TEXT, "bold")
+	var body := K.col(3, [K.row(9, [K.icon(t, 32, T.TEXT), K.grow(name), build])])
+	var text: Label
+	if not Rules.KITS.has(t): # the others tell it at the right, so that all cards fit
+		text = K.wrap(d.text, 16)
+		body.add_child(text)
+	if t == "missile": # without a launcher the button leads to its place in the ship
+		need = K.button("", "", "", func() -> void: ui.go_build("launcher"))
+		need.custom_minimum_size.x = T.u(176)
+		need.tooltip_text = "The ship needs a missile launcher. Click: go to its place"
+		need.hide()
+		body.get_child(0).add_child(need)
+	if Rules.KITS.has(t):
+		body.add_child(_weapons(t))
+	var c := PanelContainer.new()
+	c.add_theme_stylebox_override("panel", T.box(Color(T.RAISED, 0.55), T.LINE, 1, Vector2(10, 4)))
+	c.mouse_filter = MOUSE_FILTER_PASS
+	c.tooltip_text = "%s\n%s" % [d.text, BETTER[t]] if BETTER.has(t) else d.text
+	if Rules.KITS.has(t):
+		c.mouse_entered.connect(func() -> void: _about = [t, ""]; refresh())
+	c.add_child(body)
+	cards[t] = {"build": build, "price": price, "nums": nums, "why": why, "name": name, "text": text, "ink": ink}
 	return c
 
 
+## The weapons of a type, one click each. The choice stays for all units that come after.
+func _weapons(t: String) -> Control:
+	var h := K.row(4)
+	chips[t] = {}
+	for kit in Rules.KITS[t]:
+		var l := K.label(Rules.KITS[t][kit].name, 17, T.TEXT, "cond")
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var c: UiCard = K.grow(UiCard.make(l, func():
+			_about = [t, ""]
+			_chose = [t, ui.time]
+			var why = ui.sim.set_kit(0, t, kit)
+			ui.result(why if why is String else "", "click"), Vector2(4, 2)))
+		c.mouse_entered.connect(func(): _about = [t, kit]; refresh())
+		h.add_child(c)
+		chips[t][kit] = c
+	return h
+
+
 func left_width() -> float:
-	return 392.0 * maxf(1, 1 + (T.k - 1) * 0.6)
+	return 420.0 * maxf(1, 1 + (T.k - 1) * 0.6)
 
 
 func place() -> void:
 	var y := T.u(T.TOP) + 12
+	if ui.top.under_goal and ui.top.under_goal.visible: # with large text the goal stands under the top line
+		y += T.u(40)
 	left.offset_left = T.EDGE
 	left.offset_right = T.EDGE + left_width()
 	left.offset_top = y
@@ -109,61 +152,130 @@ func place() -> void:
 	right.offset_bottom = -T.EDGE - ui.strip.height() - 10
 
 
+## The price of a unit now: a Yard ship needs fewer people, ship tanks save Fuel.
+func _price(t: String, good: String) -> float:
+	return RefitRules.men_for(ui.sim, 0, t) if good == "men" else RefitRules.fuel_for(ui.sim, 0, t) if good == "fuel" else Rules.UNITS[t][good]
+
+
 func refresh() -> void:
 	var s := ui.me()
 	var c := ui.carrier()
-	for t in cards:
+	var goal := _goal_unit()
+	for t: String in cards:
 		var d: Dictionary = Rules.UNITS[t]
-		var ok := true
-		for r in cards[t][1]:
-			var enough: bool = s.get(r) >= d[r]
-			ok = ok and enough
-			K.tint(cards[t][1][r], T.TEXT if enough else T.DANGER)
-		cards[t][0].off = not ok
-		K.tint(cards[t][2], T.TEXT if ok else T.MUTED)
+		var one: Dictionary = cards[t]
+		var why := why_not(t)
+		var main := t == goal and why == ""
+		one.build.theme_type_variation = "MainButton" if main else "BuildButton" if why == "" else ""
+		K.put(one.why, why)
+		one.why.visible = why != ""
+		for part: CanvasItem in one.ink:
+			K.tint(part, T.ON_ORANGE if main else T.TEXT if why == "" else T.FAINT)
+		for r: String in one.nums:
+			K.put(one.nums[r], str(int(_price(t, r))))
+			K.tint(one.nums[r], T.ON_ORANGE if main else T.DANGER if s.get(r) < _price(t, r) else T.TEXT if why == "" else T.FAINT)
+		var full := ""
+		for r: String in one.nums:
+			if s.get(r) < _price(t, r):
+				full += "\n" + RefitRules.short(ui.sim, r, _price(t, r))
+		one.build.tooltip_text = "Build: %s%s" % [d.name.to_lower(), full]
 		if t == "missile":
-			K.put(cards[t][2], "Cruise missile, %d of %d" % [c.missiles, Rules.MISSILES])
+			var no := ui.missing("launcher")
+			need.visible = no != ""
+			one.build.visible = no == ""
+			K.put(need, {"Not built": "Build a launcher", "In work": "Launcher: in work", "Destroyed": "Repair the launcher", "Switched off": "Launcher: is off"}.get(no, "Launcher: no power"))
+			K.put(one.text, "%d of %d on board. %s" % [c.missiles, Rules.MISSILES, d.text])
+	var kind: String = _chose[0]
+	var chosen: bool = kind != "" and ui.time - _chose[1] < 6.0
+	K.put(hint, "Next %s: %s" % [Rules.UNITS[kind].name.to_lower(), Rules.KITS[kind][s.kit.get(kind, Rules.KITS[kind].keys()[0])].name.to_lower()] if chosen else "Marked weapon: for the next unit")
+	K.tint(hint, T.TEAL if chosen else T.MUTED)
 	_queue(c)
 	_board(c)
 	_kits(s)
 
 
+## How many units are in work at the same time: a Yard ship builds two.
+func _works() -> int:
+	return 2 if ui.refit() != null and RefitRules.role(ui.sim) == "yard" else 1
+
+
+## Why the ship cannot build this now, in the few words that fit on the button, and how long. "" = it can. The rules say the same in Sim.train.
+func why_not(t: String) -> String:
+	var c := ui.carrier()
+	var d: Dictionary = Rules.UNITS[t]
+	if t == "missile":
+		if c.missiles + c.queue.filter(func(q: Dictionary) -> bool: return q.type == t).size() >= Rules.MISSILES:
+			return "%d is the most" % Rules.MISSILES
+	elif ui.sim.count(0) + ui.sim.queued(0) >= ui.sim.cap(0):
+		return "%d units is the most" % ui.sim.cap(0)
+	if c.queue.size() >= 6:
+		return "6 in work: wait %d s" % ceili(c.queue[0].left)
+	var words := "" # the good that comes last
+	var last := -1.0
+	for r: String in ["steel", "men", "fuel"]:
+		var gap: float = _price(t, r) - ui.me().get(r)
+		if gap <= 0.0:
+			continue
+		var net: float = SupplyRules.flow(ui.sim, r).net
+		var wait := gap / net * 60.0 if net >= 0.1 else INF
+		if wait > last:
+			last = wait
+			words = "%d %s short: %s" % [ceili(gap), SupplyRules.NAMES[r], RefitRules.about(wait) if wait < INF else "none comes"]
+	return words
+
+
+## The unit that the goal wants now: its button is the orange one. "" = none.
+func _goal_unit() -> String:
+	var words := ui.goals.text.to_lower()
+	if "build" in words:
+		for t: String in BUILD:
+			if Rules.UNITS[t].name.to_lower() in words:
+				return t
+	return ""
+
+
 func _queue(c: Ent) -> void:
-	var key := ",".join(c.queue.map(func(q): return "%s%s" % [q.type, q.get("kit", "")]))
+	var most := _works()
+	var key := ",".join(c.queue.map(func(q): return "%s%s" % [q.type, q.get("kit", "")])) + str(most)
 	if key != _q:
 		_q = key
 		K.clear(queue_box)
-		bar = null
-		K.put(queue_count, "%d of 6" % c.queue.size() if c.queue.size() else "")
+		bars.clear()
+		K.put(queue_count, "%d of 6%s" % [c.queue.size(), ", two at a time" if most > 1 else ""] if c.queue.size() else "")
 		if c.queue.is_empty():
-			queue_box.add_child(K.label("Nothing. Click a card on the left.", 16, T.MUTED))
-		else:
-			var q: Dictionary = c.queue[0]
-			bar = UiBar.make(6, T.TEAL)
-			left_time = K.label("", 16, T.MUTED, "num")
-			var x := K.button("", "close", "FlatButton", func(): _cancel(0))
-			x.icon = UiIcons.tex("close", 14)
-			x.tooltip_text = "Cancel. You get the goods back"
-			var kit: String = Rules.KITS.get(q.type, {}).get(q.get("kit", ""), {}).get("name", "")
-			var first := PanelContainer.new()
-			first.add_theme_stylebox_override("panel", T.box(T.RAISED, T.LINE, 1, Vector2(12, 3)))
-			var name := K.label(Rules.UNITS[q.type].name + (", " + kit.to_lower() if kit != "" else ""), 17, T.TEXT, "medium")
-			name.clip_text = true
-			name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			first.add_child(K.row(11, [K.icon("robots" if q.get("kit", "") == "robots" else q.type, 26), K.grow(K.col(3, [K.row(6, [K.grow(name), left_time]), bar])), x]))
-			queue_box.add_child(first)
-			if c.queue.size() > 1:
-				var h := K.row(6)
-				for i in range(1, c.queue.size()):
-					var w: Dictionary = c.queue[i]
-					var card := UiCard.make(K.row(5, [K.icon("robots" if w.get("kit", "") == "robots" else w.type, 22), K.icon("close", 9, T.FAINT)]), func(): _cancel(i), Vector2(9, 4))
-					card.tooltip_text = "%s. Click to cancel it" % Rules.UNITS[w.type].name
-					h.add_child(card)
-				queue_box.add_child(h)
-	if bar and c.queue.size():
-		var q: Dictionary = c.queue[0]
-		bar.put(1.0 - q.left / Rules.UNITS[q.type].time)
-		K.put(left_time, "%d s" % ceili(q.left))
+			queue_box.add_child(K.label("Nothing. Click Build on the left.", 16, T.MUTED))
+		for i in mini(most, c.queue.size()):
+			queue_box.add_child(_in_work(c.queue[i], i))
+		if c.queue.size() > most:
+			var h := K.row(6)
+			for i in range(most, c.queue.size()):
+				var w: Dictionary = c.queue[i]
+				var card := UiCard.make(K.row(5, [K.icon("robots" if w.get("kit", "") == "robots" else w.type, 22), K.icon("close", 9, T.FAINT)]), func(): _cancel(i), Vector2(9, 4))
+				card.tooltip_text = "%s. Click to cancel it" % Rules.UNITS[w.type].name
+				h.add_child(card)
+			queue_box.add_child(h)
+	for i in bars.size():
+		var q: Dictionary = c.queue[i]
+		bars[i][0].put(1.0 - q.left / Rules.UNITS[q.type].time)
+		K.put(bars[i][1], "%d s" % ceili(q.left / c.ship.get("build", 1.0)))
+
+
+## One unit in work: its name, the time and how far it is
+func _in_work(q: Dictionary, i: int) -> Control:
+	var bar := UiBar.make(6, T.TEAL)
+	var left_time := K.label("", 16, T.MUTED, "num")
+	bars.append([bar, left_time])
+	var x := K.button("", "close", "FlatButton", func(): _cancel(i))
+	x.icon = UiIcons.tex("close", 14)
+	x.tooltip_text = "Cancel. You get the goods back"
+	var kit: String = Rules.KITS.get(q.type, {}).get(q.get("kit", ""), {}).get("name", "")
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", T.box(T.RAISED, T.LINE, 1, Vector2(12, 3)))
+	var name := K.label(Rules.UNITS[q.type].name + (", " + kit.to_lower() if kit != "" else ""), 17, T.TEXT, "medium")
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(K.row(11, [K.icon("robots" if q.get("kit", "") == "robots" else q.type, 26), K.grow(K.col(3, [K.row(6, [K.grow(name), left_time]), bar])), x]))
+	return box
 
 
 func _cancel(i: int) -> void:
@@ -179,19 +291,19 @@ func _board(c: Ent) -> void:
 			var k := UiIcons.of(u)
 			n[k] = n.get(k, 0) + 1
 	var key := str(n)
-	K.put(board_count, "%d of %d places inside" % [inside, Rules.BAY])
+	K.put(board_count, "%d of %d places inside" % [inside, ui.refit().get("bay") if ui.refit() and ui.refit().get("bay") else Rules.BAY])
 	if key == _b:
 		return
 	_b = key
 	K.clear(board_box)
 	if n.is_empty():
 		board_box.add_child(K.label("Nothing. New units stay here until you send them.", 16, T.MUTED))
-	for k in ["tank", "robots", "gunboat", "striker", "scout", "lifter", "barge"]:
+	for k in ["tank", "robots", "soldiers", "gunboat", "striker", "scout", "lifter"]:
 		if not n.has(k):
 			continue
-		var name: String = "Robot tank" if k == "robots" else "Drone" if k == "striker" else "Scout" if k == "scout" else Rules.UNITS[k].name
-		var l := K.label("%d %s%s" % [n[k], name, "s" if n[k] > 1 else ""], 17, T.TEXT, "num")
-		var card: UiCard = K.grow(UiCard.make(K.row(9, [K.icon(k, 24), K.grow(K.col(-3, [l, K.label("Send them" if n[k] > 1 else "Send it", 15, T.TEAL, "medium")]))]), func(): _send(k), Vector2(10, 4)))
+		var name: String = "Robot tank" if k == "robots" else Rules.UNITS[k].name
+		var l := K.label(Ui.count(name, n[k]), 17, T.TEXT, "num")
+		var card: UiCard = K.grow(UiCard.make(K.row(9, [K.icon(k, 24), K.grow(K.col(-3, [l, K.label("Send them" if n[k] > 1 else "Send it", 16, T.TEAL, "medium")]))]), func(): _send(k), Vector2(10, 4)))
 		card.tooltip_text = "Opens the map with these units selected. Then right click a place"
 		board_box.add_child(card)
 
@@ -207,20 +319,11 @@ func _send(k: String) -> void:
 
 
 func _kits(s: Object) -> void:
-	for t in tabs:
-		tabs[t].selected = t == arm
-	var now: String = s.kit.get(arm, Rules.KITS[arm].keys()[0])
-	var key := arm + now
-	if key == _k:
-		return
-	_k = key
-	K.clear(chips)
-	for kit in Rules.KITS[arm]:
-		var on: bool = kit == now
-		var c: UiCard = K.grow(UiCard.make(K.row(8, [K.icon(KIT_ICON.get(kit, "weapons"), 18, T.TEAL if on else T.MUTED), K.label(Rules.KITS[arm][kit].name, 16, T.TEXT, "medium")]), func():
-			var why = ui.sim.set_kit(0, arm, kit)
-			ui.result(why if why is String else "", "click"), Vector2(10, 4)))
-		c.selected = on
-		c.tooltip_text = Rules.KITS[arm][kit].text
-		chips.add_child(c)
-	K.put(kit_text, "%s: %s" % [Rules.UNITS[arm].name, Rules.KITS[arm][now].text])
+	for t in chips:
+		var now: String = s.kit.get(t, Rules.KITS[t].keys()[0])
+		for kit in chips[t]:
+			chips[t][kit].selected = kit == now
+	var at: String = _about[1] if _about[1] != "" else s.kit.get(_about[0], Rules.KITS[_about[0]].keys()[0])
+	var kit: Dictionary = Rules.KITS[_about[0]][at]
+	K.put(about, Rules.UNITS[_about[0]].name)
+	K.put(about_text, "%s\n%s%s: %s" % [Rules.UNITS[_about[0]].text, BETTER[_about[0]] + "\n" if BETTER.has(_about[0]) else "", kit.name, kit.text])

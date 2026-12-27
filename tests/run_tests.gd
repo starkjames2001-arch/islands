@@ -21,13 +21,21 @@ var _checks := 0
 func _init() -> void:
 	OS.add_logger(_errors)
 	_check_scripts("res://sim/")
+	_check_scripts("res://ship/")
 	_check_scripts("res://tests/")
 	var filter := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
-	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new()]:
+	var part := filter.split("/") if filter.contains("/") else PackedStringArray() # "2/4": the second of four parts, see tests/all.sh
+	if part.size() == 2:
+		filter = ""
+	var n := 0
+	for suite: RefCounted in [TestRules.new(), TestHand.new(), TestCommand.new(), TestSave.new(), TestAir.new(), TestCrew.new(), TestShip.new(), TestShipWalk.new(), TestPeople.new(), TestRefit.new(), TestLift.new(), TestIsles.new(), TestSite.new(), TestRoles.new(), TestGoals.new(), TestSwim.new(), TestInfantry.new(), TestRival.new(), TestRounds.new()]:
 		suite.set("t", self)
 		for method in suite.get_method_list():
 			var name: String = method.name
 			if not name.begins_with("test_") or filter != "" and not name.contains(filter):
+				continue
+			n += 1
+			if part.size() == 2 and (name.contains("speed") or n % int(part[1]) != int(part[0]) - 1): # test_speed needs the computer alone
 				continue
 			var before := _failed
 			var began := Time.get_ticks_msec()
@@ -63,12 +71,21 @@ func near(got: float, want: float, room: float, text: String) -> void:
 
 # ---------- helpers for the suites ----------
 
-## A war without the commander of the enemy, and with many goods.
+## A war without the commander of the enemy, without shipbuilding (a normal ship that works), and with many goods.
 static func quiet(level := "normal", new_seed := 7) -> Sim:
 	var s := Sim.new(level, new_seed)
 	s.brains.clear()
-	s.sides[0].parts = 500.0
+	s.sides[0].refit = null
+	var c := s.carrier(0)
+	c.ship = {}
+	s.sides[0].crew.posts = {}
+	c.gun = ""
+	c.refresh_spec()
+	c.power_max = Rules.POWER
+	c.eels = TorpedoRules.TUBES
+	s.sides[0].steel = 500.0
 	s.sides[0].fuel = 500.0
+	s.sides[0].men = 500.0
 	return s
 
 

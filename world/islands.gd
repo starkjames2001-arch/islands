@@ -1,159 +1,39 @@
 class_name IslandMesh
-extends RefCounted
-## The ground of the islands: one height function, its mesh, trees, rocks, docks and old buildings.
+extends IslandHeight
+## The ground of the islands: the mesh of its heights, trees, rocks, docks and old buildings.
 ## height() reads the same triangles that the mesh has, so units stand exactly on the ground.
 
-const RINGS := [0.0, 0.09, 0.16, 0.23, 0.3, 0.365, 0.43, 0.49, 0.55, 0.605, 0.66, 0.71, 0.76, 0.805, 0.85, 0.885, 0.915, 0.94, 0.96, 0.98, 1.0, 1.02, 1.05, 1.1]
+## Each landscape. ground: 4 colours, sand: the beach, rock: cliffs, path: the tracks.
+## trees: kind -> how many (1 = a dense wood), small: the same for grass and bushes. grass: the colour of the grass. stones: how many.
 const LOOK := {
-	"cinder": [0x7a7a45, 0x6b7040, 0x878050, 0x5f6b3b], "saltmarsh": [0x748a40, 0xa89a55, 0x5f7d39, 0x8f9350],
-	"foundry": [0x74764c, 0x666f43, 0x827c58, 0x5d6a40], "kettle": [0x646b54, 0x575f4c, 0x6f6e5c, 0x515a45]}
-const ROCK := {"cinder": 0x6d655c, "saltmarsh": 0x8a8070, "foundry": 0x7a6f61, "kettle": 0x5c5d5f}
-const HILL := {"cinder": 14.5, "saltmarsh": 5.5, "foundry": 11.5, "kettle": 16.5}
-const SEA := -0.6
+	"ash": {"ground": [0x5e6440, 0x54583f, 0x6b6d46, 0x4d5340], "sand": 0x4b4744, "rock": 0x4a4341, "path": 0x7d6f5d, "trees": {"pine": 0.55, "leaf": 0.25, "dead": 0.12}, "small": {"grass": 0.7, "bush": 0.3}, "grass": 0x6b7340, "stones": 0.25},
+	"marsh": {"ground": [0x748a40, 0xa89a55, 0x5f7d39, 0x8f9350], "sand": 0x9a8d62, "rock": 0x8a8070, "path": 0x9c8c68, "trees": {"leaf": 0.32}, "small": {"reed": 1.6, "grass": 0.6, "flower": 0.25, "lily": 0.7}, "grass": 0x8a9a45, "stones": 0.04},
+	"works": {"ground": [0x74764c, 0x7c7050, 0x827c58, 0x67694a], "sand": 0xa8946e, "rock": 0x8a6a50, "path": 0x5d5650, "trees": {"pine": 0.3, "dead": 0.22, "leaf": 0.12}, "small": {"grass": 0.5, "bush": 0.35}, "grass": 0x84804c, "stones": 0.2},
+	"heath": {"ground": [0x7d6f7c, 0x6f7a45, 0x87707f, 0x7c8049], "sand": 0xb8a888, "rock": 0x6d7078, "path": 0x9c8c68, "trees": {"pine": 0.18}, "small": {"flower": 1.4, "grass": 0.7, "bush": 0.4}, "grass": 0x7f8a4c, "stones": 0.45},
+	"chalk": {"ground": [0x7f9250, 0x76894c, 0x8b9a5a, 0x6f8246], "sand": 0xcfc4a4, "rock": 0xd6d2c4, "path": 0xb9ad88, "trees": {"leaf": 0.13, "pine": 0.04}, "small": {"grass": 1.3, "flower": 0.7}, "grass": 0x87994f, "stones": 0.04},
+	"palm": {"ground": [0x57803f, 0x658a45, 0x4b7038, 0x76924c], "sand": 0xf0dfae, "rock": 0x75695a, "path": 0xd9c493, "trees": {"palm": 1.0, "leaf": 0.35}, "small": {"grass": 0.7, "bush": 0.8, "flower": 0.35}, "grass": 0x688f45, "stones": 0.06},
+	"desert": {"ground": [0xc08a55, 0xb47a48, 0xc99763, 0xa96f43], "sand": 0xdcb27a, "rock": 0xa4552f, "path": 0xd8b080, "trees": {"cactus": 0.2, "dead": 0.05}, "small": {"grass": 0.35, "bush": 0.3}, "grass": 0xb3a058, "stones": 0.3},
+	"skerry": {"ground": [0x6d7a55, 0x7d8078, 0x75805a, 0x6b6f6a], "sand": 0x8e8a7e, "rock": 0x60656b, "path": 0x8c887c, "trees": {}, "small": {"grass": 1.0, "flower": 0.15}, "grass": 0x7c8f55, "stones": 1.3},
+	"autumn": {"ground": [0x9a8340, 0x8a7a3c, 0xab7f3c, 0x7f7c40], "sand": 0xcdb98a, "rock": 0x7d7060, "path": 0xa28a60, "trees": {"autumn": 1.35, "pine": 0.12}, "small": {"grass": 0.8, "bush": 0.3}, "grass": 0xb09245, "stones": 0.08},
+	"tor": {"ground": [0x47483e, 0x3f4039, 0x524e40, 0x3a3b38], "sand": 0x3b3a3a, "rock": 0x323338, "path": 0x6b6253, "trees": {"dead": 0.75}, "small": {"grass": 0.45, "bush": 0.08}, "grass": 0x6d6a4a, "stones": 0.7},
+	"snow": {"ground": [0xe4eaec, 0xd8e0e4, 0xeef2f3, 0xcfd9de], "sand": 0x8d9296, "rock": 0x626870, "path": 0x9d958a, "trees": {"snowpine": 0.95}, "small": {"grass": 0.15}, "grass": 0xb9b48c, "stones": 0.3},
+	"caldera": {"ground": [0x646b54, 0x575f4c, 0x6f6e5c, 0x515a45], "sand": 0x6e685e, "rock": 0x55504f, "path": 0x8a7f6c, "trees": {"pine": 0.16, "dead": 0.14}, "small": {"grass": 0.45, "bush": 0.2}, "grass": 0x6d7650, "stones": 0.5},
+}
+## Bands in the rock: [colour, colour, metres]. Red rock and chalk show them.
+const BANDS := {"desert": [0xa4552f, 0xc77a48, 3.4], "chalk": [0xdedacb, 0xc2bcab, 2.6], "works": [0x8a6a50, 0x9d7b5a, 2.2]}
+const SHAPE := {"ash": "cinder", "marsh": "saltmarsh", "works": "foundry", "palm": "saltmarsh", "autumn": "saltmarsh", "chalk": "cinder", "desert": "foundry", "heath": "kettle", "skerry": "cinder", "tor": "kettle", "snow": "kettle", "caldera": "kettle"}
 
-var id := ""
-var cx := 0.0
-var cz := 0.0
-var r := 0.0
-var look := ""
-var dock := 0.0
-var n := 96
-var pads: Array[Vector2] = []
-var solid: Array[Vector2] = []
-var ang := PackedFloat32Array()
-var dir := PackedVector2Array() ## the point on the coast for each sector
-var ys := PackedFloat32Array() ## heights, ring by ring
-var flat_at: Array = [] ## [place, inner radius, outer radius, height]
-
-
-func _init(is_: Variant) -> void:
-	id = is_.id; cx = is_.x; cz = is_.z; r = is_.r; look = is_.look; dock = is_.dock
-	n = clampi(int(r * 1.1), 88, 144)
-	for k in 8:
-		var th := dock + PI / 8 + k * PI / 4
-		pads.append(Vector2.from_angle(th) * Rules.shore(cx, cz, r, th) * 0.6)
-	for k: int in [1, 2, 3, 5, 6, 7]:
-		var th := dock + k * PI / 4
-		solid.append(Vector2.from_angle(th) * Rules.shore(cx, cz, r, th) * 0.82)
-	for p in pads:
-		flat_at.append([p, 10.5, 23.0, _raw(p.x, p.y)])
-	for p in solid:
-		flat_at.append([p, 4.0, 10.0, _raw(p.x, p.y)])
-	flat_at.append([Vector2.ZERO, 11.0, 30.0, _raw(0.0, 0.0)])
-	for k in n:
-		var a := (k + (_h(k, 3) - 0.5) * 0.45) / n * TAU
-		ang.append(a)
-		dir.append(Vector2.from_angle(a) * Rules.shore(cx, cz, r, a))
-	for i in RINGS.size():
-		for k in n:
-			var p: Vector2 = dir[k] * RINGS[i]
-			ys.append(_full(p.x, p.y) if i else flat_at[-1][3])
-
-
-func _h(a: float, b: float) -> float:
-	return fposmod(sin(a * 127.1 + b * 311.7 + cx) * 43758.5, 1.0)
-
-
-## 0 = beach, 1 = cliff
-func cliff(th: float) -> float:
-	var s := cx * 0.013 + cz * 0.017
-	var v := sin(2.0 * th + s) * 0.6 + sin(3.0 * th + s * 2.1) * 0.45 + sin(7.0 * th + s) * 0.12 + (0.25 if look == "kettle" else -0.25 if look == "saltmarsh" else 0.05)
-	return smoothstep(0.05, 0.4, v) * smoothstep(0.35, 0.65, absf(Rules.turn_diff(th, dock)))
-
-
-func _raw(x: float, z: float) -> float: # height without the flat places
-	var th := atan2(z, x)
-	var d := Rules.shore(cx, cz, r, th) - sqrt(x * x + z * z)
-	var c := cliff(th)
-	if d <= 0:
-		return SEA + maxf(-4.5, d * lerpf(0.3, 1.1, c))
-	var y := SEA + lerpf(3.2 * smoothstep(0.0, 17.0, d), 7.4 * smoothstep(-1.0, 5.5, d) + 1.6 * smoothstep(5.0, 12.0, d), c)
-	var w := 0.5 + 0.3 * sin(x * 0.047 + cz) * cos(z * 0.052 + cx) + 0.2 * sin(x * 0.021 - z * 0.034 + cx)
-	w += 0.16 * sin(x * 0.13 + z * 0.05) * sin(z * 0.12 - x * 0.04)
-	return y + (HILL[look] as float) * w * w * smoothstep(4.0, 30.0, d)
-
-
-func _full(x: float, z: float) -> float:
-	var y := _raw(x, z)
-	for f: Array in flat_at:
-		var g := Vector2(x, z).distance_to(f[0])
-		if g < f[2]:
-			y = lerpf(y, f[3], 1.0 - smoothstep(f[1], f[2], g))
-	# the track to the dock goes up slowly
-	var e := Vector2.from_angle(dock)
-	var u := Vector2(x, z).dot(e)
-	var side := absf(Vector2(x, z).cross(e))
-	var end := Rules.shore(cx, cz, r, dock) - 14.0
-	if u > 9.0 and u < end and side < 13.0:
-		y = lerpf(y, lerpf(flat_at[-1][3], 2.2, smoothstep(9.0, end, u)), 1.0 - smoothstep(4.0, 13.0, side))
-	return y
-
-
-## Height of the ground at a place in the world. -100: not on this island
-func height(wx: float, wz: float) -> float:
-	var p := Vector2(wx - cx, wz - cz)
-	if absf(p.x) > r * 1.35 or absf(p.y) > r * 1.35:
-		return -100.0
-	var th := fposmod(atan2(p.y, p.x), TAU)
-	var k := int(th / TAU * n)
-	var a := 0.0
-	var b := 0.0
-	var j := 0
-	for try_ in 3: # the sectors are not equal: look next to the first guess
-		k = posmod(k, n)
-		j = (k + 1) % n
-		var A := dir[k]
-		var B := dir[j]
-		var det := A.cross(B)
-		a = p.cross(B) / det
-		b = A.cross(p) / det
-		if b < 0:
-			k -= 1
-		elif a < 0:
-			k += 1
-		else:
-			break
-	a = maxf(a, 0)
-	b = maxf(b, 0)
-	k = posmod(k, n)
-	var f := a + b
-	var last: int = RINGS.size() - 1
-	if f >= RINGS[last]:
-		return -100.0
-	var i := 0
-	while f > RINGS[i + 1]:
-		i += 1
-	var f0: float = RINGS[i]
-	var f1: float = RINGS[i + 1]
-	var v := (f - f0) / (f1 - f0)
-	var u0 := i * n + k
-	var u1 := i * n + j
-	var w0 := (i + 1) * n + k
-	var w1 := (i + 1) * n + j
-	if i == 0:
-		return ys[0] * (1.0 - v) + v * lerpf(ys[w0], ys[w1], b / maxf(f, 1e-6))
-	# two triangles. (b runs along the ring: 0 .. f)
-	if (i + k) % 2 == 0: # split from u0 to w1
-		var bb := b
-		var t := (f - f0) / (f1 - f0)
-		if bb <= t * f1: # u0 w1 w0
-			return ys[u0] * (1.0 - t) + ys[w1] * (bb / f1) + ys[w0] * (t - bb / f1)
-		var c1 := (bb - t * f1) / f0
-		return ys[w1] * t + ys[u1] * c1 + ys[u0] * (1.0 - t - c1)
-	else: # split from u1 to w0
-		var t2 := (f - f0) / (f1 - f0)
-		if b >= (1.0 - t2) * f0: # u1 w1 w0
-			var c2 := (b - (1.0 - t2) * f0) / f1
-			return ys[u1] * (1.0 - t2) + ys[w1] * c2 + ys[w0] * (t2 - c2)
-		var c3 := b / f0
-		return ys[w0] * t2 + ys[u1] * c3 + ys[u0] * (1.0 - t2 - c3)
+var plants: Array[Dictionary] = [] ## all trees: {at: Vector3 in the world, kind, node: MultiMesh, i, size}. For fire and shells
+var _tracks := []
 
 
 func road(p: Vector2) -> float: # distance to the nearest track
-	var e := Vector2.from_angle(dock) * Rules.shore(cx, cz, r, dock)
-	var g := Geometry2D.get_closest_point_to_segment(p, Vector2.ZERO, e).distance_to(p)
-	var th := p.angle()
-	return minf(g, absf(p.length() - Rules.shore(cx, cz, r, th) * 0.6) + 1.0)
+	if _tracks.is_empty():
+		_tracks = Land.tracks(coast)
+	var g := INF
+	for i in _tracks.size():
+		g = minf(g, Geometry2D.get_closest_point_to_segment(p, _tracks[i][0], _tracks[i][1]).distance_to(p) + (1.0 if i else 0.0))
+	return g + sin(p.x * 0.31) * sin(p.y * 0.27) * 0.5
 
 
 func mesh() -> ArrayMesh:
@@ -185,60 +65,74 @@ func _tri(k: Kit, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var m := (a + b + c) / 3
 	var p := Vector2(m.x, m.z)
 	var h := _h(floorf(m.x * 0.7), floorf(m.z * 0.7))
-	var rock: int = ROCK[look]
+	var l: Dictionary = LOOK[look]
 	var col: Color
 	var cl := cliff(p.angle())
-	if m.y < 0.0:
-		col = Kit.hex(0x8d8468 if cl < 0.5 else rock).darkened(0.15)
-	elif nn.y < 0.80 or (cl > 0.55 and m.y < 3.0):
-		col = Kit.hex(rock).lightened(h * 0.1)
-	elif m.y < 1.25 + h * 0.5:
-		col = Kit.hex(0xcdb98a)
+	var from_sea := coast.along(p)
+	if from_sea < 1.0 and m.y < 0.0:
+		col = (_rock(l, m) if cl > 0.5 else Kit.hex(l.sand)).darkened(0.25)
+	elif m.y < SEA + 0.1: # the ground of a lake or a marsh
+		col = Kit.hex(0x4d5236 if look == "marsh" else l.rock).darkened(0.1)
+	elif nn.y < 0.78 or (cl > 0.55 and m.y < 3.0 and from_sea < 9.0):
+		col = _rock(l, m).lightened(h * 0.1)
+	elif m.y < 1.25 + h * 0.5 and from_sea < 22.0:
+		col = Kit.hex(l.sand)
 	else:
-		var l: Array = LOOK[look]
+		var g: Array = l.ground
 		var pt: float
-		if look == "saltmarsh": # fields
+		if look == "marsh": # fields
 			pt = _h(floorf((p.x + p.y * 0.25 + 200) / 21.0), floorf((p.y - p.x * 0.25 + 200) / 15.0))
 		else:
 			pt = clampf(0.5 + 0.35 * sin(p.x * 0.06 + cx) + 0.35 * sin(p.y * 0.055 + p.x * 0.02) + (h - 0.5) * 0.35, 0, 0.999)
-		col = Kit.hex(l[int(pt * 4) % 4])
+		col = Kit.hex(g[int(pt * 4) % 4])
 		if nn.y < 0.9:
-			col = col.lerp(Kit.hex(rock), 0.45)
-		if look != "saltmarsh":
-			col = col.lerp(Kit.hex(l[0]), 0.4)
+			col = col.lerp(_rock(l, m), 0.45 if look != "snow" else 0.3)
+		if look != "marsh":
+			col = col.lerp(Kit.hex(g[0]), 0.25)
 		var way := minf(road(p), maxf(p.length() - 10.0, 0.0))
-		col = col.lerp(Kit.hex(0x9c8c68), 0.85 * (1.0 - smoothstep(2.2, 5.0, way)))
+		col = col.lerp(Kit.hex(l.path), 0.85 * (1.0 - smoothstep(2.2, 5.0, way)))
+	col = _special(col, m, nn, p, h)
 	var t := 0.93 + h * 0.13
 	k.tri(a, b, c, Color(col.r * t, col.g * t, col.b * t))
 
 
+func _rock(l: Dictionary, m: Vector3) -> Color:
+	if BANDS.has(look):
+		var b: Array = BANDS[look]
+		return Kit.hex(b[int(fposmod(m.y + sin(m.x * 0.05) * 0.8, b[2] * 2.0) > b[2])])
+	return Kit.hex(l.rock)
+
+
+## What only one landscape has: old lava, snow by height, burnt ground.
+func _special(col: Color, m: Vector3, nn: Vector3, p: Vector2, h: float) -> Color:
+	match look:
+		"ash":
+			var v := p - (_peaks[0][1] as Vector2)
+			var u: float = v.length() / _peaks[0][3]
+			if u < 0.15:
+				return Color(1.0, 0.36 + h * 0.2, 0.08, 1.0) # the lava in the crater, see Landmarks for its light
+			if u < 1.0:
+				col = col.lerp(Kit.hex(0x3b3432 if h < 0.6 else 0x4d3a34), smoothstep(1.0, 0.72, u))
+				var flow := absf(Rules.turn_diff(v.angle(), dock + PI + 0.55 + sin(u * 7.0) * 0.12)) # a dark river of old lava
+				if flow * u < 0.13:
+					col = Kit.hex(0x231f1f)
+		"snow":
+			if m.y < 7.0 + h * 2.5 and nn.y > 0.78 and coast.along(p) < 26.0: # no snow on the low coast
+				col = col.lerp(Kit.hex(0x79805f), 0.75)
+			elif m.y > 22.0 and nn.y > 0.6:
+				col = Kit.hex(0xf2f5f6)
+		"tor":
+			if m.y > 3.0 and h > 0.9:
+				col = Kit.hex(0x5c4a3c)
+		"caldera":
+			if m.y > 15.0:
+				col = col.lerp(Kit.hex(0x6b4a42), 0.4)
+	return col
+
+
 # ---------- things on the island ----------
-static var _pine: ArrayMesh
-static var _tree: ArrayMesh
-static var _rock: Array[ArrayMesh] = []
-
-
-static func _plants() -> void:
-	var k := Kit.new()
-	k.cyl(0.13, 0.2, 0.9, 0, -0.2, 0, 0x5a4330, 5)
-	for c: Array in [[1.2, 0.55, 1.35, 0x45602f], [0.95, 1.25, 1.25, 0x4f6b36], [0.62, 1.95, 1.2, 0x5b783d]]:
-		k.cyl(0.02, c[0], c[2], 0, c[1], 0, c[3], 6)
-	_pine = k.mesh()
-	k = Kit.new()
-	k.cyl(0.12, 0.2, 1.2, 0, -0.2, 0, 0x5a4330, 5)
-	k.ball(0.95, 0, 1.55, 0, 0x64803c, 6, Vector3(1.1, 0.85, 1.0))
-	k.ball(0.62, 0.55, 1.25, 0.4, 0x56713a, 5)
-	k.ball(0.55, -0.5, 1.15, -0.35, 0x6d8842, 5)
-	_tree = k.mesh()
-	for i in 3:
-		k = Kit.new()
-		k.rock(Transform3D(), 0xffffff, i * 9 + 4)
-		_rock.append(k.mesh())
-
 
 func build(parent: Node3D, tree_mat: Material) -> Node3D:
-	if not _pine:
-		_plants()
 	var g := Node3D.new()
 	g.position = Vector3(cx, 0, cz)
 	parent.add_child(g)
@@ -253,13 +147,13 @@ func build(parent: Node3D, tree_mat: Material) -> Node3D:
 	var k := Kit.new()
 	for i in solid.size():
 		var p := solid[i]
-		Models.solid(k, look, i, Transform3D(Basis(Vector3.UP, -(dock + (i + 1 + int(i > 2)) * PI / 4)), Vector3(p.x, height(cx + p.x, cz + p.y) - 0.25, p.y)))
+		Models.solid(k, SHAPE[look], i, Transform3D(Basis(Vector3.UP, -p.angle()), Vector3(p.x, height(cx + p.x, cz + p.y) - 0.25, p.y)))
 	for i in pads.size():
 		var p := pads[i]
 		var y := height(cx + p.x, cz + p.y)
 		var c := 0x8b877a
 		k.xf = Transform3D(Basis(Vector3.UP, -p.angle()), Vector3(p.x, y - 0.55, p.y))
-		k.box(15, 0.75, 15, 0, 0, 0, 0x7a776c, 0, 0, 0.12, 1.0, c)
+		k.box(15, 1.5, 15, 0, -0.75, 0, 0x7a776c, 0, 0, 0.12, 1.0, c)
 		for a: float in [-1.0, 1.0]:
 			k.mark(-7, 7, a * 6.7 - 0.12, a * 6.7 + 0.12, 0.77, YEL)
 			k.mark(a * 6.7 - 0.12, a * 6.7 + 0.12, -7, 7, 0.77, YEL)
@@ -290,55 +184,107 @@ func build(parent: Node3D, tree_mat: Material) -> Node3D:
 	st.material_override = Models.material()
 	g.add_child(st)
 
-	# trees in groups, and stones
-	var pines: Array[Transform3D] = []
-	var trees: Array[Transform3D] = []
-	var stones: Array[Transform3D] = []
-	var many: int = int(r * r * {"kettle": 0.010, "saltmarsh": 0.022, "foundry": 0.024, "cinder": 0.027}[look])
-	for i in many * 2:
-		var a := _h(i, 3) * TAU
-		var f := sqrt(_h(i, 5) * 0.86 + 0.02)
-		var p := Vector2.from_angle(a) * Rules.shore(cx, cz, r, a) * f
-		var wood := sin(p.x * 0.09 + cz) + sin(p.y * 0.083 + cx) + sin((p.x + p.y) * 0.05)
-		if wood < _h(i, 8) * 1.8 - 1.0 or p.length() < 15 or road(p) < 4.5:
-			continue
-		if pads.any(func(q: Vector2) -> bool: return q.distance_to(p) < 13.5) or solid.any(func(q: Vector2) -> bool: return q.distance_to(p) < 8.5):
-			continue
-		var y := height(cx + p.x, cz + p.y)
-		if y < 1.6:
-			continue
-		var s := 1.2 + _h(i, 9) * 1.05
-		var t := Transform3D(Basis(Vector3.UP, _h(i, 11) * TAU).scaled(Vector3(s, s * (0.9 + _h(i, 12) * 0.3), s)), Vector3(p.x, y - 0.1, p.y))
-		if i % 9 == 0 or (look == "kettle" and i % 3 == 0):
-			stones.append(t.scaled_local(Vector3.ONE * 0.7))
-		elif (look == "saltmarsh") == (i % 4 != 0):
-			trees.append(t)
-		else:
-			pines.append(t)
-	for i in int(r * 1.5): # big rocks along the cliffs, some stand in the water
-		var a := _h(i, 21) * TAU
-		var c := cliff(a)
-		if c < 0.3 and _h(i, 22) > 0.12 or absf(Rules.turn_diff(a, dock)) < 0.3:
-			continue
-		var p := Vector2.from_angle(a) * (Rules.shore(cx, cz, r, a) + (_h(i, 23) - 0.62) * 9.0)
-		var s := 1.4 + _h(i, 24) ** 2 * 4.2 * c
-		stones.append(Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3(s, s * (0.9 + _h(i, 25) * 0.9), s)), Vector3(p.x, maxf(height(cx + p.x, cz + p.y), -1.5) + s * 0.1, p.y)))
-	_many(g, _pine, pines, tree_mat)
-	_many(g, _tree, trees, tree_mat)
-	for i in 3:
-		var l: Array[Transform3D] = []
-		for q in range(i, stones.size(), 3):
-			l.append(stones[q])
-		_many(g, _rock[i], l, Models.material(), Kit.hex(ROCK[look]).lightened(0.06))
+	_grow(g, tree_mat)
 	return g
+
+
+## May something stand here? room: extra metres to buildings.
+func _open(p: Vector2, room: float) -> bool:
+	if p.length() < 14 + room or road(p) < 3.0 + room:
+		return false
+	for q in pads:
+		if q.distance_squared_to(p) < (11.5 + room) ** 2:
+			return false
+	for q in solid:
+		if q.distance_squared_to(p) < (6.5 + room) ** 2:
+			return false
+	for q: Array in spec.get("things", []):
+		if Land.spot(coast, q).distance_squared_to(p) < (q[2] + room) ** 2:
+			return false
+	return true
+
+
+func _steep(p: Vector2) -> float:
+	var x := cx + p.x
+	var z := cz + p.y
+	return Vector2(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)).length() / 3.0
+
+
+func _grow(g: Node3D, tree_mat: Material) -> void:
+	var l: Dictionary = LOOK[look]
+	var lists := {}
+	var stones: Array[Transform3D] = []
+	var i := 0
+	for part in 2: # first the trees, then the small plants
+		var what: Dictionary = l.trees if part == 0 else l.small
+		for kind: String in what:
+			lists[kind] = [] as Array[Transform3D]
+			for q in int(r * r * (0.055 if part == 0 else 0.075) * what[kind]):
+				i += 1
+				var a := _h(i, 3) * TAU
+				var p := Vector2.from_angle(a) * coast.shore(a) * sqrt(_h(i, 5) * 0.93 + 0.02)
+				var wood := sin(p.x * 0.09 + cz) + sin(p.y * 0.083 + cx) + sin((p.x + p.y) * 0.05)
+				if part == 0 and wood < _h(i, 8) * 1.8 - 0.8:
+					continue
+				if part == 1 and sin(p.x * 0.21 + q % 2) + sin(p.y * 0.19 + cx) < _h(i, 8) - 0.7:
+					continue
+				var y := height(cx + p.x, cz + p.y)
+				var wet := kind == "reed" and y > -1.1 and y < 0.7 or kind == "lily" and y < -0.7
+				if kind == "reed" or kind == "lily":
+					if not wet:
+						continue
+				elif y < (1.3 if kind == "palm" else 1.6):
+					continue
+				if not _open(p, 1.5 if part == 0 else 0.0) or _steep(p) > (0.75 if part == 0 else 0.9):
+					continue
+				var s := 1.25 + _h(i, 9) * 1.05
+				if kind == "palm":
+					s *= 1.25
+				if kind == "lily":
+					y = SEA + 0.35
+				lists[kind].append(Transform3D(Basis(Vector3.UP, _h(i, 11) * TAU).scaled(Vector3(s, s * (0.9 + _h(i, 12) * 0.3), s)), Vector3(p.x, y - (0.1 if kind != "lily" else 0.0), p.y)))
+	for q in int(r * r * 0.02 * l.stones):
+		var a := _h(q, 41) * TAU
+		var p := Vector2.from_angle(a) * coast.shore(a) * sqrt(_h(q, 42) * 0.95 + 0.03)
+		if not _open(p, 1.0):
+			continue
+		var s := 0.5 + _h(q, 43) ** 3 * 2.6
+		stones.append(Transform3D(Basis(Vector3.UP, q * 1.7).scaled(Vector3(s, s * (0.8 + _h(q, 44) * 0.6), s)), Vector3(p.x, height(cx + p.x, cz + p.y) + s * 0.1, p.y)))
+	for q in int(r * (4.0 if look == "skerry" else 1.8)): # big rocks along the cliffs, some stand in the water
+		var a := _h(q, 21) * TAU
+		var c := maxf(cliff(a), 0.75 if look == "skerry" else 0.0)
+		if c < 0.3 and _h(q, 22) > 0.12 or absf(Rules.turn_diff(a, dock)) < 0.3:
+			continue
+		var p := Vector2.from_angle(a) * (coast.shore(a) + (_h(q, 23) - (0.4 if look == "skerry" else 0.62)) * (24.0 if look == "skerry" else 9.0))
+		if not _open(p, 2.0):
+			continue
+		var s := 1.4 + _h(q, 24) ** 2 * 4.2 * c
+		stones.append(Transform3D(Basis(Vector3.UP, q * 1.7).scaled(Vector3(s, s * (0.9 + _h(q, 25) * 0.9), s)), Vector3(p.x, maxf(height(cx + p.x, cz + p.y), -1.5) + s * 0.1, p.y)))
+	for kind: String in lists:
+		var tint := Kit.hex(l.grass) if kind == "grass" else Color.WHITE
+		var o := _many(g, Flora.mesh_of(kind), lists[kind], tree_mat, tint)
+		if o == null:
+			continue
+		if kind in Flora.SMALL:
+			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			o.visibility_range_end = 420.0 + r
+		else:
+			for q in lists[kind].size():
+				var t: Transform3D = lists[kind][q]
+				plants.append({"at": g.position + t.origin, "kind": kind, "node": o.multimesh, "i": q, "size": t.basis.y.length()})
+	for q in 3:
+		var some: Array[Transform3D] = []
+		for w in range(q, stones.size(), 3):
+			some.append(stones[w])
+		_many(g, Flora.rock(q), some, Models.material(), Kit.hex(l.rock).lightened(0.06))
 
 
 const YEL := 0xb59a4c
 
 
-func _many(g: Node3D, m: Mesh, l: Array[Transform3D], mat: Material, tint := Color.WHITE) -> void:
+func _many(g: Node3D, m: Mesh, l: Array[Transform3D], mat: Material, tint := Color.WHITE) -> MultiMeshInstance3D:
 	if l.is_empty():
-		return
+		return null
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -352,3 +298,4 @@ func _many(g: Node3D, m: Mesh, l: Array[Transform3D], mat: Material, tint := Col
 	o.multimesh = mm
 	o.material_override = mat
 	g.add_child(o)
+	return o

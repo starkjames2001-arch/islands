@@ -54,8 +54,40 @@ static func unpack(d: Dictionary) -> Sim:
 		_fill(objects[i], rows[i][1], objects)
 	if not sim.level in LEVELS or sim.sides.size() != 2:
 		return null
+	_from_parts(sim, objects, rows)
 	_wake(sim)
 	return sim
+
+
+## A war from before 0.5: Parts and Steel are one good now, Manpower takes the place of Food, and each island has its own supply boat.
+static func _from_parts(sim: Sim, objects: Array[Object], rows: Array) -> void:
+	for i in rows.size():
+		if rows[i][0] == "Side":
+			objects[i].steel += rows[i][1].get("parts", 0.0)
+		elif rows[i][0] == "ShipRefit":
+			sim.sides[0].steel += rows[i][1].get("steel", 0.0)
+	var old := false
+	for one in sim.islands:
+		if one.res in ["parts", "food"]:
+			one.res = "steel" if one.res == "parts" else "men"
+			old = true
+	if not old:
+		return
+	for side in sim.sides:
+		side.men = 20.0
+	for u: Ent in sim.units.duplicate():
+		if u.type == "barge" and (u.task_isle == "" or sim.island(u.task_isle).boat != u.id):
+			sim.sides[u.side].steel += u.load
+			sim.leave(u)
+	for side in sim.sides:
+		for list: Array in [side.carrier.bay, side.carrier.out]:
+			for u: Ent in list.duplicate():
+				if u.type == "barge":
+					list.erase(u)
+	var makers: Array[Ent] = sim.buildings.duplicate()
+	makers.append_array([sim.sides[0].carrier, sim.sides[1].carrier])
+	for m in makers:
+		m.queue = m.queue.filter(func(q: Dictionary) -> bool: return q.type != "barge")
 
 
 static func _make(type: String, sim: Sim) -> Object:
@@ -64,6 +96,12 @@ static func _make(type: String, sim: Sim) -> Object:
 			return sim
 		"Side":
 			return Side.new()
+		"ShipRefit":
+			return ShipRefit.new()
+		"ShipCrew":
+			return ShipCrew.new()
+		"Person":
+			return Person.new()
 		"Island":
 			return Island.new()
 		"Ent":
@@ -109,6 +147,19 @@ static func _read(value, objects: Array[Object]):
 static func _wake(sim: Sim) -> void:
 	sim.numbers = Rules.LEVELS[sim.level]
 	sim.make_nav()
+	for side in sim.sides:
+		side.kit.merge(Side.new().kit) # a new type of unit
+	for one in sim.islands: # the ground can be newer than the save
+		Setup.shape(one)
+		for b in one.buildings:
+			if b.pad >= 0:
+				b.x = one.pads[b.pad].x
+				b.z = one.pads[b.pad].z
+				b.a = SiteRules.facing(one, b.x, b.z)
+			Traits.fit(b)
+		SiteRules.count_pads(one)
+	if sim.nature.is_empty(): # a war from before things happened on the islands
+		Nature.start(sim)
 	var all: Array[Ent] = sim.units + sim.buildings + sim.missiles
 	for side in sim.sides:
 		all.append_array(side.carrier.bay)
@@ -122,6 +173,36 @@ static func _wake(sim: Sim) -> void:
 			HandRules.free_unit(sim, u)
 		elif u.hand != null:
 			u.hand = null
+	if sim.sides[0].crew == null: # a war from before there were people on the ship
+		CrewRules.start(sim)
+	if sim.sides[0].refit == null: # a war from before there was shipbuilding
+		RefitRules.start(sim, true)
+	_new_posts(sim)
+	if not sim.has_jobs: # a war from before the islands had jobs
+		IsleRoles.start(sim)
+	if sim.wrecks.is_empty():
+		SalvageRules.start(sim)
+
+
+## A war from before there were upgrades, half roles and posts.
+static func _new_posts(sim: Sim) -> void:
+	for one: Dictionary in sim.sides[0].refit.slots.values():
+		one.get_or_add("mark", "")
+	if sim.sides[0].refit.role != "" and sim.sides[0].refit.part == 0.0: # there were only full roles
+		sim.sides[0].refit.part = 1.0
+	var crew := sim.sides[0].crew
+	if crew.experts:
+		return
+	crew.experts = true
+	crew.posts = {}
+	for job: String in ["engineer", "gunner", "deck"]:
+		var best: Person = null
+		for p in crew.people:
+			if p.job == job and p.alive() and (best == null or p.skill > best.skill):
+				best = p
+		if best != null:
+			best.skill = maxf(best.skill, CrewRules.EXPERT)
+	RefitRules.refresh(sim)
 
 
 static func _class_name(o: Object) -> String:

@@ -9,6 +9,7 @@ class MockIsland:
 
 class MockSide:
 	var carrier: Ent
+	var refit: ShipRefit
 
 var t := 0.0
 var over: Variant = null
@@ -18,6 +19,7 @@ var buildings: Array[Ent] = []
 var missiles: Array[Ent] = []
 var torps: Array[Ent] = []
 var noise := []
+var wrecks := []
 var islands := []
 var by_id := {}
 var sky := "clear"
@@ -31,10 +33,8 @@ func _init() -> void:
 		if d.has("side"):
 			i.owner = 1
 			i.known = 1
-		for k in 8:
-			var th: float = d.dock + PI / 8 + k * PI / 4
-			var s := Rules.shore(d.x, d.z, d.r, th) * 0.6
-			i.pads.append({"x": d.x + cos(th) * s, "z": d.z + sin(th) * s, "b": 0})
+		for p: Vector2 in Land.pads(Land.coast(d.x)):
+			i.pads.append({"x": d.x + p.x, "z": d.z + p.y, "b": 0})
 		islands.append(i)
 	for s in 2:
 		var q := MockSide.new()
@@ -56,7 +56,7 @@ func add(type: String, side: int, x: float, z: float, a := 0.0, kit := "", kind 
 
 func deck(type: String, side: int, spot: int, kit := "") -> Ent:
 	var c: Ent = sides[side].carrier
-	var s: Vector2 = (Models.SPOTS[spot] as Vector2).rotated(c.a)
+	var s: Vector2 = (Rules.deck(side).spots[spot] as Vector2).rotated(c.a)
 	var e := add(type, side, c.x + s.x, c.z + s.y, c.a, kit)
 	e.deck = true
 	return e

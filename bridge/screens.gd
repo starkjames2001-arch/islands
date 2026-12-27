@@ -13,7 +13,7 @@ const DANGER := Color("ff5540")
 const GOOD := Color("7ccf5e")
 const AMBER := Color("f0b13c")
 const DIM := Color("14302e")
-const RES := {"parts": "Parts", "fuel": "Fuel", "food": "Food"}
+const RES := {"steel": "Steel", "fuel": "Fuel", "men": "Manpower"}
 
 var font: Font
 var bold: Font
@@ -129,7 +129,9 @@ func helm(c: Control) -> void:
 	var H := c.size.y
 	txt(c, "SPEED", 30, 34, 34, MUTED)
 	txt(c, str(roundi(absf(v(s, "sp", 0.0)) * 2.0)), 24, 122, 150)
-	txt(c, "KNOTS", 30, 206, 34, MUTED)
+	var slow := UiHud.heavy(s) if s is Ent else []
+	if slow: txt(c, "MAX %d OF %d" % slow, 30, 206, 34, AMBER)
+	else: txt(c, "KNOTS", 30, 206, 34, MUTED)
 	txt(c, "COURSE", W * 0.5, 34, 34, MUTED, 1)
 	txt(c, "%03d°" % course(v(s, "a", 0.0)), W * 0.5 + 10, 122, 130, HOT, 1)
 	# the engine order: five steps, the active one is bright
@@ -140,9 +142,9 @@ func helm(c: Control) -> void:
 	for i in 5:
 		if absf(at[i] - gas) < absf(at[best] - gas): best = i
 	for i in 5:
-		var r := Rect2(W - 190, 18 + i * 44, 170, 38)
+		var r := Rect2(W - 190, 14 + i * 36, 170, 32) # it ends above the station bar
 		c.draw_rect(r, HOT if i == best and i != 3 else Color("5f8782") if i == best else DIM)
-		txt(c, names[i], W - 105, r.position.y + 20, 34, BG if i == best else MUTED, 1)
+		txt(c, names[i], W - 105, r.position.y + 17, 32, BG if i == best else MUTED, 1)
 	# rudder
 	var rud := clampf(state.get("rudder", 0.0), -1, 1)
 	var y := H - 44
@@ -198,12 +200,10 @@ func stock(c: Control) -> void:
 	if s.size() == 0: return
 	var W := c.size.x
 	var t: float = v(sim, "t", 0.0)
-	var units: String = "%d" % sim.count(0) if sim.has_method("count") else "-"
-	if sim.has_method("cap"): units += "/%d" % sim.cap(0)
-	var q := [["PARTS", str(floori(v(s[0], "parts", 0.0))), HOT], ["FUEL", str(floori(v(s[0], "fuel", 0.0))), TEXT], ["UNITS", units, TEXT], ["TIME", "%d:%02d" % [int(t) / 60, int(t) % 60], MUTED]]
+	var q := [["STEEL", str(floori(v(s[0], "steel", 0.0))), HOT], ["FUEL", str(floori(v(s[0], "fuel", 0.0))), TEXT], ["MANPOWER", str(floori(v(s[0], "men", 0.0))), TEXT], ["TIME", "%d:%02d" % [int(t) / 60, int(t) % 60], MUTED]]
 	for i in 4:
 		var x := W * (i + 0.5) / 4.0
-		txt(c, q[i][0], x, 27, 42, MUTED, 1)
+		txt(c, q[i][0], x, 27, 42, MUTED, 1, W / 4.0 - 16)
 		txt(c, q[i][1], x, 90, 80, q[i][2], 1, W / 4.0 - 16)
 		if i: c.draw_rect(Rect2(W * i / 4.0 - 1, 14, 2, c.size.y - 28), LINE)
 
@@ -289,15 +289,17 @@ func hangar(c: Control) -> void:
 	var W := c.size.x
 	var H := c.size.y
 	var bay: Array = v(s, "bay", [])
+	var places: int = CarrierRules.bay_size(sim, 0) if sim is Sim else Rules.BAY
+	var high := 108.0 if places <= 12 else 81.0
 	txt(c, "ON BOARD", 36, 44, 46, MUTED)
-	txt(c, "%d / %d" % [bay.size(), Rules.BAY], W * 0.5 - 30, 44, 60, TEXT, 2)
-	for i in Rules.BAY: # the places in the hangar
-		var r := Rect2(36 + (i % 4) * 105, 86 + (i / 4) * 108, 95, 98)
+	txt(c, "%d / %d" % [bay.size(), places], W * 0.5 - 30, 44, 60, TEXT, 2)
+	for i in places:
+		var r := Rect2(36 + (i % 4) * 105, 86 + (i / 4) * high, 95, high - 10)
 		c.draw_rect(r, DIM)
 		if i < bay.size():
 			c.draw_rect(r, Color("1d4a46"))
 			mark(c, r.position + r.size * 0.5 - Vector2(0, 14), str(v(bay[i], "type", "")), 0, -PI / 2, 22.0)
-			txt(c, unit_name(v(bay[i], "type", "")).split(" ")[0].to_upper(), r.position.x + 47, r.position.y + 80, 26, MUTED, 1, 88)
+			txt(c, unit_name(v(bay[i], "type", "")).split(" ")[0].to_upper(), r.position.x + 47, r.position.y + high - 28, 26, MUTED, 1, 88)
 	var x := W * 0.5 + 16
 	c.draw_rect(Rect2(x - 20, 24, 2, H - 48), LINE)
 	var q: Array = v(s, "queue", [])
@@ -334,7 +336,7 @@ func engine(c: Control) -> void:
 		txt(c, Rules.SYSTEMS[key].name.to_upper(), 40, Y - 14, 66, DANGER if out and blink() else TEXT)
 		bar(c, Rect2(40, Y + 30, 330, 14), hp, col)
 		for n in 4: c.draw_rect(Rect2(430 + n * 84, Y - 34, 72, 68), HOT if n < int(v(y, "power", 0)) else DIM)
-		txt(c, "OUT" if out else "%d%%" % roundi(hp * 100), W - 36, Y, 66, col, 2)
+		txt(c, "BROKEN" if out else "%d%%" % roundi(hp * 100), W - 36, Y, 50 if out else 66, col, 2)
 		i += 1
 
 
@@ -387,6 +389,7 @@ func mark(c: Control, p: Vector2, type: String, side: int, a: float, r: float) -
 	var s: PackedVector2Array
 	match type:
 		"tank": s = [p + (f + n * 0.8) * r, p + (f - n * 0.8) * r, p - (f + n * 0.8) * r, p - (f - n * 0.8) * r]
+		"soldiers": s = [p + (f * 0.9) * r, p + (n * 0.55 + f * 0.1) * r, p + (n * 0.75 - f * 0.7) * r, p - (n * 0.75 + f * 0.7) * r, p + (f * 0.1 - n * 0.55) * r]
 		"gunboat", "barge": s = [p + f * r * 1.3, p + (f * 0.3 + n * 0.6) * r, p + (n * 0.6 - f) * r, p - (n * 0.6 + f) * r, p + (f * 0.3 - n * 0.6) * r]
 		"scout", "striker", "lifter": s = [p + f * r * 1.2, p + (n * 1.1 - f * 0.8) * r, p - f * r * 0.35, p - (n * 1.1 + f * 0.8) * r]
 		"missile": s = [p + f * r * 1.3, p + n * r * 0.35 - f * r, p - n * r * 0.35 - f * r]
@@ -406,9 +409,9 @@ func chart(c: Control) -> void:
 	if shapes.is_empty():
 		for q in l:
 			var s := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
-			for i in 72:
-				var d := Vector2.from_angle(TAU * i / 72)
-				var r := Rules.shore(q.x, q.z, q.r, TAU * i / 72)
+			for i in 120:
+				var d := Vector2.from_angle(TAU * i / 120)
+				var r := Rules.shore(q.x, q.z, q.r, TAU * i / 120)
 				for j in 3: s[j].append((Vector2(q.x, q.z) + d * (r + [0.0, 22.0, 60.0][j])) * K)
 			shapes[q.id] = s
 	for q in l: c.draw_colored_polygon(shapes[q.id][2], Color("0d303b"))

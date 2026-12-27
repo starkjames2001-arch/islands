@@ -5,6 +5,7 @@ extends RefCounted
 ## The rules are in the other files of this folder. They are static functions that get the Sim as `s`.
 
 const DT := Rules.DT
+const STORY := ["capture", "prize", "dead", "refit", "flee", "rescue"] ## events that WarLog hears
 
 var level := "normal"
 var numbers: Dictionary ## the row of Rules.LEVELS
@@ -17,15 +18,28 @@ var missiles: Array[Ent] = []
 var torps: Array[Ent] = []
 var noise: Array[Dictionary] = [] ## noisemakers in the water: id, side, x, z, life
 var islands: Array[Island] = []
+var wrecks: Array[Dictionary] = [] ## at sea: {id, name, x, z, steel, found: 0 to 1 = empty, known: the player has seen it}. See SalvageRules
+var rafts: Array[Dictionary] = [] ## people of lost units who wait for a boat. See SwimRules
+var swim := {"n": 0, "call": -99.0, "first": 0, "saved": 0, "lost": 0} ## the same: numbers of the whole war
+var nature := {} ## what happens on the islands now. See Nature
 var by_id := {} ## id -> Ent. Without units in the carrier, and without torpedoes
 var events: Array[Dictionary] = []
 
+var has_jobs := false ## the islands of this war have jobs. False only in an old save
 var last_battle := false ## the shield is gone for good
-var duel := {"away": false, "fled": false, "until": 0.0, "found": false, "broke": false} ## the enemy carrier runs away one time
-var marks := {} ## id -> time. The camera of a drone sees these enemies
+var duel := TorpedoRules.DUEL.duplicate(true) ## the rounds of the last battle. See TorpedoRules
+var marks := {} ## id -> time. The camera of a plane sees these enemies
 var salvo := {} ## the deck gun fires at a far target: side, target, x, z, left, at
 var shells: Array[Dictionary] = [] ## in the air: at, x, z, side
 var shots: Array[Dictionary] = [] ## in the air: at, target, dmg, from, side
+
+var story: Array[Dictionary] = [] ## the large moments: {t, do, isle and so on}. See WarLog
+var harm := {} ## who hurt the ship of the player in the last attack: type -> damage
+var harm_t := -999.0 ## time of the last hit on it
+var clock_said := INF ## the last message about the end of the shield: seconds before it
+var raid := 0 ## id of the gunboat that opens a war with a player
+var rival := {} ## what the enemy commander said to the player, and what waits. See Rival
+var notes := {} ## for the UI: the step of the goals. The rules do not read it
 
 var leaders: Array[Leader] = [] ## one for each side that a computer commands
 var brains: Array[Brain] = []
@@ -64,6 +78,7 @@ func _init(new_level := "normal", new_seed := 1, autoplay := false) -> void:
 	Setup.islands(self)
 	make_nav()
 	Setup.start(self)
+	Nature.start(self)
 	leaders.append(Leader.new(self, 1))
 	brains.append(Brain.new(self, leaders[0], numbers))
 	if autoplay:
@@ -101,11 +116,14 @@ func emit(type: String, data := {}) -> void:
 	data.type = type
 	data.t = t
 	events.append(data)
+	if data.type in STORY:
+		WarLog.hear(self, data)
 
 
 ## A text for the player. at: null, or a thing with x and z.
 func say(side: int, who: String, text: String, at = null, kind := "info") -> void:
 	if side != 0:
+		Rival.hear(self, text, at)
 		return
 	var place = null
 	if at is Vector2:
@@ -200,7 +218,10 @@ func visible(e: Ent) -> bool:
 
 
 func _look(side: int, e: Ent) -> bool:
-	var far: float = weather().sight
+	if Traits.lit(self, side, e):
+		return true
+	var hidden := Traits.hidden(self, e)
+	var far: float = weather().sight * hidden
 	for u: Ent in own_units[side]:
 		if u.deck:
 			continue
@@ -208,7 +229,7 @@ func _look(side: int, e: Ent) -> bool:
 		if absf(u.x - e.x) < sight and u.dist_to(e) < sight:
 			return true
 	for b: Ent in own_buildings(side):
-		if b.hp > 0.0 and b.dist_to(e) < b.sight:
+		if b.hp > 0.0 and b.dist_to(e) < b.sight * hidden:
 			return true
 	return false
 
@@ -234,21 +255,32 @@ func has_pump(place: Island) -> bool:
 	return false
 
 
-## Enemies with guns are near. Nobody can build in a battle.
+## Enemy tanks or soldiers are on the island or at its coast. Nobody can build in a battle. A boat out at sea does not stop the work.
 func siege(place: Island, side: int) -> bool:
 	for u in units:
-		if u.side == side or u.base.dmg <= 0.0 or u.flies or u.type == "carrier":
-			continue
-		if place.dist_to(u) < place.r + 25.0:
+		if _besieges(u, place, side):
 			return true
 	return false
+
+
+## The nearest of these enemies, or null.
+func besieger(place: Island, side: int) -> Ent:
+	var best: Ent = null
+	for u in units:
+		if _besieges(u, place, side) and (best == null or place.dist_to(u) < place.dist_to(best)):
+			best = u
+	return best
+
+
+static func _besieges(u: Ent, place: Island, side: int) -> bool:
+	return u.side != side and u.lands() and u.base.dmg > 0.0 and place.dist_to(u) < place.r + 25.0
 
 
 ## Number of units, also those on board. type "robots" = only tanks with robots.
 func count(side: int, type := "") -> int:
 	var n := 0
 	for u: Ent in own_units[side]:
-		if u.type == "carrier" or u.type == "robot":
+		if u.type in ["carrier", "robot"] or u.type == "barge" and type != "barge": # supply boats belong to their island
 			continue
 		n += _counts(u, type)
 		if u.slung != null:
@@ -276,13 +308,9 @@ func queued(side: int) -> int:
 	return n
 
 
-## The largest number of units. Each farm feeds 6 more.
-func cap(side: int) -> int:
-	var n := 20
-	for one in islands:
-		if one.res == "food" and one.owner == side and has_pump(one):
-			n += 6
-	return n
+## The largest number of units, so that the computer can keep up. Manpower is the real limit.
+func cap(_side: int) -> int:
+	return SupplyRules.MOST
 
 
 # ---------- units come and go ----------
@@ -332,34 +360,43 @@ func leave(u: Ent) -> void:
 	by_id.erase(u.id)
 
 
-## Puts a building on an island. Returns null when it cannot. free: at the start of the war.
+## Puts a building on one of the building places of an island. Returns null when it cannot. free: at the start of the war.
 func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
-	var d := Spec.of(type)
 	if pad < 0 or pad >= at.pads.size() or at.pads[pad].b != 0:
 		return null
+	var x: float = at.pads[pad].x
+	var z: float = at.pads[pad].z
+	return place_at(type, side, at, x, z, SiteRules.facing(at, x, z), free, pad)
+
+
+## Puts a building anywhere on an island. a: the direction it faces. SiteRules.why_not() tells if the ground is good, this does not.
+func place_at(type: String, side: int, at: Island, x: float, z: float, a: float, free := false, pad := -1) -> Ent:
+	var d := Spec.of(type)
 	if not free:
-		if at.owner != side or sides[side].parts < d.parts or siege(at, side):
+		if at.owner != side or sides[side].steel < d.steel or sides[side].men < d.men or siege(at, side):
 			return null
-		sides[side].parts -= d.parts
+		sides[side].steel -= d.steel
+		sides[side].men -= d.men
 	var b := Ent.new()
 	b.id = new_id()
 	b.kind = "building"
 	b.type = type
 	b.side = side
-	b.x = at.pads[pad].x
-	b.z = at.pads[pad].z
-	b.hp_max = d.hp
-	b.hp = d.hp if free else d.hp * 0.2
+	b.x = x
+	b.z = z
+	b.a = a
+	b.hp_max = Traits.strength(at.id, d.hp)
+	b.hp = b.hp_max if free else b.hp_max * 0.2
 	b.prog = 1.0 if free else 0.0
-	b.r = 8.0
-	b.sight = 125.0
+	b.r = SiteRules.RADIUS.get(type, 8.0)
+	b.sight = Traits.sight(at.id, SiteRules.SIGHT.get(type, 125.0))
 	b.known = side == 0
 	b.island = at.id
 	b.pad = pad
 	b.set_kit("aa" if type == "flak" else "")
 	b.snapshot()
-	at.pads[pad].b = b.id
 	at.buildings.append(b)
+	SiteRules.count_pads(at)
 	buildings.append(b)
 	by_id[b.id] = b
 	version += 1
@@ -374,8 +411,14 @@ func place(type: String, side: int, at: Island, pad: int, free := false) -> Ent:
 func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
+	var men := RefitRules.men_for(self, maker.side, type) if maker.kind != "building" else d.men
+	var fuel := RefitRules.fuel_for(self, maker.side, type) if maker.kind != "building" else d.fuel
+	if type == "barge":
+		return "Each island with a supply depot has its own supply boat."
+	if type == "missile" and maker.kind != "building" and RefitRules.has(self, maker.side, "launcher") <= 0.0:
+		return MissileRules.NO_LAUNCHER
 	if type != "missile" and d.air > 0.0 and maker.kind == "building":
-		return "Only the carrier builds drones."
+		return "Only the carrier builds aircraft."
 	if type == "missile" and maker.kind == "building":
 		return "Only the carrier builds missiles."
 	if maker.queue.size() >= 6:
@@ -385,14 +428,17 @@ func train(maker: Ent, type: String) -> String:
 		if maker.missiles + coming >= Rules.MISSILES:
 			return "The carrier can store %d missiles." % Rules.MISSILES
 	elif count(maker.side) + queued(maker.side) >= cap(maker.side):
-		return "Unit limit. Each farm feeds 6 more units."
-	if side.parts < d.parts:
-		return "You need %d Parts." % d.parts
-	if side.fuel < d.fuel:
-		return "You need %d Fuel." % d.fuel
-	side.parts -= d.parts
-	side.fuel -= d.fuel
-	maker.queue.append({"type": type, "left": d.time, "kit": _kit_for_new(maker.side, type)})
+		return "You cannot have more than %d units." % SupplyRules.MOST
+	if side.steel < d.steel:
+		return "You need %d Steel." % d.steel
+	if side.men < men:
+		return "You need %d Manpower." % men
+	if side.fuel < fuel:
+		return "You need %d Fuel." % fuel
+	side.steel -= d.steel
+	side.men -= men
+	side.fuel -= fuel
+	maker.queue.append({"type": type, "men": men, "fuel": fuel, "left": d.time, "kit": _kit_for_new(maker.side, type)})
 	return ""
 
 
@@ -417,8 +463,9 @@ func cancel(maker: Ent, i: int) -> String:
 	if i < 0 or i >= maker.queue.size():
 		return "There is nothing to cancel."
 	var d := Spec.of(maker.queue[i].type)
-	sides[maker.side].parts += d.parts
-	sides[maker.side].fuel += d.fuel
+	sides[maker.side].steel += d.steel
+	sides[maker.side].men += maker.queue[i].get("men", d.men)
+	sides[maker.side].fuel += maker.queue[i].get("fuel", d.fuel)
 	maker.queue.remove_at(i)
 	return ""
 
@@ -458,16 +505,27 @@ func set_power(side: int, key: String, by: int) -> bool:
 	return CarrierRules.set_power(carrier(side), key, by)
 
 
-## Goes to the next unit in the queue of a carrier or a factory.
+## Goes to the next unit in the queue of a carrier or a factory. A yard ship builds the first two at the same time.
 func produce(maker: Ent) -> void:
-	if maker.queue.is_empty():
+	var refit := sides[maker.side].refit if maker.kind == "unit" else null
+	var k := 1.0
+	if refit != null and refit.role == "yard" and maker.queue.size() > 1:
+		k = lerpf(1.0, RefitRules.ROLE_YARD, refit.part) / 2.0
+		_produce_one(maker, 1, k)
+	if not maker.queue.is_empty():
+		_produce_one(maker, 0, k)
+
+
+func _produce_one(maker: Ent, i: int, k: float) -> void:
+	var item: Dictionary = maker.queue[i]
+	if item.type == "missile" and not RefitRules.stands(self, maker.side, "launcher"): # it was destroyed
+		cancel(maker, i)
 		return
-	var item: Dictionary = maker.queue[0]
 	var speed := 2.0 if item.type == "missile" and has_prize(maker.side, "missiles") else 1.0
-	item.left -= DT * speed
+	item.left -= DT * speed * Traits.build_speed(maker) * maker.ship.get("build", 1.0) * k
 	if item.left > 0.0:
 		return
-	maker.queue.pop_front()
+	maker.queue.remove_at(i)
 	if item.type == "missile":
 		maker.missiles += 1
 		emit("made", {"id": 0, "side": maker.side, "unit": "missile"})
@@ -489,12 +547,12 @@ func produce(maker: Ent) -> void:
 	if maker.kind == "unit":
 		if u.flies:
 			FlightRules.to_deck(self, u)
-		elif item.type == "barge" or not CarrierRules.to_bay(self, u):
+		elif not CarrierRules.to_bay(self, u):
 			leave(u)
 			u.aboard = true
 			maker.out.append(u)
 	sides[maker.side].built += 1
-	if maker.rally != null and item.type != "barge":
+	if maker.rally != null:
 		order([u], {"t": "move", "x": maker.rally.x, "z": maker.rally.y})
 	emit("made", {"id": u.id, "side": maker.side, "unit": item.type})
 
@@ -509,8 +567,29 @@ func command(side: int, list: Array, x: float, z: float, target: Ent = null, add
 	return Orders.command(self, side, list, x, z, target, add)
 
 
-func build(side: int, at: Island, type: String) -> String:
-	return Orders.build(self, side, at, type)
+## to: null = the best free place, or a Vector2. a: the direction it faces, or null = to the sea.
+func build(side: int, at: Island, type: String, to = null, a = null) -> String:
+	return Orders.build(self, side, at, type, to, a)
+
+
+## "" or the reason why this side cannot build one more of this type here now. The place does not count.
+func why_no_build(side: int, at: Island, type: String) -> String:
+	return Orders.why_no_build(self, side, at, type)
+
+
+## The job of an island: supply, hold or port. Returns "" or the reason why not.
+func set_job(side: int, at: Island, job: String) -> String:
+	return IsleRoles.set_job(self, side, at, job)
+
+
+## The port of this side gives another good for one that is too much. Returns "" or the reason why not.
+func trade(side: int, give: String, want: String) -> String:
+	return SupplyRules.trade(self, side, give, want)
+
+
+## The good place next to this point: [x, z, a, why not]. a: null = to the sea. reach: how many metres it may move.
+func fit_place(at: Island, type: String, x: float, z: float, a, reach: float) -> Array:
+	return SiteRules.near(at, type, x, z, a, reach)
 
 
 ## The autopilot of the player carrier.
@@ -544,9 +623,29 @@ func drop_noise(side: int) -> bool:
 	return TorpedoRules.drop_noise(self, side)
 
 
-## The deck gun fires at a far target that a drone sees.
+## The deck gun fires at a far target that a plane sees.
 func spot_fire(side: int, id: int) -> String:
 	return SpotRules.fire(self, side, id)
+
+
+## An order for the crew. what: repair ("" or a system), fire (free target hold), ready ("" or a type of aircraft)
+func crew_order(what: String, value: String) -> String:
+	return CrewRules.order(self, what, value)
+
+
+## A new person for a dead one of this job.
+func hire(job: String) -> String:
+	return CrewRules.hire(self, job)
+
+
+## This person learns another job. "" or the reason why not.
+func change_job(who: int, job: String) -> String:
+	return CrewRules.change_job(self, who, job)
+
+
+## Sends the unit that is first at these people from a lost unit. id: of a row in rafts
+func rescue(id: int) -> String:
+	return SwimRules.send(self, id)
 
 
 func take_hand(u: Ent) -> String:
@@ -591,8 +690,10 @@ func step() -> void:
 
 	Combat.step_shots(self)
 	for i in 2:
-		sides[i].parts += 0.3 * _trickle(i) * DT
-		sides[i].fuel += 0.08 * _trickle(i) * DT
+		sides[i].trade_t = maxf(0.0, sides[i].trade_t - DT)
+		sides[i].steel += SupplyRules.ON_BOARD.steel / 60.0 * _trickle(i) * DT
+		sides[i].fuel += SupplyRules.ON_BOARD.fuel / 60.0 * _trickle(i) * DT
+		sides[i].men += SupplyRules.ON_BOARD.men / 60.0 * _trickle(i) * DT
 		produce(sides[i].carrier)
 		CarrierRules.step_bay(self, sides[i].carrier)
 	for b: Ent in buildings.duplicate():
@@ -610,13 +711,18 @@ func step() -> void:
 	GroundRules.spread(self)
 	FlightRules.deck_radio(self)
 	IslandRules.step(self)
+	Nature.step(self)
+	CrewRules.step(self)
+	SwimRules.step(self)
+	SalvageRules.step(self)
+	RefitRules.step(self)
 	if ticks() % 5 == 0:
 		_think()
 	HandRules.ride_deck(self, alpha())
 
 
 func _trickle(side: int) -> float:
-	return numbers.trickle if side == 1 else 1.0
+	return numbers.trickle * (1.0 + numbers.late * clampf((t - Rules.LATE) / Rules.LATE, 0.0, 1.0)) if side == 1 else 1.0
 
 
 ## The slow part of the war: two times each second.
@@ -628,6 +734,7 @@ func _think() -> void:
 	for brain in brains:
 		brain.think()
 	squads.step()
+	WarLog.step(self)
 
 
 ## Remember what the player has seen.
@@ -644,6 +751,7 @@ func _scout() -> void:
 				b.known = true
 			emit("found", {"island": one.id})
 		one.known = one.owner
+		one.known_job = IsleRoles.active(self, one) if one.owner >= 0 else ""
 		one.seen_t = t
 
 
@@ -686,3 +794,5 @@ func _step_unit(u: Ent) -> void:
 		CarrierRules.step(self, u)
 	else:
 		GroundRules.step(self, u)
+		if u.type == "soldiers":
+			InfantryRules.step(self, u)

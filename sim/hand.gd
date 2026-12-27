@@ -18,6 +18,8 @@ static func take(s: Sim, u: Ent) -> String:
 		return "This unit works alone."
 	if u.aboard:
 		return "This unit is still inside the carrier."
+	if u.ride != 0 and not u.flies:
+		return "It is at the door of the ship. Wait a moment."
 	if u.app == 2 and not u.deck:
 		return "It lands now. Wait until it is on the deck."
 	if u.hand == null:
@@ -36,6 +38,7 @@ static func free_unit(s: Sim, u: Ent) -> void:
 		return
 	u.hand = null
 	if u.type != "carrier":
+		u.rud = 0.0
 		u.order = {"t": "idle"}
 		if u.flies and not u.deck: # it waits here for an order, until it needs fuel
 			u.order = {"t": "move", "x": u.x, "z": u.z}
@@ -48,6 +51,7 @@ static func free_unit(s: Sim, u: Ent) -> void:
 static func let_go(u: Ent) -> void:
 	u.hand = null
 	u.live = false
+	u.rud = 0.0
 	u.nudge = Vector2.ZERO
 
 
@@ -62,7 +66,7 @@ static func _wants_live(u: Ent) -> bool:
 ## Starts or stops to move this thing in each picture, without a jump.
 static func _sync(s: Sim, u: Ent) -> void:
 	var want := _wants_live(u)
-	if want == u.live:
+	if want == u.live or u.ride != 0:
 		return
 	var alpha := s.alpha()
 	if want:
@@ -95,7 +99,7 @@ static func _sync(s: Sim, u: Ent) -> void:
 ## The aircraft on the deck move with the ship. While the ship is live, they are live too.
 static func _sync_deck(s: Sim, c: Ent) -> void:
 	for u: Ent in s.own_units[c.side]:
-		if not u.flies or not u.deck:
+		if not u.on_ship():
 			continue
 		if c.live:
 			_ride(c, u, s.alpha())
@@ -120,7 +124,7 @@ static func frame(s: Sim, dt: float) -> void:
 	for u: Ent in s.own_units[0]:
 		if u.hand == null and not u.live and u.type != "carrier":
 			continue
-		if u.flies and u.deck:
+		if u.on_ship():
 			continue
 		_sync(s, u)
 		if not u.live:
@@ -128,19 +132,19 @@ static func frame(s: Sim, dt: float) -> void:
 		if u.type == "carrier":
 			_frame_carrier(s, u, dt)
 		elif u.flies:
-			_frame_air(u, dt)
+			_frame_air(s, u, dt)
 		else:
 			_frame_ground(s, u, dt)
 	ride_deck(s, clampf((s._since + dt) / Sim.DT, 0.0, 1.0))
 
 
-## The aircraft on the deck of a live carrier. alpha: how far the picture is between two steps.
+## The aircraft on the deck of a live carrier, and all that goes in and out. alpha: how far the picture is between two steps.
 static func ride_deck(s: Sim, alpha: float) -> void:
 	var c := s.carrier(0)
 	if not c.live:
 		return
 	for u: Ent in s.own_units[0]:
-		if u.flies and u.deck:
+		if u.on_ship():
 			_ride(c, u, alpha)
 
 
@@ -163,7 +167,7 @@ static func _frame_carrier(s: Sim, c: Ent, dt: float) -> void:
 	if not s.salvo.is_empty() and s.salvo.side == c.side:
 		c.ta = Rules.turn_to(c.ta, atan2(s.salvo.z - c.z, s.salvo.x - c.x), 4.0 * dt)
 	elif c.hand != null:
-		_turn_gun(c, 1.6 * dt)
+		_turn_gun(s, c, 1.6 * dt)
 	else:
 		var e := s.ent(c.aim)
 		if e != null:
@@ -175,17 +179,21 @@ static func _frame_carrier(s: Sim, c: Ent, dt: float) -> void:
 static func _frame_ground(s: Sim, u: Ent, dt: float) -> void:
 	var h: Dictionary = u.hand
 	var d := u.spec
-	var tank := u.type == "tank"
-	var top := d.water if tank and s.island_at(u.x, u.z) == null else d.speed
+	var tank := u.lands()
+	var top := d.speed
+	if tank:
+		var at := s.island_at(u.x, u.z)
+		top = d.water if at == null else top * Traits.going(s, at, u, u.a if u.sp >= 0.0 else u.a + PI)
 	u.sp += clampf(h.get("gas", 0.0) * top - u.sp, -20.0 * dt, 12.0 * dt)
 	var turn := 1.7
 	if not tank:
 		turn = 1.1 * clampf(absf(u.sp) / 6.0, 0.15, 1.0)
-	u.a += h.get("rudder", 0.0) * turn * dt * (-1.0 if u.sp < -0.5 else 1.0)
+	u.rud = h.get("rudder", 0.0) * turn * (-1.0 if u.sp < -0.5 else 1.0)
+	u.a += u.rud * dt
 	GroundRules.move(u, u.sp, dt)
 	_soft_push(u, dt)
 	GroundRules.push_out(s, u, dt / Sim.DT)
-	_turn_gun(u, 3.4 * dt)
+	_turn_gun(s, u, 3.4 * dt)
 
 
 ## Pushes from other units come in steps. Spread them over the pictures of one step.
@@ -200,14 +208,13 @@ static func _soft_push(u: Ent, dt: float) -> void:
 		u.nudge = Vector2.ZERO
 
 
-static func _turn_gun(u: Ent, step: float) -> void:
-	var aim = u.hand.get("aim")
-	if aim != null:
-		u.ta = Rules.turn_to(u.ta, aim, step)
+## The barrel turns to the place under the crosshair. Without one, to the heading "aim".
+static func _turn_gun(s: Sim, u: Ent, step: float) -> void:
+	u.ta = Rules.turn_to(u.ta, AimRules.heading(s, u), step)
 
 
 ## steer_to: the aircraft flies to this heading. Without it, rudder turns it.
-static func _frame_air(u: Ent, dt: float) -> void:
+static func _frame_air(s: Sim, u: Ent, dt: float) -> void:
 	var h: Dictionary = u.hand
 	var d := u.spec
 	var want: float = h.get("rudder", 0.0)
@@ -229,6 +236,8 @@ static func _frame_air(u: Ent, dt: float) -> void:
 	u.climb = move_toward(u.climb, climb, 40.0 * dt)
 	u.alt += u.climb * dt
 	u.ta = u.a
+	if h.get("point") != null: # its weapon can point a little to the side
+		u.ta = Rules.turn_to(u.a, AimRules.heading(s, u), AimRules.NOSE)
 
 
 # ---------- each step: everything but the movement ----------
@@ -244,7 +253,7 @@ static func step_ground(s: Sim, u: Ent) -> void:
 ## The deck gun of the carrier.
 static func step_gun(s: Sim, c: Ent) -> void:
 	if not c.live:
-		_turn_gun(c, 1.6 * Sim.DT)
+		_turn_gun(s, c, 1.6 * Sim.DT)
 	if c.hand.get("fire", false):
 		Combat.fire_by_hand(s, c)
 
@@ -266,6 +275,6 @@ static func _use_winch(s: Sim, u: Ent) -> void:
 			FlightRules.put_down(s, u)
 		return
 	for tank: Ent in s.own_units[u.side]:
-		if tank.type == "tank" and tank.dist_to(u) < LIFT_REACH:
+		if tank.lands() and tank.dist_to(u) < LIFT_REACH:
 			FlightRules.pick_up(s, u, tank)
 			return

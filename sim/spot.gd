@@ -1,15 +1,14 @@
 class_name SpotRules
 extends RefCounted
-## What the camera of a drone marks, and the deck gun that fires at a far target.
+## What the camera of a plane marks, and the deck gun that fires at a far target.
 
-const RANGE := 520.0
+const RANGE := 520.0 ## of the normal gun. For a real ship: c.spec.far
 const SHELLS := 5
 const GAP := 0.45 ## seconds between two shells
-const LOAD := 20.0 ## seconds between two salvos
-const DMG := 30.0
+const LOAD := 20.0 ## seconds between two salvos. For some guns: Rules.SHIP_GUNS.load
 const BLAST := 13.0
 const MARK := 10.0 ## seconds that a marked enemy stays on the map
-const CAMERA := {"scout": 520.0, "striker": 340.0} ## how far the camera of each drone sees
+const CAMERA := {"scout": 520.0, "striker": 340.0} ## how far the camera of each plane sees
 
 
 static func is_marked(s: Sim, e: Ent) -> bool:
@@ -37,15 +36,17 @@ static func fire(s: Sim, side: int, id: int) -> String:
 	var e := s.ent(id)
 	if e == null or e.side == side or e.deck or e.cls == Ent.AIR or e.cls == Ent.MISSILE:
 		return "The deck gun needs a target on the ground or on the water."
-	if CarrierRules.rate(c, "guns") <= 0.0:
+	if c.gun == "none":
+		return CarrierRules.NO_GUN
+	if CarrierRules.gun_rate(c) <= 0.0:
 		return MissileRules.BROKEN
 	if c.gun_load > 0.0 or not s.salvo.is_empty():
 		return "The deck gun is loading."
 	if s.shielded(e):
 		return MissileRules.SHIELD
-	if c.dist_to(e) > RANGE:
-		return "Too far. The deck gun reaches %d m." % RANGE
-	c.gun_load = LOAD
+	if c.dist_to(e) > c.spec.far:
+		return "Too far. The deck gun reaches %d m." % c.spec.far
+	c.gun_load = Rules.SHIP_GUNS[c.gun].get("load", LOAD)
 	c.cd = maxf(c.cd, SHELLS * GAP + 1.5)
 	s.salvo = {"side": side, "target": id, "x": e.x, "z": e.z, "left": SHELLS, "at": s.t + 0.6}
 	return ""
@@ -54,7 +55,7 @@ static func fire(s: Sim, side: int, id: int) -> String:
 static func step(s: Sim) -> void:
 	for side in s.sides:
 		if side.carrier.gun_load > 0.0:
-			side.carrier.gun_load = maxf(0.0, side.carrier.gun_load - Sim.DT * CarrierRules.rate(side.carrier, "guns"))
+			side.carrier.gun_load = maxf(0.0, side.carrier.gun_load - Sim.DT * CarrierRules.gun_rate(side.carrier))
 	if s.ticks() % 20 == 0:
 		for id: int in s.marks.keys():
 			if s.marks[id] < s.t:
@@ -107,7 +108,7 @@ static func _burst(s: Sim, shell: Dictionary) -> void:
 			continue
 		hits += 1
 		var part := 0.7 if e.type == "carrier" else 1.0
-		Combat.hit(s, e, DMG * k * part * (0.85 + s.rnd() * 0.3), from)
+		Combat.hit(s, e, s.carrier(shell.side).spec.salvo * k * part * (0.85 + s.rnd() * 0.3), from)
 		if e.hp <= 0.0:
 			dead += 1
 	s.emit("splash", {"x": shell.x, "z": shell.z, "side": shell.side, "hits": hits, "dead": dead})

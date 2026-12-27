@@ -3,6 +3,12 @@ extends RefCounted
 ## The leader of the ground units of a computer side. She takes islands with the units that the Brain gives her.
 ## A side that a person commands has no leader.
 
+const WORTH := {"steel": 1.5, "men": 1.0, "fuel": 0.2} ## how much she wants an island with this good
+const FUEL_MORE := 1.3 ## more for a Fuel island when the side has no Fuel
+const FUEL_LOW := 15.0 ## below this, Fuel is worth more
+const FUEL_PART := 0.6 ## Fuel that a unit needs for each Steel
+const PORT_MORE := 0.6 ## a port that she has seen
+
 var side := 1
 var alone := true ## she may choose islands herself
 var need := 1.2 ## she attacks when her power is this many times the power of the enemy
@@ -13,6 +19,7 @@ var _wait := 0.0
 var _start := 0.0
 var _avoid := {} ## id of an island -> time. Do not try it again before
 var _told := 0
+var _ports := {} ## ids of islands where she has seen a port
 var _refresh := false
 var _rally := Vector2.ZERO
 var _rally_for := ""
@@ -39,7 +46,7 @@ func team(s: Sim) -> Array[Ent]:
 
 func give(units: Array) -> void:
 	for u: Ent in units:
-		if u.type == "tank" or u.type == "gunboat":
+		if u.lands() or u.type == "gunboat":
 			u.led = true
 			u.repair = false
 	if phase != "attack":
@@ -57,7 +64,9 @@ func threat(s: Sim, at: Island) -> Dictionary:
 	var towers := 0
 	var force := 0.0
 	for b in at.buildings:
-		if b.side != side and b.type == "tower" and b.prog >= 1.0 and (side == 1 or b.known):
+		if b.side != side and b.type == "trench" and b.prog >= 1.0 and (side == 1 or b.known):
+			force += 0.5
+		if b.side != side and b.type == "tower" and b.prog >= 1.0 and not at.silent.has(b.id) and (side == 1 or b.known):
 			towers += 1
 	for u: Ent in s.foe_units(side):
 		if u.base.dmg <= 0.0 or u.deck or at.dist_to(u) >= at.r + 60.0 or not s.seen(side, u) or s.shielded(u):
@@ -74,7 +83,7 @@ func _safe_place(s: Sim, u: Ent) -> Vector2:
 	for one in s.islands:
 		if one.owner != side or threat(s, one).units >= 1:
 			continue
-		var p := Vector2(one.x + 12.0, one.z) if u.type == "tank" else one.dock_at
+		var p := Vector2(one.x + 12.0, one.z) if u.lands() else one.dock_at
 		if u.dist_xz(p.x, p.y) < near:
 			near = u.dist_xz(p.x, p.y)
 			best = p
@@ -94,7 +103,7 @@ func think() -> void:
 		return
 	_send_to_repair(s, all)
 	var fit := all.filter(func(u: Ent) -> bool: return not u.repair)
-	var tanks := fit.filter(func(u: Ent) -> bool: return u.type == "tank").size()
+	var tanks := fit.filter(func(u: Ent) -> bool: return u.lands()).size()
 	var power := 0.0
 	for u in fit:
 		power += 0.4 + 0.6 * u.hp / u.hp_max
@@ -108,6 +117,16 @@ func think() -> void:
 	var at := s.island(goal)
 	if at.owner == side:
 		_won(s, at, fit)
+		return
+	if side == 1 and _must_turn(s, at, fit):
+		if at.owner == 0:
+			for u in fit: # who is there already goes away, and does not stand on the beach
+				if at.dist_to(u) < at.r + 90.0:
+					var p := _safe_place(s, u)
+					s.order([u], {"t": "go", "x": p.x, "z": p.y})
+		phase = "idle"
+		goal = ""
+		_rally_for = ""
 		return
 	var foe := threat(s, at)
 	if phase == "gather":
@@ -166,6 +185,7 @@ func _defend(s: Sim, fit: Array[Ent]) -> void:
 func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: float) -> bool:
 	if not alone or s.t < _wait:
 		return false
+	_look_for_port(s)
 	var x := 0.0
 	var z := 0.0
 	for u in all:
@@ -176,10 +196,12 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 	for one in s.islands:
 		if one.owner == side or _avoid.get(one.id, 0.0) > s.t:
 			continue
+		if side == 1 and (one.owner == 0 and _too_soon(s, one) or _in_the_way(s, Vector2(x, z), one)):
+			continue
 		var foe := threat(s, one)
 		if tanks < 1 or power < foe.sum * need:
 			continue
-		var value: float = one.dist_xz(x, z) * 0.005 + foe.sum - (1.5 if one.res == "parts" else 0.0)
+		var value: float = one.dist_xz(x, z) * 0.005 + foe.sum - _worth(s, one)
 		if value < score:
 			score = value
 			best = one
@@ -191,6 +213,49 @@ func _choose_goal(s: Sim, all: Array[Ent], fit: Array[Ent], tanks: int, power: f
 	_start = s.t
 	_say(s, "I go to %s." % best.name, best)
 	return true
+
+
+## The enemy leaves the player some time: at the start of the war, and after each island that he takes. A counter-attack comes later.
+static func _too_soon(s: Sim, one: Island) -> bool:
+	return s.t < s.numbers.first or s.t < one.taken + s.numbers.grace
+
+
+## The player took this island while the group was on its way, or one that lies on the way.
+func _must_turn(s: Sim, at: Island, fit: Array[Ent]) -> bool:
+	if at.owner == 0:
+		return _too_soon(s, at)
+	var mid := Vector2.ZERO
+	for u in fit:
+		mid += Vector2(u.x, u.z) / fit.size()
+	return phase == "gather" and _in_the_way(s, mid, at)
+
+
+## Tanks drive straight over the islands on their way, and shoot at all that they meet there. So the time that the player has
+## after he took an island counts for these too.
+static func _in_the_way(s: Sim, from: Vector2, to: Island) -> bool:
+	for one in s.islands:
+		if one != to and one.owner == 0 and _too_soon(s, one):
+			var p := Geometry2D.get_closest_point_to_segment(Vector2(one.x, one.z), from, Vector2(to.x, to.z))
+			if one.dist_xz(p.x, p.y) < one.r + 40.0 and one.dist_xz(from.x, from.y) > one.r:
+				return true
+	return false
+
+
+func _worth(s: Sim, one: Island) -> float:
+	var value: float = WORTH[one.res]
+	if one.res == "fuel":
+		var me := s.sides[side]
+		if me.fuel < FUEL_LOW: # low, and less than the Steel can use
+			value += FUEL_MORE * clampf(1.0 - me.fuel / maxf(me.steel * FUEL_PART, 1.0), 0.0, 1.0)
+	return value + (PORT_MORE if _ports.has(one.id) else 0.0)
+
+
+func _look_for_port(s: Sim) -> void:
+	for one in s.islands:
+		if one.owner != 1 - side or one.job != "port":
+			_ports.erase(one.id)
+		elif not _ports.has(one.id) and one.buildings.any(func(b: Ent) -> bool: return s.seen(side, b)):
+			_ports[one.id] = true
 
 
 ## Every island is ours: go for the enemy carrier.
@@ -283,9 +348,9 @@ func _send_in(s: Sim, at: Island, u: Ent) -> void:
 		if b.side != side and b.type == "tower" and b.dist_to(u) < near:
 			near = b.dist_to(u)
 			tower = b
-	if tower != null and (u.type == "tank" or at.depth(tower.x, tower.z) < 40.0):
+	if tower != null and (u.lands() or at.depth(tower.x, tower.z) < 40.0):
 		s.order([u], {"t": "attack", "target": tower.id})
-	elif u.type == "tank":
+	elif u.lands():
 		if at.depth(u.x, u.z) < 6.0:
 			var angle := u.id * 2.4
 			s.order([u], {"t": "move", "x": at.x + cos(angle) * 12.0, "z": at.z + sin(angle) * 12.0})

@@ -38,7 +38,7 @@ func _n(value: float) -> String:
 func _print_state(s: Sim, i: int) -> void:
 	var goods := PackedStringArray()
 	for side in s.sides:
-		goods.append("%s %s %d %d bay %d" % [_n(side.parts), _n(side.fuel), side.lost, side.built, side.carrier.bay.size()])
+		goods.append("%s %s %d %d bay %d" % [_n(side.steel), _n(side.fuel), side.lost, side.built, side.carrier.bay.size()])
 	var owners := PackedStringArray()
 	for one in s.islands:
 		owners.append(str(one.owner))

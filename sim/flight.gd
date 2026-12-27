@@ -5,11 +5,13 @@ extends RefCounted
 
 const RADAR_FAR := 2.0 ## the radar kit sees ships and aircraft from further away
 const RADAR_NEAR := 0.35 ## and all other things only from near
-const RUN_START := -36.0 ## the start of the runway, along the ship
-const RUN_END := 12.0
 const DITCH := 60.0 ## seconds in the air without fuel
 const HOVER_ALT := 4.0 ## a lifter that takes or drops a tank
 const HOVER_TIME := 2.6
+# the short deck of the player: straight up and down
+const TOP_ALT := 34.0 ## a plane crosses the house at this height
+const TOP_LIFTER := 40.0 ## over the mast
+const RISE := 18.0 ## a lifter flies away when it is so far above the deck: higher than the cranes
 
 
 ## Where an aircraft wants to go in this step.
@@ -63,8 +65,9 @@ static func _put(c: Ent, u: Ent, lx: float, lz: float) -> void:
 	u.z = c.z + sa * lx + ca * lz
 
 
-static func spot_place(i: int) -> Vector2:
-	return Rules.DECK_SPOTS[i] if i >= 0 and i < Rules.DECK_SPOTS.size() else Rules.DECK_LIFT
+static func spot_place(side: int, i: int) -> Vector2:
+	var deck := Rules.deck(side)
+	return deck.spots[i] if i >= 0 and i < deck.spots.size() else deck.lift
 
 
 ## The first place on the deck that nobody uses. A lifter that comes home keeps its place free.
@@ -87,13 +90,15 @@ static func to_deck(s: Sim, u: Ent) -> void:
 	u.back = false
 	u.ph = ""
 	u.app = 0
+	u.ride = 0
 	u.lock = false
 	u.clear_path()
 	if u.slung != null:
 		var tank := u.slung
 		u.slung = null
-		if c.bay.size() < Rules.BAY:
+		if c.bay.size() < CarrierRules.bay_size(s, u.side):
 			CarrierRules.stow(c, tank)
+			CrewRules.unit_back(s, tank)
 			s.emit("aboard", {"side": u.side, "unit": tank.type})
 		else:
 			tank.aboard = true
@@ -101,20 +106,26 @@ static func to_deck(s: Sim, u: Ent) -> void:
 	u.spot = u.spot_wait if u.spot_wait >= 0 else _free_spot(s, u)
 	u.spot_wait = -1
 	if new_here:
-		var place := spot_place(u.spot)
+		var place := spot_place(u.side, u.spot)
 		u.a = c.a
 		u.ta = c.a
 		_put(c, u, place.x, place.y)
-		u.alt = Rules.DECK_ALT
+		u.alt = Rules.deck(u.side).alt
 		u.snapshot()
 	else:
-		var local := to_local(c, u.x, u.z)
-		u.lx = local[0]
-		u.lz = local[1]
-		var was := to_local(c, u.px, u.pz)
-		u.plx = was[0]
-		u.plz = was[1]
-		u.pla = Rules.turn_diff(c.a, u.pa)
+		join_ship(c, u)
+	u.la = Rules.turn_diff(c.a, u.a)
+
+
+## From now on lx, lz is its place. Also for the step before, so that the picture does not jump.
+static func join_ship(c: Ent, u: Ent) -> void:
+	var local := to_local(c, u.x, u.z)
+	u.lx = local[0]
+	u.lz = local[1]
+	var was := to_local(c, u.px, u.pz)
+	u.plx = was[0]
+	u.plz = was[1]
+	u.pla = Rules.turn_diff(c.a, u.pa)
 	u.la = Rules.turn_diff(c.a, u.a)
 
 
@@ -131,6 +142,18 @@ static func _taxi(c: Ent, u: Ent, tx: float, tz: float, speed: float) -> bool:
 	return gap <= way
 
 
+## On the short deck the aircraft stand in a row, so they roll straight out to the runway, along it, and straight in.
+static func _roll(c: Ent, u: Ent, to: Vector2, speed: float) -> bool:
+	var deck := Rules.deck(c.side)
+	var lane: float = deck.lane
+	if not deck.short or absf(u.lx - to.x) < 0.6:
+		return _taxi(c, u, to.x, to.y, speed)
+	if absf(u.lz - lane) > 0.3:
+		_taxi(c, u, u.lx, lane, speed * 0.75)
+		return false
+	return _taxi(c, u, to.x, lane, speed) and absf(to.y - lane) < 0.3
+
+
 ## One aircraft at a time on the runway. A lifter goes straight up.
 static func _take_off(s: Sim, u: Ent) -> void:
 	var c := s.carrier(u.side)
@@ -139,6 +162,9 @@ static func _take_off(s: Sim, u: Ent) -> void:
 		u.live = false
 		u.below = false
 		u.sp = 0.0
+		if Rules.deck(u.side).short:
+			u.ride = 1
+			u.lock = true
 		s.version += 1
 		s.emit("takeoff", {"id": u.id, "side": u.side})
 		return
@@ -150,8 +176,9 @@ static func _take_off(s: Sim, u: Ent) -> void:
 	u.app = 0
 	u.below = false
 	u.by_hand = u.hand != null
-	if u.spot >= Rules.DECK_SPOTS.size():
-		_put(c, u, Rules.DECK_LIFT.x, Rules.DECK_LIFT.y)
+	var deck := Rules.deck(u.side)
+	if u.spot >= deck.spots.size():
+		_put(c, u, deck.lift.x, deck.lift.y)
 
 
 static func _runway_busy(s: Sim, c: Ent, u: Ent) -> bool:
@@ -184,7 +211,7 @@ static func _step_deck(s: Sim, u: Ent) -> void:
 	u.ta = u.a
 	u.la = Rules.turn_diff(c.a, u.a)
 	if u.deck:
-		_climb_to(u, Rules.DECK_ALT, 8.0)
+		_climb_to(u, Rules.deck(u.side).alt, 8.0)
 
 
 static func _stays_home(u: Ent) -> bool:
@@ -194,12 +221,19 @@ static func _stays_home(u: Ent) -> bool:
 static func _deck_taxi(c: Ent, u: Ent) -> void:
 	if not u.by_hand and (c.hold or _stays_home(u) or u.ammo < u.spec.ammo - 0.01):
 		u.ph = "park"
-	elif _taxi(c, u, RUN_START, Rules.DECK_LANE, 30.0):
+	elif _roll(c, u, _runway(c), 30.0):
 		u.ph = "turn"
 
 
+## The start of the runway.
+static func _runway(c: Ent) -> Vector2:
+	var deck := Rules.deck(c.side)
+	return Vector2(deck.start, deck.lane)
+
+
 static func _deck_turn(s: Sim, c: Ent, u: Ent) -> void:
-	_put(c, u, RUN_START, Rules.DECK_LANE)
+	var from := _runway(c)
+	_put(c, u, from.x, from.y)
 	u.a = Rules.turn_to(u.a, c.a, 5.0 * Sim.DT)
 	if absf(Rules.turn_diff(c.a, u.a)) < 0.05:
 		u.ph = "run"
@@ -210,10 +244,11 @@ static func _deck_turn(s: Sim, c: Ent, u: Ent) -> void:
 
 static func _deck_run(s: Sim, c: Ent, u: Ent) -> void:
 	u.run += 24.0 * Sim.DT
-	_put(c, u, u.lx + u.run * Sim.DT, Rules.DECK_LANE)
+	var deck := Rules.deck(c.side)
+	_put(c, u, u.lx + u.run * Sim.DT, deck.lane)
 	u.a = c.a
 	u.v = u.run
-	if u.lx <= RUN_END:
+	if u.lx <= deck.end:
 		return
 	u.deck = false
 	u.live = false
@@ -228,43 +263,51 @@ static func _deck_run(s: Sim, c: Ent, u: Ent) -> void:
 
 static func _deck_stop(c: Ent, u: Ent) -> void:
 	u.run = maxf(8.0, u.run - 34.0 * Sim.DT)
-	_put(c, u, u.lx + u.run * Sim.DT, u.lz + (Rules.DECK_LANE - u.lz) * 0.15)
+	_put(c, u, u.lx + u.run * Sim.DT, u.lz + (Rules.deck(c.side).lane - u.lz) * 0.15)
 	u.a = c.a
 	if u.run <= 8.0:
 		u.ph = "park"
 
 
 static func _deck_park(c: Ent, u: Ent) -> void:
-	var place := spot_place(u.spot)
-	if _taxi(c, u, place.x, place.y, 16.0):
+	var place := spot_place(u.side, u.spot)
+	if _roll(c, u, place, 20.0 if Rules.deck(c.side).short else 16.0):
 		u.ph = ""
 		u.lock = false
 		_leave_runway(c, u)
-	elif absf(u.lz - Rules.DECK_LANE) > 5.0:
+	elif absf(u.lz - Rules.deck(c.side).lane) > 5.0:
 		_leave_runway(c, u)
 
 
 ## It stands at its place: fuel, weapons and repair. Then it goes when it has an order.
 static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 	var d := u.spec
-	var place := spot_place(u.spot)
+	var place := spot_place(u.side, u.spot)
 	_put(c, u, place.x, place.y)
 	u.a = Rules.turn_to(u.a, c.a, 2.0 * Sim.DT)
-	u.below = u.spot >= Rules.DECK_SPOTS.size()
+	var spots: int = Rules.deck(u.side).spots.size()
+	u.below = u.spot >= spots
 	if u.below: # a free place on the deck: come up
 		var i := _free_spot(s, u)
-		if i < Rules.DECK_SPOTS.size():
+		if i < spots:
 			u.spot = i
 			u.below = false
 			u.lock = true
 			u.ph = "park"
 			return
-	u.hp = minf(u.hp_max, u.hp + 7.0 * Sim.DT)
-	u.air = minf(d.air, u.air + 8.0 * Sim.DT)
+	var tanks: int = c.ship.get("air", 0)
+	if (tanks == 1) != u.more_air or (tanks == 2) != u.most_air:
+		u.more_air = tanks == 1
+		u.most_air = tanks == 2
+		u.refresh_spec()
+		d = u.spec
+	var dt: float = Sim.DT * CrewRules.deck_rate(s, u) * c.ship.get("planes", 1.0)
+	u.hp = minf(u.hp_max, u.hp + 7.0 * dt)
+	u.air = minf(d.air, u.air + 8.0 * dt)
 	if d.ammo > 0.0:
-		u.ammo = minf(d.ammo, u.ammo + 0.11 * d.ammo * Sim.DT)
+		u.ammo = minf(d.ammo, u.ammo + 0.11 * d.ammo * dt)
 	if u.hand != null:
-		if u.hand.get("gas", 0.0) > 0.0 and u.air > d.air * 0.5 and (d.ammo <= 0.0 or u.ammo >= 1.0):
+		if u.hand.get("gas", 0.0) > 0.0 and u.air > d.air * 0.5 and (d.ammo <= 0.0 or u.ammo >= 1.0) and CrewRules.pilot_in(s, u):
 			_take_off(s, u)
 		return
 	if _stays_home(u):
@@ -281,14 +324,14 @@ static func _deck_wait(s: Sim, c: Ent, u: Ent) -> void:
 		s.say(u.side, "", why, c, "warn")
 		u.order = {"t": "idle"}
 		return
-	if not _may_fly(s, u, c):
+	if not _may_fly(s, u, c) or not CrewRules.pilot_in(s, u):
 		return
 	if o.t == "drop" and u.slung == null and not _hang_tank(s, c, u):
 		return
 	_take_off(s, u)
 
 
-## Attack drones protect the carrier alone.
+## Attack planes protect the carrier alone.
 static func _protect_ship(s: Sim, c: Ent, u: Ent) -> void:
 	if c.hold or u.spec.dmg <= 0.0 or u.ammo < u.spec.ammo or u.hp <= u.hp_max * 0.7:
 		return
@@ -302,7 +345,7 @@ static func _protect_ship(s: Sim, c: Ent, u: Ent) -> void:
 static func _hang_tank(s: Sim, c: Ent, u: Ent) -> bool:
 	var tank := tank_for_lifter(c)
 	if tank == null:
-		s.say(u.side, "", "The lifter needs a tank on board the carrier.", c, "warn")
+		s.say(u.side, "", "The lifter needs a tank or soldiers on board the carrier.", c, "warn")
 		u.order = {"t": "idle"}
 		return false
 	c.bay.erase(tank)
@@ -317,6 +360,9 @@ static func tank_for_lifter(c: Ent) -> Ent:
 	for tank in c.bay:
 		if tank.type == "tank":
 			return tank
+	for team in c.bay:
+		if team.type == "soldiers":
+			return team
 	return null
 
 
@@ -328,6 +374,9 @@ static func step(s: Sim, u: Ent) -> void:
 		return
 	var c := s.carrier(u.side)
 	u.air -= Sim.DT
+	if u.ride != 0:
+		_step_ride(s, c, u)
+		return
 	if _check_fuel(s, u, c):
 		return
 	if u.hand != null and not u.lock and u.air > 0.0:
@@ -416,17 +465,78 @@ static func _climb_to(u: Ent, alt: float, fastest: float) -> void:
 static func _land_lifter(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
 	if u.spot_wait < 0:
 		u.spot_wait = _free_spot(s, u)
-	var place := spot_place(u.spot_wait)
+	var place := spot_place(u.side, u.spot_wait)
 	var p := from_deck(c, place.x, place.y)
 	var gap := u.dist_xz(p[0], p[1])
 	goal.at(p[0], p[1])
 	goal.speed = minf(u.spec.speed, maxf(5.0, gap * 0.9) + absf(c.sp))
+	if Rules.deck(c.side).short:
+		if gap < 130.0:
+			goal.alt = TOP_LIFTER
+		if gap < 16.0 and u.alt > TOP_LIFTER - 3.0:
+			_begin_ride(c, u)
+			_step_ride(s, c, u)
+			goal.done = true
+		return
 	if gap < 90.0:
-		goal.alt = Rules.DECK_ALT + clampf((gap - 4.0) * 0.45, 0.0, 14.0)
+		goal.alt = Rules.deck(c.side).alt + clampf((gap - 4.0) * 0.45, 0.0, 14.0)
 	if gap < 1.2:
 		to_deck(s, u)
 		s.emit("landed", {"id": u.id, "side": u.side})
 		goal.done = true
+
+
+## From here it moves with the ship.
+static func _begin_ride(c: Ent, u: Ent) -> void:
+	join_ship(c, u)
+	u.ride = 1
+	u.lock = true
+	u.live = false
+	u.run = u.sp * cos(u.la) - c.sp
+
+
+## The short deck: a lifter goes straight up. All aircraft stop over their place, and then go straight down.
+static func _step_ride(s: Sim, c: Ent, u: Ent) -> void:
+	var deck := Rules.deck(c.side)
+	if u.live:
+		u.a = c.a + u.la
+	if not u.back: # up
+		_put(c, u, u.lx, u.lz)
+		u.a = c.a + u.la
+		u.ta = u.a
+		u.v = absf(c.sp)
+		_climb_to(u, deck.alt + RISE + 6.0, 14.0)
+		if u.alt > deck.alt + RISE:
+			u.ride = 0
+			u.lock = false
+			u.live = false
+			u.sp = maxf(0.0, c.sp)
+		return
+	var place := Vector2(deck.touch, deck.lane) if u.plane else spot_place(u.side, u.spot_wait)
+	var gap := place.x - u.lx
+	var off := place.y - u.lz
+	u.run = move_toward(u.run, clampf(gap * 1.2, -16.0, 45.0), 32.0 * Sim.DT)
+	_put(c, u, u.lx + u.run * Sim.DT, u.lz + clampf(off * 1.6, -14.0, 14.0) * Sim.DT)
+	u.a = Rules.turn_to(u.a, c.a, u.spec.turn * Sim.DT)
+	u.ta = u.a
+	u.la = Rules.turn_diff(c.a, u.a)
+	u.v = absf(u.run + c.sp)
+	u.sp = u.v
+	var near := absf(gap) < (9.0 if u.plane else 1.0) and absf(off) < 1.0
+	_climb_to(u, deck.alt if near else minf(u.alt, TOP_ALT) if u.plane else TOP_LIFTER, 13.0)
+	if u.alt > deck.alt + 0.2 or absf(gap) > 0.8 or absf(off) > 0.3:
+		return
+	to_deck(s, u)
+	s.emit("landed", {"id": u.id, "side": u.side})
+	if u.plane:
+		u.ph = "park"
+		u.run = 0.0
+		u.lock = true
+		u.tries = 0
+		u.tried = false
+		u.miss = 0.0
+		c.busy = u.id
+		radio(s, u.side, "landed", "Deck: %s is down." % u.base.low_name, 90.0)
 
 
 ## Fly to a point behind the ship, then straight to the deck.
@@ -442,7 +552,7 @@ static func _land_plane(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
 
 
 static func _wait_behind(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
-	var p := from_deck(c, -185.0, Rules.DECK_LANE)
+	var p := from_deck(c, -185.0, Rules.deck(c.side).lane)
 	var gap := u.dist_xz(p[0], p[1])
 	goal.at(p[0], p[1])
 	if u.miss > s.t: # after a failed landing: around the ship
@@ -462,19 +572,26 @@ static func _wait_behind(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
 
 
 static func _final_approach(s: Sim, u: Ent, c: Ent, goal: Goal) -> void:
-	var p := from_deck(c, -40.0, Rules.DECK_LANE)
+	var deck := Rules.deck(c.side)
+	var p := from_deck(c, -40.0, deck.lane)
 	var gap := u.dist_xz(p[0], p[1])
 	var local := to_local(c, u.x, u.z)
 	var along := local[0]
 	var across := local[1]
-	var aim := from_deck(c, minf(-40.0, along + 45.0), Rules.DECK_LANE)
+	var aim := from_deck(c, minf(-40.0, along + 45.0), deck.lane)
 	goal.at(aim[0], aim[1])
 	goal.speed = 40.0
-	goal.alt = Rules.DECK_ALT + maxf(0.0, u.dist_to(c) - 58.0) * 0.17
+	goal.alt = TOP_ALT if deck.short else deck.alt + maxf(0.0, u.dist_to(c) - 58.0) * 0.17
 	if _go_around(s, u, c, gap):
 		goal.done = true
 		return
-	if gap < 9.0 or along > -44.0 and along < -20.0 and absf(across - Rules.DECK_LANE) < 8.0:
+	if deck.short:
+		if along > -66.0 and along < -20.0 and absf(across - deck.lane) < 12.0 and absf(Rules.turn_diff(u.a, c.a)) < 0.6 and u.alt > TOP_ALT - 4.0:
+			_begin_ride(c, u)
+			_step_ride(s, c, u)
+			goal.done = true
+			return
+	elif gap < 9.0 or along > -44.0 and along < -20.0 and absf(across - deck.lane) < 8.0:
 		to_deck(s, u)
 		_put(c, u, maxf(-44.0, along) + 40.0 * Sim.DT, across)
 		u.ph = "stop"
@@ -606,7 +723,7 @@ static func _lift(s: Sim, u: Ent, goal: Goal) -> void:
 	if u.low <= HOVER_TIME or not fetch and s.island_at(u.x, u.z, -3.0) == null:
 		return
 	if fetch:
-		if tank.type == "tank":
+		if tank.lands():
 			pick_up(s, u, tank)
 	else:
 		put_down(s, u)
@@ -726,7 +843,7 @@ static func _check_fuel(s: Sim, u: Ent, c: Ent) -> bool:
 # ---------- traffic: landings go before take-offs, and the aircraft with the least fuel lands first ----------
 
 static func landers(s: Sim, c: Ent) -> Array[Ent]:
-	var p := from_deck(c, -185.0, Rules.DECK_LANE)
+	var p := from_deck(c, -185.0, Rules.deck(c.side).lane)
 	var out: Array[Ent] = []
 	for o: Ent in s.own_units[c.side]:
 		if o.plane and not o.deck and o.back and (o.app == 2 or o.app == 1 and o.dist_xz(p[0], p[1]) < 190.0):
@@ -749,7 +866,7 @@ static func _may_land(s: Sim, u: Ent, p: PackedFloat64Array) -> bool:
 	return true
 
 
-## Scouts look for islands, attack drones guard the ship. Lifters need a place. Returns how many start.
+## Scouts look for islands, attack planes guard the ship. Lifters need a place. Returns how many start.
 static func launch_all(s: Sim, side := 0) -> int:
 	var n := 0
 	s.carrier(side).hold = false

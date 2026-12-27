@@ -15,7 +15,9 @@ var mouse := Vector2(-1, -1)
 var inside := false
 var hover: Ent = null
 var hover_isle: Object = null
+var hover_wreck := {}
 var marks: Array[Dictionary] = [] ## own and enemy things on the screen now: {e, p, n, list}
+var blocks: Array[Dictionary] = [] ## buildings with an icon now: {b, p, p0}
 var labels := {} ## island id -> Rect2
 
 var _press := Vector2.ZERO
@@ -51,6 +53,8 @@ func sync(dt: float) -> void:
 	else:
 		hover = null
 		hover_isle = null
+		hover_wreck = {}
+	ui.placer.sync()
 	queue_redraw()
 
 
@@ -69,7 +73,7 @@ func _scale() -> void:
 # ---------- what is on the screen ----------
 func _collect() -> void:
 	marks.clear()
-	var join := 30.0 * (1.0 - near)
+	var join := 34.0 * (1.0 - near)
 	var screen := Rect2(Vector2.ZERO, size).grow(30)
 	for e: Ent in ui.sim.units:
 		if e.deck or e.below or e.type == "robot" or e.side == 1 and not ui.sim.visible(e):
@@ -110,6 +114,50 @@ func _collect() -> void:
 				o.list.append_array(m.list)
 				marks.remove_at(i)
 				break
+	_spread()
+
+
+## Icons that would cover each other move apart, until the models are large enough to read. A thin line shows the true place.
+func _spread() -> void:
+	blocks.clear()
+	for m in marks:
+		m.p0 = m.p
+		m.half = Vector2(21, 26) if m.e.type == "carrier" else Vector2(18, 22)
+	if ppm > 0.75:
+		for b: Ent in ui.sim.buildings:
+			if not b.known:
+				continue
+			var p = ui.project(b.x, ui.height(b) + 4 + 8 * near, b.z)
+			if p != null and Rect2(Vector2.ZERO, size).grow(30).has_point(p):
+				blocks.append({"b": b, "p": p, "p0": p, "half": Vector2(12, 14)})
+	if near > 0.98:
+		return
+	var all: Array = marks + blocks
+	var pairs := []
+	for i in all.size():
+		for j in i:
+			if all[i].p0.distance_squared_to(all[j].p0) < 8100.0:
+				pairs.append([all[i], all[j]])
+	for n in 12:
+		var still := true
+		for q: Array in pairs:
+			var a: Dictionary = q[0]
+			var b: Dictionary = q[1]
+			var d: Vector2 = a.p - b.p
+			var over: Vector2 = a.half + b.half - d.abs()
+			if over.x <= 0.5 or over.y <= 0.5:
+				continue
+			still = false
+			var push := Vector2((1.0 if d.x >= 0 else -1.0) * over.x, 0) if over.x < over.y else Vector2(0, (1.0 if d.y >= 0 else -1.0) * over.y)
+			# buildings and the carrier hold their place better than units
+			var ka := 0.25 if a.has("b") or a.e.type == "carrier" else 0.75
+			var kb := 0.25 if b.has("b") or b.e.type == "carrier" else 0.75
+			a.p += push * ka / (ka + kb)
+			b.p -= push * kb / (ka + kb)
+		if still:
+			break
+	for m in all:
+		m.p = m.p0.lerp(m.p0 + (m.p - m.p0).limit_length(80), 1.0 - near)
 
 
 func _reach(e: Ent) -> float:
@@ -120,6 +168,7 @@ func _reach(e: Ent) -> float:
 func _find() -> void:
 	hover = null
 	hover_isle = null
+	hover_wreck = {}
 	var best := 1.0
 	for m in marks:
 		var d: float = m.p.distance_to(mouse) / _reach(m.e)
@@ -128,14 +177,15 @@ func _find() -> void:
 			hover = m.e
 	if hover:
 		return
-	for b: Ent in ui.sim.buildings:
-		if not b.known or ppm < 0.9 and b.side != 1:
-			continue
-		var p = ui.project(b.x, ui.height(b) + 4, b.z)
-		if p != null and p.distance_to(mouse) < maxf(13, b.r * ppm):
-			if ppm >= 0.9:
-				hover = b
-			break
+	for q in blocks:
+		if ppm >= 0.9 and q.p.distance_to(mouse) < maxf(14, q.b.r * ppm):
+			hover = q.b
+			return
+	for w: Dictionary in ui.wrecks():
+		var p = ui.project(w.x, 4.0, w.z)
+		if p != null and p.distance_to(mouse) < 24.0:
+			hover_wreck = w
+			return
 	for id in labels:
 		if labels[id].has_point(mouse):
 			hover_isle = ui.sim.island(id)
@@ -199,6 +249,10 @@ func _button(b: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			if b.pressed and b.ctrl_pressed: # Control and click is a right click on a Mac
 				_order(b.shift_pressed)
+			elif b.pressed and ui.placer.active():
+				ui.placer.press()
+			elif ui.placer.held:
+				ui.placer.release(b.shift_pressed)
 			elif b.pressed:
 				_held = true
 				_box = false
@@ -219,6 +273,7 @@ func _notification(what: int) -> void:
 		_held = false
 		_box = false
 		_mid = false
+		ui.placer.held = false
 
 
 func _click(add: bool) -> void:
@@ -251,6 +306,8 @@ func _click(add: bool) -> void:
 		ui.open_island(hover.island)
 	elif hover_isle:
 		ui.open_island(hover_isle.id)
+	elif hover_wreck: # the ship is what goes there: select it, then a right click sends it
+		ui.select([ui.carrier().id])
 	elif not add:
 		ui.select([])
 
@@ -282,10 +339,18 @@ func _select_box(r: Rect2, add: bool) -> void:
 
 
 func _order(add: bool) -> void:
+	if ui.placer.active():
+		ui.placer.stop()
+		return
 	if ui.armed != "":
 		ui.armed = ""
 		return
 	if ui.sel.is_empty():
+		_collect()
+		_find()
+		if hover_wreck and hover == null: # only the ship can use a wreck
+			_sail(hover_wreck)
+			return
 		ui.result("Select units first: click them, or drag a box.")
 		return
 	_collect()
@@ -295,17 +360,32 @@ func _order(add: bool) -> void:
 		ui.command(hover.x, hover.z, hover, add)
 	elif hover_isle and (g == null or labels.has(hover_isle.id) and labels[hover_isle.id].has_point(mouse)):
 		ui.command(hover_isle.x, hover_isle.z, null, add)
+	elif hover_wreck and ui.sel.has(ui.carrier().id):
+		_sail(hover_wreck)
 	elif g != null:
 		ui.command(g.x, g.y, null, add)
 
 
+## The ship stops next to the wreck, on its own side of it.
+func _sail(w: Dictionary) -> void:
+	var c := ui.carrier()
+	var d := Vector2(c.x - w.x, c.z - w.z).limit_length(38.0)
+	if ui.result(ui.sim.sail_to(w.x + d.x, w.z + d.y)):
+		ui.used["order"] = true
+		mark(w.x, w.z, false, [c])
+
+
 ## What a right click does here: [text, icon, colour]
 func intent() -> Array:
+	if ui.placer.active():
+		return ui.placer.words()
 	if ui.armed == "missile":
 		if hover and hover.side != 0:
 			return ["Fire at the %s" % Ui.title(hover).to_lower(), "missile", T.DANGER]
 		return ["Click an enemy", "missile", T.MUTED]
 	var l := ui.selected()
+	if hover_wreck and hover == null and (l.is_empty() or ui.sel.has(ui.carrier().id)):
+		return ["Right click: sail there, about %d Steel" % roundi(hover_wreck.get("steel", 0.0)), "steel", T.TEAL]
 	if l.is_empty():
 		return []
 	var air := false
@@ -316,15 +396,19 @@ func intent() -> Array:
 	for u in l:
 		air = air or u.type in ["scout", "striker"]
 		lift = lift or u.type == "lifter"
-		tank = tank or u.type == "tank"
+		tank = tank or u.lands()
 		ship = ship or u.type == "carrier"
 		all_ship = all_ship and u.type == "carrier"
 	if hover:
 		if hover.side == 0:
 			if hover.type == "carrier" and not all_ship:
 				return ["Return to carrier", "home", T.TEAL]
-			if lift and hover.type == "tank":
-				return ["Pick up the tank", "lifter", T.TEAL]
+			if hover.type == "barge" and l.any(func(u: Ent) -> bool: return u.type == "gunboat"):
+				return ["Protect this supply boat", "shield", T.TEAL]
+			if lift and hover.lands():
+				return ["Pick up the %s" % Ui.title(hover).to_lower(), "lifter", T.TEAL]
+			if tank and hover.type == "trench":
+				return ["Take cover in the trench", "trench", T.TEAL]
 		elif ui.sim.shielded(hover):
 			return ["Shield is on. Take Kettle first", "shield", T.MUTED]
 		else:
@@ -334,7 +418,7 @@ func intent() -> Array:
 		if tank and i.known != 0:
 			return ["Take %s" % i.name, "take", T.ORANGE_HI]
 		if lift:
-			return ["Drop a tank on %s" % i.name, "lifter", T.ORANGE_HI]
+			return ["Land a unit on %s" % i.name, "lifter", T.ORANGE_HI]
 		if air:
 			return ["Fly to %s" % i.name, "move", T.TEAL]
 		if not tank:
@@ -351,9 +435,16 @@ func _draw() -> void:
 	labels.clear()
 	for i in ui.sim.islands:
 		_island(i)
-	for b: Ent in ui.sim.buildings:
-		if b.known:
-			_building(b)
+	_lines()
+	for q in blocks:
+		_tie(q)
+	for m in marks:
+		_tie(m)
+	for q in blocks:
+		_building(q.b, q.p)
+	for w: Dictionary in ui.wrecks():
+		_wreck(w)
+	_boats()
 	_selected()
 	for i in ui.sim.islands:
 		_label(i)
@@ -367,12 +458,14 @@ func _draw() -> void:
 	for m in marks:
 		_mark(m)
 	_effects()
+	_place()
 	if _box:
 		var r := Rect2(_press, Vector2.ZERO).expand(mouse)
 		draw_rect(r, Color(T.TEAL, 0.12))
 		draw_rect(r, T.TEAL, false, 1.5)
 	elif inside:
 		_pointer()
+	_nature()
 	_help()
 
 
@@ -392,6 +485,28 @@ func _grid() -> void:
 			draw_line(p, q, Color(T.TEXT, a * (2.0 if i in [0, 4] else 1.0)), 1)
 
 
+## The thing that happens on an island now: the marked zone, the places where lava falls, and a name with the seconds.
+func _nature() -> void:
+	var n = ui.sim.get("nature")
+	if not n is Dictionary or n.get("kind", "") == "":
+		return
+	var good: bool = n.kind == "signal"
+	var c := T.ORANGE_HI if good else T.DANGER
+	var one: Object = ui.sim.island(n.island)
+	if n.r > 0.0:
+		_ring(n.x, n.z, n.r, Color(c, 0.6 + 0.35 * sin(ui.time * 5.0)), 2.5, 44, ui.view.height.call(n.x, n.z) if ui.view.has("height") else 0.5)
+	for f: Dictionary in n.falls:
+		var y: float = ui.view.height.call(f.x, f.z) if ui.view.has("height") else 0.5
+		_ring(f.x, f.z, Nature.BOMB_R, Color(T.DANGER, 0.9), 2.0, 24, y)
+		_ring(f.x, f.z, Nature.BOMB_R * clampf((f.at - ui.sim.t) / Nature.BOMB_TIME, 0.05, 1.0), Color(T.DANGER, 0.6), 1.5, 24, y)
+	if labels.has(one.id):
+		var r: Rect2 = labels[one.id]
+		var left: float = n.at + Nature.WARN - ui.sim.t if n.stage == "warn" else n.end - ui.sim.t
+		var row: Dictionary = Nature.KINDS[n.kind]
+		var text := ("%s in %d s" if n.stage == "warn" else "%s, %d s") % [row.name, maxi(0, ceili(left))]
+		D.chip(self, Vector2(r.get_center().x, r.position.y - 11 * T.k), text, "nature" if not good else "star", c, 16, Color(T.BG, 0.9))
+
+
 func _ring(x: float, z: float, r: float, color: Color, w := 1.5, n := 44, y := 0.5) -> void:
 	var pts := PackedVector2Array()
 	for k in n + 1:
@@ -405,9 +520,9 @@ func _ring(x: float, z: float, r: float, color: Color, w := 1.5, n := 44, y := 0
 func _island(i: Object) -> void:
 	if not _coast.has(i.id):
 		var l := PackedVector2Array()
-		for k in 32:
-			var th := TAU * k / 32
-			l.append(Vector2(i.x, i.z) + Vector2.from_angle(th) * (Rules.shore(i.x, i.z, i.r, th) + 5))
+		for k in 96:
+			var th := TAU * k / 96
+			l.append(Vector2(i.x, i.z) + Vector2.from_angle(th) * (Rules.shore(i.x, i.z, i.r, th) + 3))
 		_coast[i.id] = l
 	var pts := PackedVector2Array()
 	var y := 1e9
@@ -431,22 +546,31 @@ func _island(i: Object) -> void:
 		draw_polyline(pts, Color(T.TEXT if open else c, a), 2.0 if open or hot else 1.5, true)
 	if open or hot and ui.sel.size():
 		for b: Ent in ui.sim.buildings: # how far its guns reach
-			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak"]:
-				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range, Color(T.DANGER, 0.55))
+			if b.island == i.id and b.known and b.side != 0 and b.type in ["tower", "flak", "trench"] and not i.silent.has(b.id):
+				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.DANGER, 0.55))
 
 
-func shields(i: Object) -> int:
-	if i.known == null:
-		return i.level
-	if i.known == 0:
-		return 0
-	var tower := 0
-	var flak := 0
-	for b: Ent in ui.sim.buildings:
-		if b.island == i.id and b.known and b.side != 0:
-			tower += int(b.type == "tower")
-			flak += int(b.type == "flak")
-	return 3 if flak > 1 or flak and tower > 2 else 2 if flak or tower > 1 else 1
+## The building in the hand of the player: the ground that it takes, how far it shoots, and the direction it faces.
+func _place() -> void:
+	var q := ui.placer
+	if not q.active() or not q.on:
+		return
+	var c := T.TEAL if q.why == "" else T.DANGER
+	var y: float = ui.view.height.call(q.x, q.z) + 0.4 if ui.view.has("height") else 0.5
+	for f in SiteRules.circles(q.type, q.x, q.z, q.a):
+		_ring(f.x, f.y, f.z, Color(c, 0.9), 2.0, 28, y)
+	var reach: float = Rules.BUILDINGS[q.type].get("range", 0.0)
+	if reach > 0.0:
+		_ring(q.x, q.z, reach, Color(c, 0.6), 1.5, 60)
+		for b: Ent in ui.sim.buildings: # what the other guns here already cover
+			if b.island == q.isle and b.side == 0 and Rules.BUILDINGS[b.type].get("range", 0.0) > 0.0:
+				_ring(b.x, b.z, Rules.BUILDINGS[b.type].range * Traits.reach(b), Color(T.TEXT, 0.25), 1.2)
+	var from = ui.project(q.x, y, q.z)
+	var to = ui.project(q.x + cos(q.a) * 13.0, y, q.z + sin(q.a) * 13.0)
+	if from != null and to != null and q.type in ["trench", "house"] and from.distance_to(to) > 8.0:
+		var way: Vector2 = (to - from).normalized()
+		draw_line(from, to, Color(c, 0.9), 2.5, true)
+		draw_colored_polygon(PackedVector2Array([to + way * 9, to + way.orthogonal() * 6, to - way.orthogonal() * 6]), c)
 
 
 func _label(i: Object) -> void:
@@ -454,12 +578,16 @@ func _label(i: Object) -> void:
 	if p == null or not i.has_meta("top"):
 		return
 	var c := T.side_color(i.known)
-	var n := shields(i)
+	var n := UiIntel.guns(ui, i) # as the player saw it last
+	var guns := str(n) if n >= 0 else "?"
+	var gw := 14.0 * T.k + 3.0 + D.width(guns, 17, "num")
 	var is_goal: bool = ui.goals.isle == i.id
 	var w := D.width(i.name, 18, "title")
 	var ih := 16.0 * T.k
 	var h := roundf(27 * T.k)
-	var full := roundf(w + ih + 25 + n * 13 + (4 if n else 0))
+	var job := _badge(i)
+	var bw := ih + 12 if job != "" else 0.0
+	var full := roundf(w + ih + 25 + 12 + gw + bw)
 	var y := maxf(float(i.get_meta("top")) - h - 6, T.u(T.TOP) + 6)
 	if near > 0.5 and not Rect2(Vector2.ZERO, size).has_point(p) and float(i.get_meta("top")) < 0:
 		if p.x < -i.r * ppm or p.x > size.x + i.r * ppm or p.y < -i.r * ppm:
@@ -486,11 +614,37 @@ func _label(i: Object) -> void:
 	var my := r.position.y + h / 2
 	D.icon(self, Vector2(r.position.x + 11 + ih / 2, my), i.res, ih, T.MUTED)
 	D.text(self, Vector2(r.position.x + 18 + ih, my), i.name, 18, T.TEXT, "title")
-	for k in n:
-		D.icon(self, Vector2(r.end.x - 12 - k * 13, my), "shield", 11, Color("e8c25a") if i.known != null else T.FAINT)
+	if job != "": # what the island does: a stronghold or a port
+		var at := Vector2(r.position.x + 21 + ih + w + ih / 2 + 7, my)
+		draw_rect(Rect2(at - Vector2(ih, ih) / 2 - Vector2(3, 3), Vector2(ih + 6, ih + 6)), Color(c, 0.35 if i.known == 0 and i.job_t > 0.0 else 0.9))
+		D.icon(self, at, UiSupplies.JOB_ICON[job], ih, T.ON_ORANGE if i.known == 0 else Color.WHITE)
+	var gc := T.FAINT if n < 0 else T.MUTED if n == 0 else T.TEXT if i.known == 0 else Color("e8c25a")
+	D.icon(self, Vector2(r.end.x - 9 - gw + 7 * T.k, my), "tower", roundf(14 * T.k), gc)
+	D.text(self, Vector2(r.end.x - 9, my), guns, 17, gc, "num", 1.0)
 	if i.cap > 0.01 and i.cap < 1:
 		var cc := T.ORANGE if i.cap_side == 0 else T.ENEMY
 		D.bar(self, Rect2(r.position.x, r.end.y + 2, full, 5), i.cap, cc)
+
+
+## "hold" or "port" for the sign next to the name, or "". The job of an enemy island as the player saw it last.
+func _badge(i: Object) -> String:
+	var job: String = i.known_job if i.known != 0 else i.job if ui.sim.has_pump(i) else ""
+	return job if job == "hold" or job == "port" else ""
+
+
+## One thin line from each own island to the place where its boat unloads. Red for a while after the enemy sank its boat.
+func _lines() -> void:
+	var c := ui.at(ui.carrier())
+	for i in ui.sim.islands:
+		if i.known != 0 or i.owner != 0 or IsleRoles.active(ui.sim, i) in ["", "port"]:
+			continue
+		var port: Object = SupplyRules.unloads_at(ui.sim, i)
+		var from = ui.project(i.dock_at.x, 0, i.dock_at.y)
+		var to = ui.project(c.x, 0, c.y) if port == null else ui.project(port.dock_at.x, 0, port.dock_at.y)
+		if from == null or to == null:
+			continue
+		var bad: bool = ui.sim.t - i.lost_t < IsleRoles.RED
+		draw_line(from, to, Color(T.DANGER, 0.95) if bad else Color(T.ORANGE_HI, 0.5), 2.5 if bad else 1.5, true)
 
 
 func _busy(r: Rect2) -> bool:
@@ -501,26 +655,53 @@ func _busy(r: Rect2) -> bool:
 	return r.end.y > size.y - T.EDGE - ui.tray.height()
 
 
-func _building(b: Ent) -> void:
+## The line from an icon that moved aside to its true place
+func _tie(q: Dictionary) -> void:
+	if near < 0.9 and q.p.distance_to(q.p0) > 9 and (q.has("e") or ppm > 0.9):
+		var c := Color(T.TEXT, 0.7 * (1.0 - near))
+		draw_line(q.p, q.p0, Color(0, 0, 0, 0.35 * (1.0 - near)), 3.5, true)
+		draw_line(q.p, q.p0, c, 1.5, true)
+		draw_circle(q.p0, 2.5, c, true, -1, true)
+
+
+func _building(b: Ent, p: Vector2) -> void:
 	var a := smoothstep(0.75, 1.1, ppm) * (1.0 - near)
 	var hurt := b.hp < b.hp_max * 0.98
 	var work := b.prog < 1
 	if a < 0.05 and not (near > 0.5 and (hurt or work or hover == b)):
 		return
-	var p = ui.project(b.x, ui.height(b) + 4 + 8 * near, b.z)
-	if p == null:
-		return
 	var c := T.side_color(b.side)
 	if a > 0.05:
 		var s := 20.0
 		var r := Rect2((p - Vector2(s, s) / 2).round(), Vector2(s, s))
+		var silent := IsleRoles.is_silent(ui.sim, b)
 		draw_rect(r, Color(T.BG, 0.85 * a))
-		draw_rect(r, Color(c, a), false, 1.5)
-		D.icon(self, p, b.type, 14, Color(T.TEXT, a))
+		draw_rect(r, Color(c if not silent else T.FAINT, a), false, 1.5)
+		D.icon(self, p, b.type, 14, Color(T.TEXT if not silent else T.FAINT, a))
+		if silent: # crossed out
+			draw_line(r.position + Vector2(2, s - 2), r.position + Vector2(s - 2, 2), Color(T.DANGER, a), 2.0, true)
 	if work:
 		D.bar(self, Rect2(p.x - 13, p.y + 13, 26, 4), b.prog, T.TEAL)
 	elif hurt:
 		D.bar(self, Rect2(p.x - 13, p.y + 13, 26, 4), b.hp / b.hp_max, UiKit.hp_color(b.hp / b.hp_max))
+
+
+func _wreck(w: Dictionary) -> void:
+	var p = ui.project(w.x, 4.0, w.z)
+	if p == null or not Rect2(Vector2.ZERO, size).grow(30).has_point(p):
+		return
+	var hot: bool = not hover_wreck.is_empty() and hover_wreck.x == w.x and hover_wreck.z == w.z
+	var r := Rect2((p - Vector2(13, 13)).round(), Vector2(26, 26))
+	draw_rect(r, Color(T.BG, 0.9))
+	draw_rect(r, T.TEXT if hot else T.MUTED, false, 1.5)
+	D.icon(self, p, "wreck", 18, T.TEXT)
+	var got: float = w.get("found", 0.0)
+	if got > 0.0:
+		D.bar(self, Rect2(p.x - 13, p.y + 16, 26, 5), got, T.TEAL)
+	if ppm > 0.55 or hot:
+		var y: float = p.y + (32.0 if got > 0.0 else 26.0)
+		D.text(self, Vector2(p.x, y), w.get("name", "Wreck"), 16, T.TEXT, "cond", 0.5, 0.5, true)
+		D.text(self, Vector2(p.x, y + 17 * T.k), "about %d Steel" % roundi(w.get("steel", 0.0)), 16, T.MUTED, "cond", 0.5, 0.5, true)
 
 
 func _shot(m: Variant, c: Color) -> void:
@@ -552,8 +733,8 @@ func _mark(m: Dictionary) -> void:
 		var r := Rect2((p - Vector2(s, s) / 2).round(), Vector2(s, s))
 		# a small point shows where it goes
 		var q = ui.project(e.x + cos(e.a) * 30, ui.height(e) + 2, e.z + sin(e.a) * 30)
-		if q != null and n == 1 and p.distance_to(q) > 0.5:
-			var f: Vector2 = (q - p).normalized()
+		if q != null and n == 1 and m.p0.distance_to(q) > 0.5:
+			var f: Vector2 = (q - m.p0).normalized()
 			var k := s / 2 / maxf(absf(f.x), absf(f.y)) + 1
 			draw_colored_polygon(PackedVector2Array([p + f * (k + 6), p + f * k + f.orthogonal() * 6, p + f * k - f.orthogonal() * 6]), Color(c, a))
 		draw_rect(r, Color(c, a))
@@ -565,7 +746,7 @@ func _mark(m: Dictionary) -> void:
 			var w := D.width(str(n), 15, "num") + 9
 			var b := Rect2(Vector2(r.end.x - w + 9, r.position.y - 9).round(), Vector2(w, 18 * T.k))
 			draw_rect(b, c)
-			D.text(self, b.get_center(), str(n), 15, T.ON_ORANGE if e.side == 0 else Color.WHITE, "num", 0.5)
+			D.text(self, b.get_center(), str(n), 16, T.ON_ORANGE if e.side == 0 else Color.WHITE, "num", 0.5)
 	if a < 0.95:
 		if on:
 			for u: Ent in m.list:
@@ -578,6 +759,19 @@ func _mark(m: Dictionary) -> void:
 	if hp < 0.98 or on or hot:
 		var y := p.y + s / 2 + 4 if a > 0.5 else p.y - maxf(12, e.r * ppm * 0.9) - 17
 		D.bar(self, Rect2(roundf(p.x - 15), roundf(y), 30, 4), hp, UiKit.hp_color(hp))
+
+
+## The load of each supply boat of the player, under it.
+func _boats() -> void:
+	for u: Ent in ui.sim.units:
+		if u.type != "barge" or u.side != 0:
+			continue
+		var g := ui.at(u)
+		var p = ui.project(g.x, 1.0, g.y)
+		if p == null:
+			continue
+		if u.load >= 1.0:
+			D.text(self, p + Vector2(0, 24 * T.k), "%d %s" % [int(u.load), SupplyRules.NAMES[u.cargo]], 16, T.TEXT, "cond", 0.5, 0.5, true)
 
 
 ## Routes and gun range of the selected units.
@@ -664,6 +858,8 @@ func _pointer() -> void:
 		return
 	if hover: # nothing is selected: say what it is
 		var text := "%s, %d%%" % [Ui.title(hover), ceili(100 * hover.hp / hover.hp_max)]
+		if IsleRoles.is_silent(ui.sim, hover):
+			text += ", silent: too many guns for this island"
 		for m in marks:
 			if m.e == hover and m.list.size() > 1:
 				text = "%d units" % m.list.size()
@@ -675,8 +871,10 @@ func _pointer() -> void:
 ## One line of help, only while it is needed.
 func _help() -> void:
 	var s := ""
-	if ui.armed != "":
-		s = "Click an enemy to fire.  Esc: cancel"
+	if ui.placer.active():
+		s = ui.placer.help()
+	elif ui.armed != "":
+		s = "Click an enemy to fire. Esc: cancel"
 	elif ui.sel.size() and not ui.used.has("order"):
 		s = "Right click a place, an enemy or an island"
 	elif ui.sel.is_empty() and ui.isle == "" and not ui.used.has("order"):

@@ -1,6 +1,6 @@
 class_name UiMenu
 extends Control
-## Title, pause, settings, how to play and the end of the war. One column at the left, the 3D view behind it.
+## Title, pause, settings, keys, how to play and the end of the war. One column at the left, the 3D view behind it.
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
@@ -11,11 +11,14 @@ const LEVELS := [
 ]
 const HELP := [
 	["map", "Win", "Take Kettle to end the shield of the enemy carrier. Then sink it. Do not lose your own."],
-	["take", "Take islands", "Tanks take an island. A pump then makes Parts, Fuel or Food, and barges bring it to your ship."],
+	["take", "Take islands", "Tanks take an island. Build a supply depot there. Then its boat brings Steel, Manpower or Fuel to your ship."],
+	["ship", "Your ship", "Every place on the ship can hold one thing. Go there and press {use}, or press {to_ship}. Weight, power and people are the limits."],
+	["up", "Upgrades and roles", "Some equipment can have one of two upgrades. The ship carries %d at most, and each one costs more than the last. Upgrades of one colour make it a Gun ship, a Plane ship or a Yard ship: %d give half of a strong ability, %d all of it." % [RefitRules.MARKS_MAX, RefitRules.ROLE_HALF, RefitRules.ROLE_AT]],
+	["crew", "Your crew", "A person who runs equipment does not repair, build or load planes. Experts have a star and can run two things. Press {to_crew}."],
 	["move", "Give orders", "On the map, select units and right click: water, an enemy, an island or your ship."],
-	["bridge", "Stations", "Keys 1 to 6 open the stations. E or Esc goes back to the bridge."],
-	["vehicles", "Drive", "W A S D moves, the mouse aims, click fires. Tab takes the next vehicle."],
-	["pause", "Time", "Space stops the time. You can still give orders."],
+	["bridge", "Stations", "Keys {stations} open the stations. {use} or Esc goes back to the bridge. {help} shows the keys."],
+	["vehicles", "Drive", "{forward} {left} {back} {right} moves, the mouse aims, click fires. {next} takes the next vehicle."],
+	["pause", "Time", "{pause} stops the time. You can still give orders."],
 ]
 
 var ui: Ui
@@ -24,6 +27,10 @@ var shade: Shade
 var dim: ColorRect
 var col: VBoxContainer
 var _first: Control
+var listen := "" ## the action that waits for its new key
+var _want := KEY_NONE ## a key that another action has. A second press swaps the two
+var _note: Label
+var _keycaps := {}
 
 
 func _ready() -> void:
@@ -64,14 +71,21 @@ func open(p: String) -> void:
 		return
 	K.clear(col)
 	_first = null
-	dim.color = Color(T.BG, 0.0 if ui.mode == "title" else 0.45)
-	shade.reach = 0.74 if p in ["", "leave"] else 0.92
+	listen = ""
+	var wide := p in ["controls", "keys"]
+	dim.color = Color(T.BG, 0.9 if wide else 0.0 if ui.mode == "title" else 0.6 if ui.mode == "end" else 0.95) # the words of a console do not shine through the pause menu
+	shade.visible = not wide
+	shade.reach = 0.74 if p in ["", "leave"] and ui.mode != "end" else 0.92
 	shade.queue_redraw()
 	match p:
 		"settings":
 			_settings()
 		"help":
 			_help()
+		"controls":
+			_controls()
+		"keys":
+			_keys()
 		"levels":
 			_levels()
 		"leave":
@@ -91,6 +105,8 @@ func open(p: String) -> void:
 func _take_focus() -> void:
 	if is_instance_valid(_first) and _first.is_inside_tree():
 		_first.grab_focus()
+		if page == "help": # it is long with large text: begin at the top
+			(col.get_parent() as ScrollContainer).set_deferred("scroll_vertical", 0)
 
 
 func _btn(text: String, icon: String, act: Callable, main := false) -> Button:
@@ -113,12 +129,13 @@ func _h1(text: String, size := 44.0) -> void:
 
 func _title() -> void:
 	_h1("Standing Orders", 92)
-	col.add_child(K.label("One carrier. Twelve islands. Sink the other one.", 21, T.TEXT))
+	col.add_child(K.label("One old ship. Twelve islands. One enemy carrier.", 21, T.TEXT))
 	col.add_child(K.gap(34))
 	if ui.can_continue:
 		_btn("Continue", "play", func(): ui.continue_saved.emit(), true)
 	_btn("New war", "take", func(): open("levels"), not ui.can_continue)
 	_btn("How to play", "map", func(): open("help"))
+	_btn("Controls", "vehicles", func(): open("controls"))
 	_btn("Settings", "gear", func(): open("settings"))
 	_btn("Quit", "power", func(): ui.quit_game.emit())
 
@@ -146,10 +163,12 @@ func _levels() -> void:
 
 func _pause() -> void:
 	_h1("Paused", 56)
+	col.add_child(K.label(UiGoals.AIM, 19, T.MUTED))
 	col.add_child(K.gap(14))
 	_btn("Resume", "play", func(): ui.resume_game.emit(), true)
 	_btn("Settings", "gear", func(): open("settings"))
 	_btn("How to play", "map", func(): open("help"))
+	_btn("Controls", "vehicles", func(): open("controls"))
 	_btn("Main menu", "home", func(): open("leave"))
 
 
@@ -161,42 +180,89 @@ func _leave() -> void:
 	_back()
 
 
-func _back() -> void:
-	_btn("Back", "back", func(): open(""))
+func _back(to := "") -> void:
+	_btn("Back", "back", func(): open(to))
 
 
 func _help() -> void:
 	_h1("How to play")
 	col.add_child(K.gap(8))
 	for h in HELP:
-		var t := K.wrap(h[2], 18, T.TEXT)
-		t.custom_minimum_size.x = 600 * maxf(1, T.k * 0.9)
+		var t := K.wrap(Keys.fill(h[2]), 18, T.TEXT)
+		t.custom_minimum_size.x = 860 * maxf(1, T.k * 0.9)
 		var r := K.row(18, [K.icon(h[0], 30, T.ORANGE_HI), K.col(0, [K.label(h[1], 21, T.TEXT, "title"), t])])
 		col.add_child(r)
-		col.add_child(K.gap(4 if T.k < 1.2 else 0))
 	_back()
 
 
 func _end() -> void:
 	var o = ui.sim.over if ui.sim else null
 	var win: bool = o != null and o.win
-	_h1("The sea is yours" if win else "Your carrier sank", 68)
-	col.add_child(K.label("You sank the enemy carrier." if win else "The enemy won this war. Scout early, and keep your ship away from gun towers.", 20, T.MUTED))
-	col.add_child(K.gap(18))
+	_h1("The sea is yours" if win else "Your carrier sank", 60)
+	var real: Sim = ui.sim if ui.sim is Sim else null
+	if win or real == null:
+		col.add_child(K.label("You sank the enemy carrier." if win else "The enemy won this war.", 20, T.TEXT))
+	else:
+		var words := WarLog.defeat(real)
+		col.add_child(K.label(words[0], 20, T.TEXT))
+		col.add_child(K.label("Next time: " + Keys.fill(words[1][0].to_lower() + words[1].substr(1)), 18, Color("e8c25a")))
+	if real:
+		col.add_child(K.row(10, [K.icon("radio", 22, UiToasts.VOICE), K.label("%s: \"%s\"" % [Rival.TITLE, Rival.end_words(real)], 20, UiToasts.VOICE, "medium")]))
+	col.add_child(K.gap(10))
+	var left := K.col(6)
+	left.size_flags_vertical = SIZE_SHRINK_BEGIN
+	var both := K.row(56, [left])
+	col.add_child(both)
 	if ui.sim:
 		var held := 0
 		for i in ui.sim.islands:
 			held += int(i.owner == 0)
 		var rows := [["Time", K.clock(o.t if o else ui.sim.t)], ["Islands that you hold", "%d of %d" % [held, ui.sim.islands.size()]], ["Units built", str(int(ui.sim.sides[0].built))], ["Units lost", str(int(ui.sim.sides[0].lost))], ["Enemy units destroyed", str(int(ui.sim.sides[1].lost))]]
+		if real and real.swim.saved > 0:
+			rows.insert(4, ["People saved", str(int(real.swim.saved))])
 		for r in rows:
 			var h := K.row(0, [K.grow(K.label(r[0], 19, T.MUTED)), K.label(r[1], 24, T.TEXT, "num")])
-			h.custom_minimum_size.x = 420 * maxf(1, T.k)
-			var box := K.col(6, [h, K.line()])
-			box.size_flags_horizontal = SIZE_SHRINK_BEGIN
-			col.add_child(box)
-	col.add_child(K.gap(20))
-	_btn("New war", "take", func(): open("levels"), true)
-	_btn("Main menu", "home", func(): ui.main_menu.emit())
+			h.custom_minimum_size.x = 380 * maxf(1, T.k)
+			left.add_child(K.col(6, [h, K.line()]))
+	left.add_child(K.gap(12))
+	for b: Button in [_btn("New war", "take", func(): open("levels"), true), _btn("Main menu", "home", func(): ui.main_menu.emit())]:
+		col.remove_child(b)
+		left.add_child(b)
+	if real:
+		both.add_child(_war_log(real))
+
+
+## The large moments of the war, and the people who died. It scrolls when it is long.
+func _war_log(s: Sim) -> Control:
+	var list := K.col(5)
+	var row := func(t: float, words: String, color: Color) -> void:
+		var when := K.label(K.clock(t), 18, T.MUTED, "num")
+		when.custom_minimum_size.x = T.u(52)
+		when.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		when.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		list.add_child(K.row(12, [when, K.wrap(words, 18, color)]))
+	list.add_child(K.label("The log of the war", 21, T.ORANGE_HI, "title"))
+	for q in WarLog.moments(s):
+		row.call(q.t, q.text, T.TEXT if q.good else Color("ffb3a6"))
+	if s.over != null:
+		row.call(s.over.t, "You sank the enemy carrier" if s.over.win else "Your ship sank", T.TEXT if s.over.win else Color("ffb3a6"))
+	var dead := WarLog.dead(s)
+	list.add_child(K.gap(4))
+	list.add_child(K.label("Those who did not come back" if not dead.is_empty() else "All your people came back", 21, T.ORANGE_HI, "title"))
+	for q in dead:
+		row.call(q.t, "%s, %s" % [q.name, q.job], T.TEXT)
+	var m := MarginContainer.new() # the bar at the right does not cover the words
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_child(K.grow(list))
+	var scroll := K.scroll(m)
+	scroll.custom_minimum_size = Vector2(520 * maxf(1, T.k), 0)
+	scroll.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, size.y - 60.0 - T.u(190))
+	list.minimum_size_changed.connect(fit)
+	resized.connect(fit)
+	scroll.tree_exiting.connect(func() -> void: resized.disconnect(fit))
+	fit.call_deferred()
+	return scroll
 
 
 # ---------- settings ----------
@@ -213,7 +279,113 @@ func _settings() -> void:
 	_choice("Picture quality", "quality", [[0, "Low"], [1, "Medium"], [2, "High"]])
 	_choice("Window", "full_screen", [[true, "Full screen"], [false, "Window"]])
 	col.add_child(K.gap(10))
+	_btn("Change keys", "gear", func(): open("keys"))
 	_back()
+
+
+## All keys of the game, in three columns.
+func _controls() -> void:
+	_h1("Controls")
+	var h := K.row(44)
+	for list in [["all", "bridge", "helm"], ["map", "weapons", "hangar"], ["vehicles", "plane", "camera"]]:
+		var c := K.col(5)
+		for id in list:
+			c.add_child(K.label(Keys.PAGES[id][0], 21, T.ORANGE_HI, "title"))
+			c.add_child(UiKeyCard.rows(id))
+			c.add_child(K.gap(6))
+		h.add_child(c)
+	col.add_child(h)
+	var b := K.row(8)
+	col.add_child(b)
+	_back()
+	_btn("Change keys", "gear", func(): open("keys"))
+	for q in col.get_children().slice(-2):
+		col.remove_child(q)
+		b.add_child(q)
+
+
+# ---------- keys ----------
+func _keys() -> void:
+	_h1("Keys")
+	_note = K.label("", 18, T.TEXT, "medium")
+	col.add_child(_note)
+	col.add_child(K.gap(8))
+	_keycaps.clear()
+	var h := K.row(40)
+	var list := Keys.actions()
+	var most := ceili(list.size() / 3.0)
+	for n in 3:
+		var c := K.col(6)
+		for act in list.slice(n * most, (n + 1) * most):
+			var name := K.label(Keys.words(act), 18)
+			name.custom_minimum_size.x = 170 * maxf(1, T.k)
+			var b := K.button("", "", "", func(): ui.sound.emit("click"); ask("" if listen == act else act))
+			b.custom_minimum_size.x = 130 * maxf(1, T.k)
+			b.clip_text = true
+			c.add_child(K.row(10, [name, b]))
+			_keycaps[act] = b
+		h.add_child(c)
+	col.add_child(h)
+	col.add_child(K.gap(10))
+	var row := K.row(8)
+	col.add_child(row)
+	var back := _btn("Back", "back", func(): open("settings"))
+	var reset := _btn("Reset all keys", "", func(): Keys.own.clear(); ui.keys_changed())
+	reset.icon = null
+	for q in [back, reset]:
+		col.remove_child(q)
+		row.add_child(q)
+	ask("")
+
+
+## Waits for a new key of this action, or stops to wait.
+func ask(act: String) -> void:
+	listen = act
+	_want = KEY_NONE
+	if _first and act != "":
+		_first.release_focus()
+	_keys_look("Click a key to change it." if act == "" else "Press the new key for %s. Esc: cancel" % Keys.words(act))
+
+
+func _keys_look(words: String, bad := false) -> void:
+	K.put(_note, words)
+	K.tint(_note, T.DANGER if bad else T.TEXT)
+	for act in _keycaps:
+		var b: Button = _keycaps[act]
+		var other := Keys.clash(act)
+		b.text = "Press a key" if act == listen else Keys.label(act)
+		b.theme_type_variation = "MainButton" if act == listen else "DangerButton" if other != "" or _want != KEY_NONE and Keys.key(act) == _want else ""
+		b.tooltip_text = "" if other == "" else "%s has the same key" % Keys.words(other)
+
+
+## While an action waits, each key goes here and not to the game or to the buttons.
+func _input(ev: InputEvent) -> void:
+	if listen == "" or not is_visible_in_tree() or ev is not InputEventKey:
+		return
+	get_viewport().set_input_as_handled()
+	if not ev.pressed or ev.echo:
+		return
+	var k: Key = ev.physical_keycode
+	if k == KEY_ESCAPE:
+		ask("")
+		return
+	if k in Keys.FIXED or k == KEY_NONE:
+		_want = KEY_NONE
+		_keys_look("This key is fixed. Press another one.", true)
+		return
+	var other := Keys.clash(listen, k)
+	var act := listen
+	if other == "":
+		Keys.put(act, k)
+	elif _want == k:
+		Keys.swap(act, other)
+	else:
+		_want = k
+		_keys_look("%s is the key for %s. Press it again to swap the two keys." % [Keys.name_of(k), Keys.words(other)], true)
+		return
+	listen = ""
+	ui.sound.emit("ready")
+	ui.keys_changed()
 
 
 func _setting_row(name: String, c: Control) -> void:

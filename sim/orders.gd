@@ -17,8 +17,8 @@ static func give(s: Sim, list: Array, what: Dictionary, add := false) -> void:
 		var u: Ent = list[i]
 		var o := what.duplicate()
 		if o.t == "move" and list.size() > 1:
-			_ring_place(o, tanks if u.type == "tank" else i)
-		if u.type == "tank":
+			_ring_place(o, tanks if u.lands() else i)
+		if u.lands():
 			tanks += 1
 		var why := give_one(s, u, o, add)
 		if why != "" and why != NO_UNIT:
@@ -37,6 +37,8 @@ static func give_one(s: Sim, u: Ent, o: Dictionary, add := false) -> String:
 	if o.has("x"):
 		o.x = clampf(o.x, 4.0, Rules.MAP_W - 4.0)
 		o.z = clampf(o.z, 4.0, Rules.MAP_H - 4.0)
+	if u.type == "barge": # it works alone
+		return NO_UNIT
 	if o.t == "attack":
 		var e := s.ent(o.target)
 		if u.base.dmg <= 0.0 or e == null or not Combat.can_hit(u, e):
@@ -80,7 +82,7 @@ static func _launch_with(s: Sim, u: Ent, o: Dictionary, add: bool) -> void:
 	var c := s.carrier(u.side)
 	if o.t == "board" or o.t == "idle" or o.t == "hold":
 		u.next = []
-		if c.out.has(u) and c.bay.size() < Rules.BAY: # changed our mind: stay inside
+		if c.out.has(u) and c.bay.size() < CarrierRules.bay_size(s, c.side): # changed our mind: stay inside
 			c.out.erase(u)
 			c.bay.append(u)
 		return
@@ -223,6 +225,9 @@ static func command(s: Sim, side: int, list: Array, x: float, z: float, target: 
 	z = clampf(z, 4.0, Rules.MAP_H - 4.0)
 	if target != null and target.side != side and target.kind != "building" and s.shielded(target):
 		return MissileRules.SHIELD
+	var raft := SwimRules.at_place(s, x, z) if side == 0 and target == null else {}
+	if not raft.is_empty() and mine.any(func(u: Ent) -> bool: return SwimRules.REACH.has(u.type)):
+		return SwimRules.command(s, mine, raft, add)
 	var at := s.island_at(x, z, 12.0)
 	var enemy_land := at != null and at.owner != side
 	if _whole_squad(s, mine, target, at if enemy_land else null, x, z, add):
@@ -248,7 +253,7 @@ static func command(s: Sim, side: int, list: Array, x: float, z: float, target: 
 
 
 static func _takes_islands(u: Ent) -> bool:
-	return u.type == "tank" or u.type == "gunboat"
+	return u.lands() or u.type == "gunboat"
 
 
 ## A squad that is selected as a whole gets one order as a squad.
@@ -277,9 +282,11 @@ static func _plan(s: Sim, u: Ent, x: float, z: float, target: Ent, take: Island,
 		if target == s.carrier(u.side):
 			if u == target:
 				return {"why": "The ship is already here."}
-			return {"t": "idle"} if u.type == "barge" else {"t": "board"}
+			return {"t": "board"} if u.type != "barge" else {"why": "A supply boat has no gun. It works alone."}
 		if target.side == u.side:
-			if u.type == "lifter" and target.type == "tank":
+			if target.type == "barge" and u.type == "gunboat":
+				return {"t": "escort", "island": target.task_isle}
+			if u.type == "lifter" and target.lands():
 				return _plan_fetch(u, target)
 			target = null
 	match u.type:
@@ -292,9 +299,7 @@ static func _plan(s: Sim, u: Ent, x: float, z: float, target: Ent, take: Island,
 		"lifter":
 			return _plan_lifter(s, u, x, z, take)
 		"barge":
-			if target != null or take != null:
-				return {"why": "A barge has no gun. It carries goods alone."}
-			return _near({"t": "move", "x": x, "z": z}, k)
+			return {"why": "A supply boat has no gun. It works alone."}
 	return _plan_ground(s, u, x, z, target, take, k)
 
 
@@ -311,7 +316,7 @@ static func _plan_ground(s: Sim, u: Ent, x: float, z: float, target: Ent, take: 
 			return {"why": "Torpedoes hit ships only. Use other gunboats for an island."}
 		# a tower under the pointer comes first
 		if target != null and Combat.can_hit(u, target) and u.kit != "robots":
-			if u.type == "tank" or take.depth(target.x, target.z) <= GroundRules.BOAT_REACH:
+			if u.lands() or take.depth(target.x, target.z) <= GroundRules.BOAT_REACH:
 				return {"t": "attack", "target": target.id}
 		return _plan_take(s, u, take, k)
 	if target != null:
@@ -403,28 +408,57 @@ static func _plan_fetch(u: Ent, tank: Ent) -> Dictionary:
 # ---------- buildings ----------
 
 ## Puts a building on the best free place of an island of this side.
-static func build(s: Sim, side: int, at: Island, type: String) -> String:
+## The reason why this side cannot build one more of this type here now, or "".
+static func why_no_build(s: Sim, side: int, at: Island, type: String) -> String:
 	if at == null or not Rules.BUILDINGS.has(type):
 		return "Choose an island first."
 	if at.owner != side:
 		return "Take this island first."
-	if type == "pump" and at.buildings.any(func(b: Ent) -> bool: return b.type == "pump"):
-		return "%s already has a pump." % at.name
-	var pad := best_pad(s, side, at, type)
-	if pad < 0:
-		return "%s is full." % at.name
-	if s.siege(at, side):
-		return "You cannot build there. Enemies are too near."
-	var price := Spec.of(type).parts
-	if s.sides[side].parts < price:
-		return "You need %d Parts." % price
-	return "" if s.place(type, side, at, pad) != null else "You cannot build there."
+	var why := SiteRules.full(at, type)
+	if why != "":
+		return why
+	var foe := s.besieger(at, side)
+	if foe != null:
+		return too_near(foe)
+	var d := Spec.of(type)
+	if s.sides[side].steel < d.steel:
+		return "You need %d Steel." % d.steel
+	if s.sides[side].men < d.men:
+		return "You need %d Manpower." % d.men
+	return ""
+
+
+## Who stops the work, and what helps against it.
+static func too_near(foe: Ent) -> String:
+	var help := "Send gunboats or attack planes" if foe.type == "gunboat" else "Send your tanks"
+	return "You cannot build: an enemy %s is too near. %s." % [foe.spec.low_name, help]
+
+
+## to: null = the best free place, or a Vector2 that the player chose. a: the direction it faces, or null = to the sea.
+static func build(s: Sim, side: int, at: Island, type: String, to = null, a = null) -> String:
+	var why := why_no_build(s, side, at, type)
+	if why != "":
+		return why
+	var spot := []
+	if to != null:
+		spot = [to.x, to.y, SiteRules.facing(at, to.x, to.y) if a == null else a]
+		why = SiteRules.why_not(at, type, spot[0], spot[1], spot[2])
+		if why != "":
+			return why
+	else:
+		var pad := best_pad(s, side, at, type) if type != "trench" and type != "house" else -1
+		if pad >= 0:
+			return "" if s.place(type, side, at, pad) != null else "You cannot build there."
+		spot = SiteRules.best(at, type, threat_angle(s, side, at))
+		if spot.is_empty():
+			return "%s is full." % at.name
+	return "" if s.place_at(type, side, at, spot[0], spot[1], spot[2]) != null else "You cannot build there."
 
 
 ## Guns stand on the side of the threat, with some space between them. Other buildings stand behind.
 static func best_pad(s: Sim, side: int, at: Island, type: String) -> int:
 	var gun: bool = type == "tower" or type == "flak"
-	var angle := _threat_angle(s, side, at)
+	var angle := threat_angle(s, side, at)
 	var best := -1
 	var score := -INF
 	for i in at.pads.size():
@@ -444,7 +478,7 @@ static func best_pad(s: Sim, side: int, at: Island, type: String) -> int:
 
 
 ## Where the enemy comes from: its carrier if we see it, or its nearest island. Else the dock.
-static func _threat_angle(s: Sim, side: int, at: Island) -> float:
+static func threat_angle(s: Sim, side: int, at: Island) -> float:
 	var foe := s.carrier(1 - side)
 	if s.seen(side, foe) and at.dist_to(foe) < 700.0:
 		return atan2(foe.z - at.z, foe.x - at.x)

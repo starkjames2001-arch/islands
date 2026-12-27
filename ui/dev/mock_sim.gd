@@ -3,13 +3,16 @@ extends RefCounted
 ## A stand-in for Sim: the fields and functions of docs/ARCHITECTURE.md that the UI uses, with believable data. Only for ui/dev.
 
 class MockSide:
-	var parts := 41.0
+	var steel := 41.0
+	var trade_t := 0.0
+	var men := 14.0
 	var fuel := 9.0
 	var carrier: Ent
 	var lost := 6
 	var built := 23
 	var kit := {"tank": "cannon", "gunboat": "cannon", "striker": "rocket", "scout": "camera"}
 	var prizes := {}
+	var crew: ShipCrew
 
 class MockSquads:
 	func find(_name: String) -> Object: return null
@@ -26,10 +29,20 @@ class MockIsland:
 	var look := ""
 	var dock := 0.0
 	var owner := -1
+	var folk := 0.0
+	var buildings: Array[Ent] = []
 	var known = null
 	var cap := 0.0
 	var cap_side := 0
 	var stock := 0.0
+	var job := "supply"
+	var job_t := 0.0
+	var job_was := ""
+	var known_job := ""
+	var silent: Array[int] = []
+	var lost_t := -999.0
+	var boat := 0
+	var boat_t := 0.0
 	var pads: Array = []
 	var solid: Array = []
 	var dock_at := Vector2.ZERO
@@ -73,9 +86,10 @@ func _init(fresh := false) -> void:
 		s.flares = 3
 	sides[0].carrier = c
 	sides[1].carrier = e
+	sides[0].crew = CrewRules.make(3)
 	if fresh:
 		t = 2.0
-		sides[0].parts = 40.0
+		sides[0].steel = 40.0
 		sides[0].fuel = 24.0
 		for ty in ["tank", "tank", "tank", "gunboat"]:
 			_aboard(ty)
@@ -122,8 +136,13 @@ func _init(fresh := false) -> void:
 		g.kit = "cannon"
 		g.order = {"t": "move", "x": 700.0, "z": 730.0}
 		g.path = PackedVector2Array([Vector2(640, 730), Vector2(700, 730)])
-	add("barge", 0, 350, 590, 2.4).load = 14
-	add("barge", 0, 400, 1010, -1.5).cargo = "food"
+	var boat := add("barge", 0, 350, 590, 2.4)
+	boat.load = 14
+	boat.cargo = "fuel"
+	boat.task = "home"
+	boat.task_isle = "cinder"
+	boat.path = PackedVector2Array([Vector2(300, 640), Vector2(c.x, c.z)])
+	island("cinder").boat = boat.id
 	var sc := add("scout", 0, 960, 640, -0.5)
 	sc.kit = "camera"
 	sc.alt = 60
@@ -181,6 +200,7 @@ func put(type: String, side: int, is_: Object, n: int) -> Ent:
 	b.r = 8
 	b.known = true
 	buildings.append(b)
+	is_.buildings.append(b)
 	by_id[b.id] = b
 	return b
 
@@ -194,12 +214,12 @@ func _own(id: String, side: int, list: Array) -> void:
 		put(list[n], side, i, n)
 	if id == "cinder":
 		buildings[-1].prog = 0.6
-		buildings[-2].queue = [{"type": "tank", "left": 3.0, "kit": "cannon"}, {"type": "barge", "left": 7.0, "kit": ""}]
+		buildings[-2].queue = [{"type": "tank", "left": 3.0, "kit": "cannon"}]
 
 
 func step() -> void:
 	t += Rules.DT
-	sides[0].parts += 0.05
+	sides[0].steel += 0.05
 	for u in units:
 		u.px = u.x; u.pz = u.z; u.pa = u.a
 		if u.order.t == "move":
@@ -220,6 +240,7 @@ func island(id: String) -> Object:
 		if i.id == id:
 			return i
 	return null
+func carrier(side: int) -> Ent: return sides[side].carrier
 func weather() -> Dictionary: return _w
 func seen(_side: int, _e: Ent) -> bool: return true
 func visible(e: Ent) -> bool: return e.side == 0 or e.type != "carrier"
@@ -231,20 +252,33 @@ func count(side: int, type := "") -> int:
 			n += 1
 	return n
 func cap(_side: int) -> int: return 26
+func queued(_side: int) -> int: return 0
 func has_pump(i: Object) -> bool:
 	for b in buildings:
 		if b.island == i.id and b.type == "pump" and b.prog >= 1:
 			return true
 	return false
+func set_job(_side: int, i: Object, job: String) -> String:
+	var why := IsleRoles.why_not(self, 0, i, job)
+	calls.append(["job", i.id, job])
+	if why == "":
+		sides[0].steel -= IsleRoles.PRICE[job]
+		i.job_was = i.job
+		i.job = job
+		i.job_t = IsleRoles.TIME
+	return why
+func trade(side: int, give: String, want: String) -> String:
+	calls.append(["trade", give, want])
+	return SupplyRules.trade(self, side, give, want)
 func siege(_i: Object, _side: int) -> bool: return false
 func train(maker: Ent, type: String) -> String:
 	calls.append(["train", type])
 	var d: Dictionary = Rules.UNITS[type]
-	if sides[0].parts < d.parts:
-		return "You need %d Parts." % d.parts
+	if sides[0].steel < d.steel:
+		return "You need %d Steel." % d.steel
 	if sides[0].fuel < d.fuel:
 		return "You need %d Fuel." % d.fuel
-	sides[0].parts -= d.parts
+	sides[0].steel -= d.steel
 	sides[0].fuel -= d.fuel
 	maker.queue.append({"type": type, "left": d.time, "kit": sides[0].kit.get(type, "")})
 	return ""
@@ -254,26 +288,30 @@ func cancel(maker: Ent, i: int) -> String:
 func set_kit(_side: int, type: String, kit: String) -> String:
 	sides[0].kit[type] = kit
 	return ""
+func crew_order(what: String, value: String) -> String:
+	sides[0].crew.set({"repair": "fix_first", "fire": "fire_rule", "ready": "ready_first"}[what], value)
+	calls.append(["crew", what, value])
+	return ""
+func hire(job: String) -> String:
+	calls.append(["hire", job])
+	return ""
 func set_power(side: int, key: String, d: int) -> bool:
-	var y: Dictionary = sides[side].carrier.sys
-	if y[key].power + d < 0 or y[key].power + d > 4:
-		return false
-	var sum := 0
-	for k in y:
-		sum += y[k].power
-	if d > 0 and sum >= Rules.POWER:
-		var o = null
-		for k in y:
-			if k != key and y[k].power > 0 and (o == null or y[k].power > o.power):
-				o = y[k]
-		o.power -= 1
-	y[key].power += d
-	return true
-func build(_side: int, i: Object, type: String) -> String:
-	if sides[0].parts < Rules.BUILDINGS[type].parts:
-		return "You need %d Parts." % Rules.BUILDINGS[type].parts
-	sides[0].parts -= Rules.BUILDINGS[type].parts
-	put(type, 0, i, 4).prog = 0.0
+	return CarrierRules.set_power(sides[side].carrier, key, d)
+func why_no_build(_side: int, _i: Object, type: String) -> String:
+	return "You need %d Steel." % Rules.BUILDINGS[type].steel if sides[0].steel < Rules.BUILDINGS[type].steel else ""
+func fit_place(i: Object, _type: String, x: float, z: float, a, _reach: float) -> Array:
+	return [x, z, atan2(z - i.z, x - i.x) if a == null else a, ""]
+func build(_side: int, i: Object, type: String, to = null, a = null) -> String:
+	calls.append(["build", type, to, a])
+	if sides[0].steel < Rules.BUILDINGS[type].steel:
+		return "You need %d Steel." % Rules.BUILDINGS[type].steel
+	sides[0].steel -= Rules.BUILDINGS[type].steel
+	var b := put(type, 0, i, 4)
+	b.prog = 0.0
+	if to != null:
+		b.x = to.x
+		b.z = to.y
+		b.a = a
 	return ""
 func order(list: Array, o: Dictionary, _add := false) -> void:
 	calls.append(["order", list.size(), o])

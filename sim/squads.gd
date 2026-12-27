@@ -42,7 +42,7 @@ func of(u: Ent) -> Squad:
 
 
 static func fits(u: Ent) -> bool:
-	return u.kind == "unit" and (u.type == "tank" or u.type == "gunboat")
+	return u.kind == "unit" and (u.lands() or u.type == "gunboat")
 
 
 ## Returns "" or the reason why not.
@@ -52,7 +52,7 @@ func make(units: Array) -> String:
 		if fits(u) and u.side == side and u.hp > 0.0:
 			members.append(u)
 	if members.size() < 2:
-		return "Select 2 or more tanks or gunboats for a squad."
+		return "Select 2 or more tanks, soldiers or gunboats for a squad."
 	var name := _free_name(members)
 	if name == "":
 		return "You have 4 squads already. Dissolve one first."
@@ -227,10 +227,13 @@ static func _plural(n: int, word: String) -> String:
 
 static func words(units: Array) -> String:
 	var tanks := units.filter(func(u: Ent) -> bool: return u.type == "tank").size()
-	var boats := units.size() - tanks
+	var teams := units.filter(func(u: Ent) -> bool: return u.type == "soldiers").size()
+	var boats := units.size() - tanks - teams
 	var out := PackedStringArray()
 	if tanks > 0:
 		out.append(_plural(tanks, "tank"))
+	if teams > 0:
+		out.append(_plural(teams, "team") + " of soldiers")
 	if boats > 0:
 		out.append(_plural(boats, "gunboat"))
 	return " and ".join(out)
@@ -295,7 +298,7 @@ func _behind(x: float, z: float, from: Ent, at: Island) -> int:
 		if _hides(at.solid[i].x, at.solid[i].z, at.solid[i].r, x, z, nx, nz, gap):
 			return 2
 	for b in at.buildings:
-		if b != from and _hides(b.x, b.z, b.r, x, z, nx, nz, gap):
+		if b != from and b.type != "trench" and _hides(b.x, b.z, b.r, x, z, nx, nz, gap):
 			return 2
 	var deep := at.depth(x, z)
 	if deep > -3.0 and deep < 7.0 and at.depth(x + nx * 8.0, z + nz * 8.0) > deep + 3.0:
@@ -331,7 +334,7 @@ static func _free_line(x: float, z: float, e: Ent, at: Island) -> bool:
 		if _stops(at.solid[i].x - x, at.solid[i].z - z, at.solid[i].r, nx, nz, gap - e.r):
 			return false
 	for b in at.buildings:
-		if b != e and _stops(b.x - x, b.z - z, b.r, nx, nz, gap - e.r):
+		if b != e and b.type != "trench" and _stops(b.x - x, b.z - z, b.r, nx, nz, gap - e.r):
 			return false
 	return true
 
@@ -346,7 +349,7 @@ static func _touches_things(at: Island, x: float, z: float, room: float) -> bool
 		if Rules.dist(at.solid[i].x, at.solid[i].z, x, z) < at.solid[i].r + room:
 			return true
 	for b in at.buildings:
-		if b.dist_xz(x, z) < b.r + room:
+		if b.type != "trench" and b.dist_xz(x, z) < b.r + room:
 			return true
 	return false
 
@@ -404,7 +407,7 @@ func _foes(s: Sim, x: float, z: float, reach: float) -> Array[Ent]:
 ## The reach of its gun against ground units, 0 = no gun.
 static func _gun(e: Ent) -> float:
 	if e.kind == "building":
-		return e.spec.range if e.type == "tower" and e.prog >= 1.0 else 0.0
+		return e.spec.range if (e.type == "tower" or e.type == "trench") and e.prog >= 1.0 else 0.0
 	return e.spec.range if e.spec.dmg > 0.0 else 0.0
 
 
@@ -587,7 +590,7 @@ func _march(s: Sim, q: Squad, out: Array[Ent], end: Vector2, fast := false) -> b
 	var m := middle(out)
 	var slow := INF
 	for u in out:
-		slow = minf(slow, u.base.water if u.type == "tank" else u.base.speed)
+		slow = minf(slow, u.base.water if u.lands() else u.base.speed)
 	if not q.moving:
 		q.moving = true
 		q.route = s.nav.path(m.x, m.y, end.x, end.y)
@@ -834,7 +837,7 @@ static func _point_gun(u: Ent, focus: Ent, guns: Array[Ent]) -> void:
 ## The best place to fire from: {x, z, cover}.
 func _best_place(s: Sim, q: Squad, u: Ent, e: Ent, guns: Array[Ent], goal: Vector2, room: float) -> Dictionary:
 	var reach := u.spec.range
-	var tank := u.type == "tank"
+	var tank := u.lands()
 	var spots := PackedVector2Array()
 	var first := atan2(u.z - e.z, u.x - e.x)
 	for k: float in [0.95, 0.78, 0.6]:
@@ -888,7 +891,7 @@ static func _covers(at: Island, u: Ent, e: Ent) -> PackedVector2Array:
 	for i in range(1, at.solid.size()):
 		things.append(Vector3(at.solid[i].x, at.solid[i].z, at.solid[i].r))
 	for b in at.buildings:
-		if b != e:
+		if b != e and b.type != "trench":
 			things.append(Vector3(b.x, b.z, b.r))
 	for thing in things:
 		var gap := maxf(e.dist_xz(thing.x, thing.y), 0.001)
@@ -910,9 +913,9 @@ static func _taken(q: Squad, u: Ent, p: Vector2) -> bool:
 func _take_island(s: Sim, q: Squad, out: Array[Ent], at: Island) -> void:
 	q.now = "Taking " + at.name
 	q.goal = 0
-	if not out.any(func(u: Ent) -> bool: return u.type == "tank"):
-		q.now = "Waits for a tank"
-		_once(q, "tank", "we need a tank to take %s." % at.name, at, "warn")
+	if not out.any(func(u: Ent) -> bool: return u.lands()):
+		q.now = "Waits for soldiers or a tank"
+		_once(q, "tank", "we need soldiers or a tank to take %s." % at.name, at, "warn")
 	_guard(s, q, out, Vector2(at.x, at.z), at)
 
 
@@ -935,7 +938,7 @@ func _guard_place(s: Sim, q: Squad, u: Ent, i: int, n: int, place: Vector2, at: 
 		var far := 9.0 + n if n > 1 else 0.0
 		var p := place + Vector2(cos(angle), sin(angle)) * far
 		return _water(s, p.x, p.y) if u.type == "gunboat" else p
-	if u.type != "tank":
+	if not u.lands():
 		var angle := atan2(u.z - at.z, u.x - at.x) + (i % 3 - 1) * 0.25
 		return _dock_side(s, at, Vector2(at.x + cos(angle) * 9.0, at.z + sin(angle) * 9.0), 14.0)
 	var angle := atan2(u.z - at.z, u.x - at.x) + (i % 3 - 1) * 0.7

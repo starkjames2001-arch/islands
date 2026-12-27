@@ -12,19 +12,49 @@ func test_cycle() -> void:
 	c.x = 400.0
 	c.z = 850.0
 	var u := s.add_unit("striker", 0, 0.0, 0.0, 0.0)
+	u.hp_max = 400.0 # the guns of the island must not decide this test
+	u.hp = 400.0
 	FlightRules.to_deck(s, u)
-	t.same(u.alt, Rules.DECK_ALT, "on the deck")
+	t.same(u.alt, Rules.deck(0).alt, "on the deck")
 	var tower := at.buildings[0]
 	t.same(s.command(0, [u], tower.x, tower.z, tower), "", "attack")
 	t.check(t.until(s, 25.0, func() -> bool: return not u.deck) > 0.0, "take-off")
-	t.near(u.alt, Rules.DECK_ALT, 1.5, "it leaves the deck at its height")
+	t.near(u.alt, Rules.deck(0).alt, 1.5, "it leaves the deck at its height")
 	t.run(s, 5.0)
 	t.near(u.alt, Rules.CRUISE_ALT, 6.0, "cruise")
 	t.check(t.until(s, 40.0, func() -> bool: return u.ammo < 1.0) > 0.0, "it fires all rockets")
 	t.check(tower.hp < tower.hp_max, "the tower is hit")
 	t.check(t.until(s, 90.0, func() -> bool: return u.deck) > 0.0, "it lands")
-	t.near(u.alt, Rules.DECK_ALT, 2.5, "at the height of the deck")
+	t.near(u.alt, Rules.deck(0).alt, 2.5, "at the height of the deck")
 	t.check(t.until(s, 30.0, func() -> bool: return u.deck and u.ammo >= 4.0) > 0.0, "new rockets")
+
+
+## An aircraft that left without a pilot hits 30% less hard. The enemy has no crew, and tanks need no pilot.
+func test_no_pilot() -> void:
+	var s: Sim = t.quiet()
+	var foe := s.island("kettle").buildings[0]
+	var hits := func(u: Ent) -> float:
+		foe.hp = 5000.0
+		Combat.hit(s, foe, 100.0, u.id)
+		return 5000.0 - foe.hp
+	var u := s.add_unit("striker", 0, 900.0, 700.0, 0.0)
+	var alone: float = hits.call(u)
+	s.sides[0].crew.people.filter(func(p: Person) -> bool: return p.job == "pilot")[0].unit = u.id
+	var full: float = hits.call(u)
+	t.near(alone / full, 0.7, 0.001, "without a pilot")
+	t.near(hits.call(s.add_unit("tank", 0, 900.0, 700.0, 0.0)), hits.call(s.add_unit("striker", 1, 900.0, 700.0, 0.0)), 0.001, "a tank and the enemy")
+	# from the deck: all pilots are hurt, so it starts without one
+	for p in s.sides[0].crew.people:
+		p.unit = 0
+		if p.job == "pilot":
+			p.hp = 5.0
+	s.leave(u)
+	u = s.add_unit("striker", 0, 0.0, 0.0, 0.0)
+	FlightRules.to_deck(s, u)
+	s.carrier(0).x = foe.x - 500.0
+	s.carrier(0).z = foe.z
+	t.same(s.command(0, [u], foe.x, foe.z, foe), "", "attack")
+	t.check(t.until(s, 40.0, func() -> bool: return not u.deck) > 0.0 and CrewRules.no_pilot(s, u), "it flies alone")
 
 
 func test_height_is_smooth() -> void:
