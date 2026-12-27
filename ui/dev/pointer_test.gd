@@ -75,6 +75,7 @@ func _run() -> void:
 	await press("House")
 	await press("House")
 	check("a second click on the card takes the best place", sim.buildings.size() == n + 1 and last()[2] == null)
+	await _jobs_come_late()
 	await press("Stronghold")
 	check("a click on a job starts the change", cinder.job == "hold" and cinder.job_t > 0.0)
 	await press("Undo")
@@ -220,6 +221,61 @@ func _run() -> void:
 		ui.sync(0.016, view)
 	print("map sync without drawing: %.2f ms" % ((Time.get_ticks_usec() - t0) / 100000.0))
 	print("FAILED: %d" % bad if bad else "all ok")
+
+
+func _seen(words: String) -> bool:
+	return ui.side.box.find_children("*", "", true, false).any(func(c: Node) -> bool: return (c is Button or c is Label) and words in c.text and c.is_visible_in_tree())
+
+
+## The island card: the jobs come with the third island, the best place for a Port, and what to send.
+func _jobs_come_late() -> void:
+	check("with 2 islands no jobs", not _seen("Stronghold") and _seen("Protect its boat"))
+	var salt: Object = sim.island("saltmarsh")
+	salt.job = "hold"
+	ui.open_island("saltmarsh")
+	await tick()
+	check("but always for an island with another job", _seen("Stronghold") and _seen("half goods") and _seen("6 guns"))
+	check("a Stronghold with few guns says so", _seen("worth it with 4 or more"))
+	salt.job = "supply"
+	sim.island("tern").owner = 0
+	sim.island("tern").known = 0
+	sim.put("pump", 0, sim.island("tern"), 4)
+	ui.open_island("tern")
+	ui.side._port_t = -99.0
+	var c := ui.carrier()
+	var home := Vector2(c.x, c.z)
+	c.x = 60.0 # far away: a Port helps
+	c.z = 60.0
+	await tick()
+	var gain: float = ui.side._best_port(sim.island("tern"))
+	check("with 3 islands the jobs are there", _seen("Stronghold") and _seen("for boats"))
+	check("the best place for a Port says its gain: %.1f" % gain, gain >= UiSide.PORT_GAIN and _seen("Best place for your Port: +%d goods a minute" % roundi(gain)))
+	move(centre(ui.side.box.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Stronghold")[0]))
+	await tick()
+	check("the pointer on Stronghold says when it is worth it", _seen("Worth it with 4 guns or more. Now 0"))
+	c.x = home.x
+	c.z = home.y
+	sim.buildings.erase(sim.island("tern").buildings.pop_back())
+	sim.island("tern").owner = -1
+	sim.island("tern").known = -1
+	# what to send
+	ui.open_island("tern")
+	await tick()
+	var send := func() -> Button: return ui.side.box.find_children("*", "Button", true, false)[1]
+	check("advice before the button: " + send.call().text, _seen("1 gun") and send.call().text.begins_with("Send") and send.call().theme_type_variation == "MainButton")
+	ui.open_island("anvil")
+	await tick()
+	check("an island without a scout", _seen("Scout it first") and send.call().theme_type_variation == "")
+	check("? on the map, a number for the others", UiIntel.guns(ui, sim.island("anvil")) == -1 and UiIntel.guns(ui, sim.island("harrow")) == 3)
+	var bay := ui.carrier().bay.duplicate()
+	ui.carrier().bay.clear()
+	ui.open_island("tern")
+	await tick()
+	check("nobody is free: grey, with the reason: " + send.call().text, send.call().disabled and send.call().text.begins_with("No free units: ") and send.call().theme_type_variation == "")
+	ui.carrier().bay = bay
+	ui.open_island("cinder")
+	ui.used["job"] = true # he used it before: it stays
+	await tick()
 
 
 ## The messages: what stays, what joins, and that they are never in the way.

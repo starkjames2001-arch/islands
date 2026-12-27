@@ -207,7 +207,9 @@ func refresh() -> void:
 	_alarm(steel, 1 if s.steel < 4 else 0)
 	_alarm(men, 1 if s.men < 3 else 0)
 	_alarm(fuel, 2 if s.fuel < 5 else 1 if s.fuel < 10 else 0)
-	_warn("fuel", s.fuel < 5, s.fuel > 10, "Fuel is low. Hold an island that makes fuel, and build a supply depot there.")
+	var makes: bool = ui.sim.islands.any(func(i: Object) -> bool: return i.owner == 0 and i.res == "fuel" and ui.sim.has_pump(i))
+	_warn("fuel", s.fuel < 5 and makes, # without one, the goal line names the island: UiNext.fuel
+		 s.fuel > 10, "Fuel is almost empty. Build fewer units, or take one more Fuel island.")
 	var c := ui.carrier()
 	var hp := c.hp / c.hp_max
 	K.put(hull[0], "%d%%" % ceili(100 * maxf(0, hp)))
@@ -255,7 +257,6 @@ func _show_goal(still: bool) -> void:
 	goal.visible = fits
 	goal_icon.visible = fits and g.text != ""
 	K.put(goal, g.text)
-	K.put(under_text, g.text)
 	K.put(why, g.why)
 	K.put(aim, UiGoals.AIM)
 	if under_goal.visible == fits:
@@ -278,7 +279,8 @@ func _show_goal(still: bool) -> void:
 	elif ui.mode == "ship": # the messages are at the left
 		left = maxf(left, 420.0)
 	var free := right - left - 28 - (paused.get_combined_minimum_size().x + 8 if still else 0.0)
-	var w := [need if not fits else 0.0, UiDraw.width(g.why, 16) + 14, UiDraw.width(aim.text, 16) + 14]
+	K.put(under_text, g.text if one_row else "\n".join(UiDraw.lines(g.text, maxf(free - 40.0, 240.0), 17, "medium"))) # beside open lists it takes two lines
+	var w := [minf(need, free) if not fits and not one_row else need if not fits else 0.0, UiDraw.width(g.why, 16) + 14, UiDraw.width(aim.text, 16) + 14]
 	why.visible = told and g.why != "" and (w[0] + w[1] < free if one_row else w[1] < free)
 	aim.visible = over and g.id not in ["kettle", "sink"] and (not one_row or w[0] + (w[1] if why.visible else 0.0) + w[2] < free)
 	parts.vertical = not one_row and w[0] + (w[1] if why.visible else 0.0) + (w[2] if aim.visible else 0.0) > minf(free, 860.0)

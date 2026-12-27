@@ -573,33 +573,21 @@ func _place() -> void:
 		draw_colored_polygon(PackedVector2Array([to + way * 9, to + way.orthogonal() * 6, to - way.orthogonal() * 6]), c)
 
 
-func shields(i: Object) -> int:
-	if i.known == null:
-		return i.level
-	if i.known == 0:
-		return 0
-	var tower := 0
-	var flak := 0
-	for b: Ent in ui.sim.buildings:
-		if b.island == i.id and b.known and b.side != 0:
-			tower += int(b.type == "tower")
-			flak += int(b.type == "flak")
-	return 3 if flak > 1 or flak and tower > 2 else 2 if flak or tower > 1 else 1
-
-
 func _label(i: Object) -> void:
 	var p = ui.project(i.x, 0, i.z)
 	if p == null or not i.has_meta("top"):
 		return
 	var c := T.side_color(i.known)
-	var n := shields(i)
+	var n := UiIntel.guns(ui, i) # as the player saw it last
+	var guns := str(n) if n >= 0 else "?"
+	var gw := 14.0 * T.k + 3.0 + D.width(guns, 17, "num")
 	var is_goal: bool = ui.goals.isle == i.id
 	var w := D.width(i.name, 18, "title")
 	var ih := 16.0 * T.k
 	var h := roundf(27 * T.k)
 	var job := _badge(i)
 	var bw := ih + 12 if job != "" else 0.0
-	var full := roundf(w + ih + 25 + n * 13 + (4 if n else 0) + bw)
+	var full := roundf(w + ih + 25 + 12 + gw + bw)
 	var y := maxf(float(i.get_meta("top")) - h - 6, T.u(T.TOP) + 6)
 	if near > 0.5 and not Rect2(Vector2.ZERO, size).has_point(p) and float(i.get_meta("top")) < 0:
 		if p.x < -i.r * ppm or p.x > size.x + i.r * ppm or p.y < -i.r * ppm:
@@ -630,8 +618,9 @@ func _label(i: Object) -> void:
 		var at := Vector2(r.position.x + 21 + ih + w + ih / 2 + 7, my)
 		draw_rect(Rect2(at - Vector2(ih, ih) / 2 - Vector2(3, 3), Vector2(ih + 6, ih + 6)), Color(c, 0.35 if i.known == 0 and i.job_t > 0.0 else 0.9))
 		D.icon(self, at, UiSupplies.JOB_ICON[job], ih, T.ON_ORANGE if i.known == 0 else Color.WHITE)
-	for k in n:
-		D.icon(self, Vector2(r.end.x - 12 - k * 13, my), "shield", 11, Color("e8c25a") if i.known != null else T.FAINT)
+	var gc := T.FAINT if n < 0 else T.MUTED if n == 0 else T.TEXT if i.known == 0 else Color("e8c25a")
+	D.icon(self, Vector2(r.end.x - 9 - gw + 7 * T.k, my), "tower", roundf(14 * T.k), gc)
+	D.text(self, Vector2(r.end.x - 9, my), guns, 17, gc, "num", 1.0)
 	if i.cap > 0.01 and i.cap < 1:
 		var cc := T.ORANGE if i.cap_side == 0 else T.ENEMY
 		D.bar(self, Rect2(r.position.x, r.end.y + 2, full, 5), i.cap, cc)

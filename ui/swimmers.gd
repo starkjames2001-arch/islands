@@ -310,8 +310,9 @@ func goal() -> Dictionary:
 	if raft.is_empty():
 		return {}
 	var names := _names(raft)
+	var one := SwimRules.people(ui.sim, raft).size() == 1 # "Greta Vogel and 2 others" is one line, but three people
 	var who := names[0] if names.size() == 1 else "%d people" % raft.who.size()
-	var place := "wait%s %s" % ["s" if names.size() == 1 else "", SwimRules.where(ui.sim, raft)] if raft.isle != "" else "%s in the water" % ("is" if names.size() == 1 else "are")
+	var place := "wait%s %s" % ["s" if one else "", SwimRules.where(ui.sim, raft)] if raft.isle != "" else "%s in the water" % ("is" if one else "are")
 	var out := {"id": "rescue", "text": "%s %s. Open the map (key {to_map}) and send a boat" % [who, place], "map": "%s %s. Right click the orange mark to send a boat" % [who, place],
 		"why": "A gunboat, a lifter or your ship takes people on board. They come back better at their job"}
 	var h := helper(raft)

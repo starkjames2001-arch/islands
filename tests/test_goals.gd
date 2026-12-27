@@ -89,7 +89,7 @@ func test_goals_from_start_to_end() -> void:
 	t.check(u.goals.text == "Build a supply depot on Saltmarsh", u.goals.text)
 	_pump(s, "saltmarsh")
 	_goal(u, "six", "more islands")
-	t.check(u.goals.text.ends_with("You have 3"), u.goals.text)
+	t.check(u.goals.text.ends_with("You have 3 of 6 islands"), u.goals.text)
 	_own(s, ["tern", "harrow", "maren"])
 	_goal(u, "kettle", "Kettle")
 	_own(s, ["kettle"])
@@ -188,7 +188,9 @@ func test_goal_of_the_first_upgrade() -> void:
 	u.mode = "helm"
 	_goal(u, "mark", "at another station")
 	t.check("press" in u.goals.text and "%" not in u.goals.text, u.goals.text)
-	s.t += UiGoals.MOST + 1.0
+	s.t += UiGoals.MOST - 1.0
+	_goal(u, "mark", "three minutes")
+	s.t += 2.0
 	_goal(u, "train", "it goes away")
 	_goal(u, "train", "and does not come back")
 	u.goals.reset()
@@ -206,6 +208,8 @@ func test_helm_too_heavy() -> void:
 
 
 func _take(s: Sim, id: String, side: int) -> void:
+	if s.island(id).known == null: # who takes an island has seen it
+		s.island(id).known = -1
 	IslandRules._change_owner(s, s.island(id), side)
 
 
@@ -255,7 +259,7 @@ func test_goals_know_losses() -> void:
 	Combat.kill(s, foe)
 	_take(s, "cinder", 1)
 	_goal(u, "pump", "lost")
-	t.check(u.goals.text.begins_with("Take Cinder back: open the map"), u.goals.text)
+	t.check(u.goals.text.begins_with("Take Cinder back: no guns. Open the map (key 2)"), u.goals.text)
 	u.mode = "map"
 	var bay: Array[Ent] = s.carrier(0).bay.duplicate()
 	s.carrier(0).bay.clear()
@@ -263,7 +267,7 @@ func test_goals_know_losses() -> void:
 	t.check(u.goals.text.begins_with("You have no tanks"), u.goals.text)
 	s.carrier(0).bay = bay
 	_goal(u, "pump", "lost, on the map")
-	t.same(u.goals.text, "Take Cinder back: click it, then click Send", "the way to do it")
+	t.same(u.goals.text, "Take Cinder back: no guns. Click it, then click Send", "the way to do it")
 	t.same(s.command(0, s.carrier(0).bay.duplicate(), c.x, c.z), "", "tanks go")
 	_goal(u, "pump", "on the way")
 	t.same(u.goals.text, "Your tanks swim to Cinder", "they wait in the ship")
@@ -276,15 +280,226 @@ func test_goals_know_losses() -> void:
 		_pump(s, id)
 	u.goals.now = u.goals._at("six")
 	_goal(u, "six", "four islands")
-	t.same(u.goals.text, "Hold 6 islands. You have 4", "nothing is lost")
+	t.check(u.goals.text.begins_with("Scout ") and u.goals.text.ends_with("You have 4 of 6 islands"), "nothing is lost: " + u.goals.text)
+	var first: String = u.goals.isle
+	t.check(first != "" and first != "kettle" and s.island(first).owner != 0, "it names an island: " + first)
 	_take(s, "tern", 1)
 	_take(s, "foundry", 1)
 	_goal(u, "six", "two are lost")
-	t.same(u.goals.text, "Take Foundry back: click it, then click Send. You hold 2 of 6 islands", "the last one")
+	t.same(u.goals.isle, first, "it does not change at once")
+	s.t += 61.0
+	s.sides[0].steel = 10.0
+	_goal(u, "six", "a minute later")
+	t.same(u.goals.text, "Take Foundry back: 1 gun. Click it, then click Send. You have 2 of 6 islands", "a near one that was ours")
 	t.same(u.goals.isle, "foundry", "and its mark")
 	_take(s, "foundry", 0)
 	_goal(u, "six", "one is lost")
 	t.check(u.goals.text.begins_with("Take Tern back"), u.goals.text)
+	u.mode = "helm"
+	_goal(u, "six", "at the helm")
+	t.same(u.goals.text, "Take Tern back: 1 gun (key 2). You have 3 of 6 islands", "short, with the key")
+	_free(u)
+
+
+func _guns(s: Sim, id: String, towers: int, flak := 0) -> void:
+	t.remove_guns(s, s.island(id))
+	var i := s.island(id)
+	for n in towers + flak:
+		s.place("tower" if n < towers else "flak", i.owner if i.owner >= 0 else 2, i, [0, 2, 3, 4, 5, 6][n], true).known = true
+
+
+## A player who takes Cinder first still learns to build on the ship, after the depot of Cinder.
+func test_goals_ship_lessons_come_back() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s)
+	_goal(u, "room", "a new war")
+	s.t += 400.0
+	_goal(u, "room", "it waits for the player")
+	_take(s, "cinder", 0)
+	_goal(u, "pump", "the depot comes first")
+	s.t += 30.0
+	_pump(s, "cinder")
+	_goal(u, "room", "then the ship")
+	var tank := s.add_unit("tank", 0, s.island("foundry").x, s.island("foundry").z, 0.0)
+	_goal(u, "supplies", "not in a fight")
+	Combat.kill(s, tank)
+	_goal(u, "supplies", "it does not blink")
+	s.t += UiGoals.CALM + 1.0
+	_goal(u, "room", "it comes back")
+	var back := Save.unpack(JSON.parse_string(JSON.stringify(Save.pack(s))))
+	var u2 := _ui(back)
+	_goal(u2, "room", "also after loading")
+	_free(u2)
+	RefitRules.order(s, "port_room", "clear")
+	_goal(u, "supplies", "the engineers work")
+	s.sides[0].refit.queue.clear()
+	s.sides[0].refit.slots.port_room.state = "empty"
+	_goal(u, "first", "the free place")
+	s.t += UiGoals.MOST - 1.0
+	_goal(u, "first", "three minutes")
+	s.t += 2.0
+	_goal(u, "supplies", "a player who does not want it")
+	_free(u)
+
+
+func test_goal_of_the_engineers() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s, "helm")
+	_own(s, ["cinder", "foundry"])
+	_pump(s, "cinder")
+	_pump(s, "foundry")
+	s.place("tower", 0, s.island("foundry"), 3, true)
+	s.sides[0].refit.slots.port_room.state = "empty"
+	u.goals.update(u)
+	u.goals._later.clear()
+	u.goals.now = u.goals._at("farm")
+	s.sides[0].steel = 101.0
+	_goal(u, "farm", "they stopped just now")
+	s.t += 59.0
+	_goal(u, "farm", "not yet")
+	s.t += 2.0
+	_goal(u, "idle", "a minute")
+	t.same(u.goals.text, "You have 101 Steel and your engineers wait. Press 8 and build", "the words")
+	t.check(u.goals.slot != "", "a mark on the way")
+	u.mode = "ship"
+	_goal(u, "idle", "on the Ship station")
+	t.check("Press" not in u.goals.text and "Click" in u.goals.text, u.goals.text)
+	var tank := s.add_unit("tank", 0, s.island("tern").x, s.island("tern").z, 0.0)
+	_goal(u, "farm", "not in a fight")
+	Combat.kill(s, tank)
+	s.t += UiGoals.CALM + 1.0
+	_goal(u, "idle", "after it")
+	s.t += 46.0
+	_goal(u, "farm", "not for ever")
+	s.t += 121.0
+	_goal(u, "idle", "but again")
+	s.sides[0].steel = 40.0
+	_goal(u, "farm", "too little Steel")
+	s.sides[0].steel = 101.0
+	s.t += 121.0
+	_goal(u, "idle", "again")
+	t.same(RefitRules.order(s, "port_room", "build", "workshop"), "", "they get work")
+	_goal(u, "farm", "they work")
+	_free(u)
+
+
+func test_goal_of_the_fuel() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s, "map")
+	_take(s, "saltmarsh", 0)
+	_pump(s, "saltmarsh")
+	u.goals.update(u)
+	u.goals._later.clear()
+	u.goals.now = u.goals._at("six")
+	s.island("cinder").known = -1
+	s.sides[0].fuel = 4.0
+	_goal(u, "fuel", "no Fuel")
+	t.same([u.goals.text, u.goals.isle], ["Fuel is almost empty. Take Cinder: it has Fuel and no guns", "cinder"], "the weakest near one")
+	s.sides[0].fuel = 6.0
+	_goal(u, "fuel", "it does not blink")
+	s.t += 41.0
+	_goal(u, "six", "it goes")
+	s.sides[0].fuel = 1.0
+	s.sides[0].steel = 10.0
+	s.t += 170.0
+	_goal(u, "six", "no repeat within 3 minutes")
+	s.t += 11.0
+	_take(s, "cinder", 0)
+	_goal(u, "fuel", "then again")
+	t.same(u.goals.text, "Fuel is almost empty. Build a supply depot on Cinder", "ours, without a depot")
+	_pump(s, "cinder")
+	_goal(u, "six", "it works")
+	_free(u)
+
+
+func test_goal_of_the_front() -> void:
+	var s := Sim.new("easy", 7)
+	s.brains.clear()
+	s.leaders.clear()
+	var u := _ui(s, "map")
+	for id: String in ["cinder", "saltmarsh", "foundry"]:
+		t.remove_guns(s, s.island(id))
+		_take(s, id, 0)
+		_pump(s, id)
+	u.goals.update(u)
+	u.goals._later.clear()
+	u.goals.now = u.goals._at("six")
+	s.island("anvil").known = 1
+	var foe := s.add_unit("tank", 1, s.island("foundry").x, s.island("foundry").z, 0.0)
+	_goal(u, "six", "not a tank of the leader")
+	foe.led = true
+	_goal(u, "six", "not in the fight")
+	Combat.kill(s, foe)
+	s.t += UiGoals.CALM + 1.0
+	_goal(u, "front", "after it")
+	t.same([u.goals.text, u.goals.isle], ["Foundry is at the front. Click it, then click Stronghold", "foundry"], "the words")
+	t.check("Now 0" in u.goals.why, u.goals.why)
+	u.mode = "helm"
+	_goal(u, "front", "at the helm")
+	t.same(u.goals.text, "Foundry is at the front. Make it a Stronghold (key 2)", "with the key")
+	t.same(s.set_job(0, s.island("foundry"), "hold"), "", "he does it")
+	_goal(u, "six", "done")
+	s.island("foundry").job = "supply"
+	s.island("foundry").job_t = 0.0
+	s.t += 500.0
+	s.sides[0].steel = 10.0
+	_goal(u, "six", "one time in a war")
+	_free(u)
+
+
+## What the map and the card say about an island, only from what the player knows.
+func test_strength_of_an_island() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s, "map")
+	var i := s.island("harrow")
+	var tanks := func(n: int) -> Array[Ent]:
+		var out: Array[Ent] = []
+		for k in n:
+			var one := s.add_unit("tank", 0, 100.0, 100.0 + k, 0.0)
+			s.leave(one)
+			out.append(one)
+		return out
+	i.known = null
+	t.same(UiIntel.guns(u, i), -1, "not seen")
+	t.same(UiIntel.advice(u, i, tanks.call(8)), ["You have not seen its guns. Scout it first", false], "not seen")
+	i.known = -1
+	_guns(s, "harrow", 0)
+	t.same(UiIntel.advice(u, i, tanks.call(2)), ["No guns: 2 tanks are enough", true], "empty")
+	_guns(s, "harrow", 3)
+	i.owner = 1
+	i.known = 1
+	t.same(UiIntel.advice(u, i, tanks.call(4)), ["3 guns. 4 tanks are enough", true], "measured: 4 tanks beat 3 towers")
+	t.same(UiIntel.advice(u, i, tanks.call(2)), ["3 guns. 2 tanks are too few: send 2 more", false], "too few")
+	_guns(s, "harrow", 5)
+	t.same(UiIntel.guns(u, i), 3, "the job as he saw it: 3 work")
+	i.known_job = "hold"
+	t.same(UiIntel.advice(u, i, tanks.call(6)), ["5 guns. 6 tanks are too few: use planes or missiles first", false], "a stronghold")
+	t.same(UiIntel.advice(u, i, tanks.call(8))[1], true, "measured: 8 tanks beat 5 towers")
+	t.same(UiIntel.advice(u, i, tanks.call(0))[0], "5 guns: use planes or missiles first", "nobody is free")
+	i.job = "port"
+	i.silent.assign([i.buildings[0].id])
+	t.same(UiIntel.guns(u, i), 5, "nothing leaks: he has not seen the change")
+	var new := s.place("tower", 1, i, 7, true)
+	t.same(UiIntel.guns(u, i), 5, "nor a new tower")
+	new.known = true
+	t.same(UiIntel.guns(u, i), 6, "until he sees it")
+	_guns(s, "harrow", 0, 2)
+	t.same(UiIntel.advice(u, i, tanks.call(2)), ["2 guns, only against planes. 2 tanks are enough", true], "anti-air guns do not stop tanks")
+	_free(u)
+
+
+func test_supplies_say_what_to_do() -> void:
+	var s := Sim.new("easy", 7)
+	var u := _ui(s)
+	var list := UiSupplies.new()
+	list.ui = u
+	t.check(list.advice("fuel", 322.0, 10.0)[0].begins_with("More than you use: build planes or a large engine"), "much Fuel")
+	t.check(list.advice("steel", 3.0, 12.0)[0].begins_with("Steel is short: take "), list.advice("steel", 3.0, 12.0)[0])
+	s.island("cinder").owner = 0
+	t.same(list.advice("fuel", 3.0, 6.0)[0], "Fuel is short: build a supply depot on Cinder", "ours")
+	t.same(list.advice("fuel", 30.0, -6.0)[0], "You use more than you get: empty in 5 min", "it burns")
+	t.same(list.advice("steel", 40.0, 12.0)[0], "Enough for 6 tanks", "quiet")
+	list.free()
 	_free(u)
 
 
