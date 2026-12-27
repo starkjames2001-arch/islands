@@ -485,6 +485,10 @@ func _move_enemy_carrier(s: Sim, c: Ent) -> void:
 
 ## Without a gun, or with heavy damage, the ship goes away from the fight until the engineers have done their work.
 func _must_rest(s: Sim, c: Ent) -> bool:
+	var round_says := TorpedoRules.play_round(s)
+	if round_says != 0:
+		_rests = round_says > 0
+		return _rests
 	var weak := CarrierRules.gun_rate(c) <= 0.05 or c.hp < c.hp_max * 0.4
 	if _rests and not weak and c.hp > c.hp_max * 0.7:
 		_rests = false

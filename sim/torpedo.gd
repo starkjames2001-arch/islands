@@ -27,7 +27,30 @@ const CREW := {
 	"hard": {"gap": 28.0, "miss": 0.04, "dodge": 0.8},
 }
 const HEARING := 460.0 ## a carrier hears another one from this distance
-const FLEE_POINTS: Array[Vector2] = [Vector2(2280, 800), Vector2(2200, 180), Vector2(2250, 1430), Vector2(1420, 1450), Vector2(1300, 120)]
+## The rounds of the last battle. The times are seconds, the parts are parts of the full hull.
+const DUEL := {"away": false, "until": 0.0, "round": 1, "start": -1.0, "kind": "", "x": 0.0, "z": 0.0, "isle": "",
+	"there": false, "since": 0.0, "from": 0.0, "back": 0.0, "smoke": -1.0, "limit": 1.0, "run": 0.0, "open": 0.0, "power": {}}
+const LAST_ROUND := 3
+const BREAKS: Array[float] = [0.66, 0.33] ## she breaks off with less hull than this
+const FIGHT_MOST := 300.0 ## after this time from the first hit nobody breaks off any more
+const PRESS := 60.0 ## and after these she sails with all power at the ship of the player
+const REST := 60.0 ## she repairs so long at her place
+const REPAIR := 0.14 ## and so much
+const BACK_MOST := 0.8 ## never more than this
+const SMOKE := 20.0
+const WAY_MOST := 1200.0
+const RUN_SPEED := 20.0 ## for the time that the player reads
+const FOLLOWED := 210.0 ## the player is so near to her place: she fights there
+const CHASED := 0.2 ## she lost so much on her way: she turns and fights
+const GUARD := 260.0
+const GUARDS := 4 ## so many of her tanks and gunboats there attack the player who follows
+const GROUP := 2
+const WEAK := 0.5 ## a ship of the player with less hull can break off, when hers has more
+const RUN := 4.0 ## it sails away from her for so long
+const SHIELD := 60.0 ## after so long with her shield she is safe, and the battle is over
+const WAIT := 80.0
+const GO := 350.0 ## she sails so far away from it
+const CREW_REPAIR := 2.0 ## in a pause the engineers of the player repair the hull this many times as fast
 ## Places of the systems along the ship, in metres. Stern, middle and bow. For the ship of the player and of the enemy.
 const PART_PLACES: Array[Dictionary] = [{"engine": -37.0, "radar": -3.0, "guns": 37.0}, {"engine": -34.0, "radar": -3.0, "guns": 31.0}]
 
@@ -287,46 +310,265 @@ static func _step_crew(s: Sim, side: int) -> void:
 	c.shoot_t = s.t + (skill.gap if fire(s, side, angle) == "" else 5.0)
 
 
-## The enemy carrier leaves the fight one time, to repair.
+## The last battle has up to three rounds. At the end of the first and of the second one side breaks off, and there is a pause.
+## She runs to a place with islands or units of her own, or she lets the weaker ship of the player go. In the last round nobody runs.
 static func _step_duel(s: Sim) -> void:
 	var state := s.duel
+	if not state.has("round"): # a war from before there were rounds
+		state.merge(DUEL)
+		state.round = 2 if state.get("fled", false) else 1
 	var c := s.carrier(1)
-	if not s.shielded(c):
-		if not state.found and s.seen(0, c):
-			state.found = true
-		if c.sys.guns.out or c.hp < c.hp_max * 0.6:
-			state.broke = true
-		if not state.fled and c.hp < c.hp_max * 0.33 and not c.sys.engine.out:
-			_flee(s, c)
-	if not state.away:
-		return
-	if s.t - c.hurt > 5.0:
-		c.hp = minf(c.hp_max * 0.55, c.hp + 14.0 * 0.5)
-	if s.t > state.until or c.hp >= c.hp_max * 0.549 or c.sys.engine.out:
-		state.away = false
-		c.order = {"t": "idle"}
-		c.clear_path()
-		if c.sys.engine.out:
-			s.say(0, "Radio", "The engines of the enemy carrier are broken. It cannot run away.", c, "warn")
-		else:
-			s.say(0, "Radio", "The enemy carrier comes back to fight.", c, "warn")
-
-
-static func _flee(s: Sim, c: Ent) -> void:
 	var me := s.carrier(0)
-	var best := FLEE_POINTS[0]
-	var score := -INF
-	for p in FLEE_POINTS:
-		var own := c.dist_xz(p.x, p.y)
-		var value := me.dist_xz(p.x, p.y) - own * 0.6
-		if own > 350.0 and value > score:
-			score = value
-			best = p
-	s.duel.fled = true
-	s.duel.away = true
-	s.duel.until = s.t + 75.0
-	s.order([c], {"t": "move", "x": best.x, "z": best.y})
+	if s.shielded(c):
+		state.away = false
+		if state.start >= 0.0 and s.t - state.open > SHIELD: # Kettle is hers again: the next battle is a new one
+			state.start = -1.0
+			state.round = 1
+			state.limit = 1.0
+		return
+	state.open = s.t
+	if state.start < 0.0 and (_hit_by(s, c, me) or _hit_by(s, me, c)):
+		state.start = s.t
+	if state.away:
+		_step_pause(s, c, me)
+		return
+	if state.start < 0.0:
+		return
+	if s.t - state.start > FIGHT_MOST and state.round < LAST_ROUND:
+		_last_round(s)
+	if s.t - state.start > FIGHT_MOST + PRESS: # nobody runs from her for ever
+		_power(c, true)
+	if state.round >= LAST_ROUND:
+		return
+	if c.hp < c.hp_max * minf(BREAKS[state.round - 1], state.limit):
+		if not c.sys.engine.out:
+			_break_off(s, c, me)
+		return
+	# the ship of the player is the weaker one, or it has no guns, and it sails away
+	var weak := me.hp < me.hp_max * WEAK and me.hp / me.hp_max < c.hp / c.hp_max or CarrierRules.gun_rate(me) <= 0.05
+	var runs := weak and me.sp > 0.2 * me.spec.speed * CarrierRules.rate(me, "engine") and absf(Rules.turn_diff(me.a, c.bearing(me))) < 1.4
+	state.run = state.run + 0.5 if runs else 0.0
+	if state.run >= RUN:
+		_let_go(s, c, me)
+
+
+static func _hit_by(s: Sim, e: Ent, from: Ent) -> bool:
+	return e.from_id == from.id and s.t - e.hurt < 0.55
+
+
+static func _pause(s: Sim, kind: String, x: float, z: float, seconds: float) -> void:
+	var state := s.duel
+	state.away = true
+	state.kind = kind
+	state.x = x
+	state.z = z
+	state.there = false
+	state.since = s.t
+	state.until = minf(s.t + seconds, maxf(state.start + FIGHT_MOST, s.t + 20.0))
+	state.run = 0.0
+	var gone := s.carrier(1 if kind == "runs" else 0)
+	s.emit("flee", {"round": state.round, "who": gone.side, "hull": roundi(100.0 * gone.hp / gone.hp_max)})
+	state.round += 1
+
+
+static func _last_round(s: Sim) -> void:
+	s.duel.round = LAST_ROUND
+	WarLog.last_round(s)
+
+
+static func _break_off(s: Sim, c: Ent, me: Ent) -> void:
+	var place := _refuge(s, c, me)
+	if place.is_empty():
+		_last_round(s)
+		s.say(0, "Radio", "The enemy carrier has no safe place to run to. It fights to the end.", c, "warn")
+		return
+	s.duel.isle = place.isle
+	s.duel.from = c.hp
+	s.duel.back = minf(c.hp_max * BACK_MOST, c.hp + c.hp_max * REPAIR)
+	_pause(s, "runs", place.x, place.z, place.way / RUN_SPEED + REST)
+	_power(c, true)
+	s.order([c], {"t": "move", "x": place.x, "z": place.z})
+	s.duel.smoke = s.t + SMOKE
 	drop_noise(s, 1)
 	s.decoys(1)
-	s.emit("flee", {"x": c.x, "z": c.z})
-	s.say(0, "Radio", "The enemy carrier runs away to repair. Follow it, and hit its stern to stop the engines.", c, "warn")
+	s.say(0, "Radio", "The enemy carrier runs away behind smoke, to %s. Follow it, or repair now." % _place_name(s), c, "warn")
+
+
+## She sails away from the player, so that also a ship with broken engines gets its pause.
+static func _let_go(s: Sim, c: Ent, me: Ent) -> void:
+	s.duel.isle = ""
+	s.duel.from = c.hp
+	s.duel.back = c.hp
+	var place := _refuge(s, c, me)
+	if place.is_empty():
+		var a := me.bearing(c)
+		var p := s.nav_big.water_point(clampf(c.x + cos(a) * GO, 60.0, Rules.MAP_W - 60.0), clampf(c.z + sin(a) * GO, 60.0, Rules.MAP_H - 60.0))
+		place = {"x": p.x, "z": p.y}
+	_pause(s, "waits", place.x, place.z, WAIT)
+	s.order([c], {"t": "move", "x": place.x, "z": place.z})
+	s.say(0, "Radio", "The enemy carrier lets you go. It comes again in %d s. Repair now." % roundi(s.duel.until - s.t), me, "good")
+
+
+## She sails to the place, repairs a little, and comes back. When the player follows her, she fights there.
+static func _step_pause(s: Sim, c: Ent, me: Ent) -> void:
+	var state := s.duel
+	if not state.there and (c.dist_xz(state.x, state.z) < 70.0 or c.order.t == "idle"):
+		state.there = true
+		_power(c, false)
+	if state.there and state.kind == "runs" and s.t - c.hurt > 5.0 and c.hp < state.back:
+		c.hp += c.hp_max * REPAIR / REST * 0.5
+	if state.kind == "runs":
+		c.hp = minf(c.hp, state.back) # not more than the goal line says
+	if s.ticks() % 50 == 0:
+		_call_back(s, me)
+	if s.t - me.hurt > 15.0: # CarrierRules does the normal part
+		me.hp = minf(me.hp_max, me.hp + 3.0 * CarrierRules.rate(me, "repair") * (CREW_REPAIR - 1.0) * 0.5)
+	var gap := c.dist_to(me)
+	if c.sys.engine.out and not state.there and state.kind == "runs":
+		_fight(s, c, "The engines of the enemy carrier are broken. It cannot run away.")
+	elif state.kind == "waits":
+		if s.t - state.since > 20.0 and _hit_by(s, c, me):
+			_fight(s, c, "The enemy carrier fights again.")
+	elif state.there and gap < FOLLOWED:
+		_guards(s, me)
+		_fight(s, c, "The enemy carrier fights at %s, and its units help it." % _place_name(s) if state.isle != "" else "The enemy carrier turns and fights.")
+	elif not state.there and c.hp < state.from - c.hp_max * CHASED:
+		_fight(s, c, "The enemy carrier cannot get away from you. It turns and fights.")
+	if state.away and s.t > state.until:
+		_fight(s, c, "The enemy carrier comes back with %d%% of its hull." % roundi(100.0 * c.hp / c.hp_max))
+
+
+static func _fight(s: Sim, c: Ent, text: String) -> void:
+	s.duel.away = false
+	s.duel.smoke = -1.0
+	s.duel.limit = c.hp / c.hp_max - 0.1 # no second flight at once
+	_power(c, false)
+	c.clear_path()
+	s.order([c], {"t": "attack", "target": s.carrier(0).id})
+	if s.duel.round >= LAST_ROUND:
+		_last_round(s)
+	s.say(0, "Radio", ("Last round. " if s.duel.round >= LAST_ROUND else "") + text, c, "warn")
+
+
+## Her power: to the engines when she runs. After the first round her guns are damaged: they load slower.
+static func _power(c: Ent, run: bool) -> void:
+	for key: String in c.sys:
+		c.sys[key].power = {"engine": 4, "guns": 1, "radar": 1, "repair": 2}[key] if run else {"engine": 2, "guns": 1, "radar": 3, "repair": 2}[key]
+
+
+## The pause is for both sides: her units that attack the ship of the player, and her boats near it, come to her place.
+static func _call_back(s: Sim, me: Ent) -> void:
+	var list := s.own_units[1].filter(func(u: Ent) -> bool:
+		return u.type != "carrier" and u.kit != "robots" and u.order.t == "attack" and u.order.get("target", 0) == me.id or u.type == "gunboat" and u.dist_to(me) < 220.0)
+	if not list.is_empty():
+		for leader in s.leaders:
+			if leader.side == 1:
+				leader.take(list)
+		s.order(list, {"t": "move", "x": s.duel.x, "z": s.duel.z})
+
+
+## Her tanks and gunboats at this place go for the ship of the player.
+static func _guards(s: Sim, me: Ent) -> void:
+	var list := near(s, s.duel.x, s.duel.z).filter(func(u: Ent) -> bool: return u.kind == "unit" and u.kit != "robots")
+	if list.is_empty():
+		return
+	list.sort_custom(func(a: Ent, b: Ent) -> bool: return a.dist_to(me) < b.dist_to(me))
+	list = list.slice(0, GUARDS)
+	for leader in s.leaders:
+		if leader.side == 1:
+			leader.take(list)
+	s.order(list, {"t": "attack", "target": me.id})
+
+
+## Gun towers, tanks and gunboats of the enemy next to a place.
+static func near(s: Sim, x: float, z: float) -> Array[Ent]:
+	var out: Array[Ent] = []
+	for u: Ent in s.own_units[1]:
+		if u.type in ["tank", "gunboat"] and u.dist_xz(x, z) < GUARD:
+			out.append(u)
+	for b: Ent in s.own_buildings(1):
+		if b.hp > 0.0 and b.type == "tower" and b.prog >= 1.0 and b.dist_xz(x, z) < GUARD:
+			out.append(b)
+	return out
+
+
+## The place where she repairs: {x, z, isle, way}, or {} when she can reach none. Islands of her own, or a group of her units.
+static func _refuge(s: Sim, c: Ent, me: Ent) -> Dictionary:
+	var list: Array[Dictionary] = []
+	for one in s.islands:
+		if one.owner == 1:
+			var a := atan2(one.z - me.z, one.x - me.x) # behind the island
+			var far := one.reach + 45.0
+			list.append({"x": one.x + cos(a) * far, "z": one.z + sin(a) * far, "isle": one.id})
+	for u: Ent in s.own_units[1] if list.is_empty() else []:
+		if u.type == "gunboat" and near(s, u.x, u.z).size() >= GROUP:
+			list.append({"x": u.x, "z": u.z, "isle": ""})
+	var best := {}
+	var score := -INF
+	for p in list:
+		var at := s.nav_big.water_point(clampf(p.x, 60.0, Rules.MAP_W - 60.0), clampf(p.z, 60.0, Rules.MAP_H - 60.0))
+		p.x = at.x
+		p.z = at.y
+		if c.dist_xz(p.x, p.z) > WAY_MOST or me.dist_xz(p.x, p.z) < FOLLOWED + 60.0:
+			continue
+		var way := s.nav_big.path(c.x, c.z, p.x, p.z)
+		p.way = 0.0
+		var from := Vector2(c.x, c.z)
+		var free := true
+		for q in way:
+			# not past the guns of the player
+			var close := Geometry2D.get_closest_point_to_segment(Vector2(me.x, me.z), from, q)
+			free = free and close.distance_to(Vector2(me.x, me.z)) > minf(c.dist_to(me), 200.0) * 0.7
+			p.way += from.distance_to(q)
+			from = q
+		if not free or p.way > WAY_MOST or p.way < 120.0:
+			continue
+		var value: float = minf(near(s, p.x, p.z).size(), 6.0) - p.way / 150.0
+		if value > score:
+			score = value
+			best = p
+	return best
+
+
+static func _place_name(s: Sim) -> String:
+	return s.island(s.duel.isle).name if s.duel.isle != "" else "its units"
+
+
+## A hit that nobody aimed does not stop her engines before the last round: only a shot at the stern or a torpedo takes a round from the player.
+static func lucky_part(s: Sim, e: Ent, key: String) -> String:
+	return "radar" if key == "engine" and e.side == 1 and s.duel.get("round", 1) < LAST_ROUND else key
+
+
+## For the picture. The UI can also show a war without rounds.
+static func smokes(s: Variant) -> bool:
+	return s is Sim and s.t < s.duel.get("smoke", -1.0)
+
+
+## Guns do not find a ship in smoke. A shell by hand still can.
+static func in_smoke(s: Sim, e: Ent) -> bool:
+	return e.type == "carrier" and e.side == 1 and smokes(s) and s.rnd() < 0.9
+
+
+## The computer that plays the side of the player: 1 = repair now, -1 = fight now, 0 = as always. In a pause it gives power to Repair.
+static func play_round(s: Sim) -> int:
+	var state := s.duel
+	var me := s.carrier(0)
+	var c := s.carrier(1)
+	if s.shielded(c) or state.get("start", -1.0) < 0.0:
+		return 0
+	var rest: bool = state.away and (state.kind == "waits" or CarrierRules.gun_rate(me) <= 0.05 and state.power.is_empty() or c.hp > c.hp_max * 0.15 and (me.hp < me.hp_max * 0.75 or near(s, state.x, state.z).size() > 4))
+	if rest and state.power.is_empty():
+		state.power = {}
+		for key: String in me.sys:
+			state.power[key] = me.sys[key].power
+		me.sys.guns.power = 0
+		me.sys.radar.power = 0
+		CarrierRules.set_power(me, "repair", 1)
+		CarrierRules.set_power(me, "repair", 1)
+	elif not rest and not state.power.is_empty():
+		for key: String in me.sys:
+			me.sys[key].power = state.power[key]
+		state.power = {}
+	if state.away:
+		return 1 if rest else -1
+	return 0

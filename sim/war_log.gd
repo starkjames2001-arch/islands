@@ -39,12 +39,18 @@ static func hear(s: Sim, e: Dictionary) -> void:
 		"rescue":
 			_note(s, "rescue", {"text": "%s saved %s %s" % ["You" if e.you else SwimRules.saver(e.by), SwimRules.several(e.names), e.where], "n": e.names.size()})
 		"flee":
-			_note(s, "flee", {})
+			_note(s, "flee", {"round": e.get("round", 0), "who": e.get("who", 1), "hull": e.get("hull", 0)})
 
 
 static func _note(s: Sim, what: String, more: Dictionary) -> void:
 	more.merge({"t": s.t, "do": what})
 	s.story.append(more)
+
+
+## Nobody runs away any more. The hull of both, in %.
+static func last_round(s: Sim) -> void:
+	var hull := s.sides.map(func(q: Side) -> int: return ceili(100.0 * q.carrier.hp / q.carrier.hp_max))
+	_note(s, "last", {"hull": hull[0], "foe": hull[1]})
 
 
 static func held(s: Sim) -> int:
@@ -167,8 +173,15 @@ static func moments(s: Sim) -> Array[Dictionary]:
 				one.worth = 1.5 + 0.5 * q.n if saved else 5.5
 				saved = true
 			"flee":
-				one.text = "The enemy carrier ran away with heavy damage"
+				one.text = "The enemy carrier ran away with heavy damage" # a war from before there were rounds
 				one.worth = 8.0
+				if q.get("round", 0) > 0:
+					one.good = q.who == 1
+					one.text = "Round %d: %s with %d%% hull" % [q.round, "the enemy carrier ran away" if one.good else "you broke off", q.hull]
+			"last":
+				one.good = q.hull >= q.foe
+				one.text = "Last round: your ship %d%% hull, the enemy carrier %d%%" % [q.hull, q.foe]
+				one.worth = 6.5
 			"shield":
 				one.good = false
 				one.text = "The shield of the enemy carrier failed. It came for you"

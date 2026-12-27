@@ -15,6 +15,7 @@ var text := ""
 var why := ""
 var isle := ""
 var slot := ""
+var foe: Ent = null ## the enemy carrier in the last battle: the views show the way to it
 var _later: Array[Dictionary] = [] ## steps that stand aside
 var _began := {} ## id of a step -> time when it came on the screen
 var _new := true
@@ -99,9 +100,11 @@ func reset() -> void:
 	why = ""
 	isle = ""
 	slot = ""
+	foe = null
 
 
 func update(u: Ui) -> void:
+	foe = null
 	if _new:
 		_new = false
 		_remember(u)
@@ -129,7 +132,9 @@ func update(u: Ui) -> void:
 		elif s == steps[now] and not one.wait.call(u):
 			s = one
 	var help := u.swim.goal() if u.swim != null else {}
-	if s.id != "raid" and not help.is_empty(): # people in the water, the first time in this war
+	if s.id == "sink" and u.sim is Sim: # its rounds are more urgent than people in the water
+		s = _round(s, u)
+	elif s.id != "raid" and not help.is_empty(): # people in the water, the first time in this war
 		s = help
 	_began.get_or_add(s.id, u.sim.t)
 	why = s.why
@@ -175,6 +180,35 @@ func _long(s: Dictionary, u: Ui) -> bool:
 	return (s.has("most") or s.has("wait")) and u.sim.t - _began.get(s.id, u.sim.t) > s.get("most", MOST)
 
 
+## The last battle in its rounds (TorpedoRules). In a pause the line gives both sides of the choice. The place of the enemy is always in it.
+func _round(s: Dictionary, u: Ui) -> Dictionary:
+	var duel: Dictionary = u.sim.duel
+	foe = u.sim.carrier(1)
+	var way := way_to(u.carrier(), foe)
+	var hull := ceili(100.0 * foe.hp / foe.hp_max)
+	var wait := UiKit.clock(maxf(0.0, duel.until - u.sim.t))
+	if duel.away and duel.get("kind", "") == "runs":
+		var n := TorpedoRules.near(u.sim, duel.x, duel.z).size()
+		return {"id": "follow%d" % duel.round, "text": "Follow it, %s: %d%% hull, %s there. Or repair: it is back in %s with %d%%" % [way, hull, "%d guns" % n if n != 1 else "1 gun", wait, maxi(hull, ceili(100.0 * duel.back / foe.hp_max))],
+			"why": Keys.fill("To repair, sail away from it and give power to Repair ({to_engine}). Missiles and torpedoes load too"), "isle": duel.isle}
+	if duel.away and duel.get("kind", "") == "waits":
+		return {"id": "breath%d" % duel.round, "text": "Repair now: the enemy carrier comes in %s with %d%% hull. It is %s" % [wait, hull, way],
+			"why": Keys.fill("It sails away now. Give power to Repair ({to_engine}). If you shoot at it, it fights")}
+	var now_round: int = duel.get("round", 1)
+	if duel.get("start", -1.0) < 0.0:
+		return {"id": "sink", "text": "%s: %s" % [s.text, way], "why": s.why}
+	if now_round >= TorpedoRules.LAST_ROUND:
+		return {"id": "sink3", "text": "Last round: sink the enemy carrier, %s" % way, "why": "Nobody runs away now. One of the two ships sinks"}
+	return {"id": "sink%d" % now_round, "text": "Round %d of %d: sink the enemy carrier, %s" % [now_round, TorpedoRules.LAST_ROUND, way],
+		"why": "At %d%% hull it runs away to repair. Is your hull under %d%%? Sail away, and it lets you go" % [roundi(TorpedoRules.BREAKS[now_round - 1] * 100.0), roundi(TorpedoRules.WEAK * 100.0)]}
+
+
+## "620 m NE": like the compass of the weapons.
+static func way_to(from: Ent, to: Ent) -> String:
+	var side := roundi(fposmod(rad_to_deg(from.bearing(to)) + 90.0, 360.0) / 45.0) % 8
+	return "%d m %s" % [roundi(from.dist_to(to) / 10.0) * 10, ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][side]]
+
+
 ## The words for what the war shows now. It can also change `isle` and `why`.
 func _tell(s: Dictionary, u: Ui) -> String:
 	if s.id == "sail" and u.view.get("autopilot", "") == u.sim.island(isle).name:
@@ -190,8 +224,8 @@ func _tell(s: Dictionary, u: Ui) -> String:
 		if not gone.is_empty():
 			isle = gone[-1]
 			more = ". You hold %d of 6 islands" % _held(u)
-	if isle == "" or s.id == "sail":
-		return _words(s, u) + more
+	if isle == "" or s.id == "sail" or foe != null:
+		return words(s, u) + more
 	var at: Object = u.sim.island(isle)
 	if at.owner != 0:
 		var way := _tanks(u).filter(func(one: Ent) -> bool: return _goes_to(u, one, isle))

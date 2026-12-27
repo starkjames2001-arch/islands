@@ -27,7 +27,7 @@ var events: Array[Dictionary] = []
 
 var has_jobs := false ## the islands of this war have jobs. False only in an old save
 var last_battle := false ## the shield is gone for good
-var duel := {"away": false, "fled": false, "until": 0.0, "found": false, "broke": false} ## the enemy carrier runs away one time
+var duel := TorpedoRules.DUEL.duplicate(true) ## the rounds of the last battle. See TorpedoRules
 var marks := {} ## id -> time. The camera of a plane sees these enemies
 var salvo := {} ## the deck gun fires at a far target: side, target, x, z, left, at
 var shells: Array[Dictionary] = [] ## in the air: at, x, z, side

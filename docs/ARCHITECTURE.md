@@ -73,6 +73,11 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 Hills: `Combat.sees(s, gun, e)` (one look in a second, kept in the Ent), `is_open` (the same from any place, not kept), `or_open` (another target when a hill hides the first one).
 Everything on the ground that fires at a target asks `sees` first, and moves on when the answer is no (`GroundRules._fight`, `view_place`).
 
+### The last battle
+`Sim.duel` = the round, who is away, where she went, when she is back, her smoke. Defaults: `TorpedoRules.DUEL`; an old save gets the missing keys. All numbers are constants at the top of `sim/torpedo.gd`.
+Event `flee` {round, who, hull}. Nobody breaks off later than `FIGHT_MOST` seconds after the first hit, so the war always ends.
+Measure: `godot --headless --path . --script tests/duel.gd -- <level> <first> <count> [folder] [from]` plays whole wars and prints length, rounds and changes of the lead. With a folder it stores each war at the start of the last battle; `from` plays only the battle again.
+
 ### What the war remembers
 `Sim.story` (large moments), `harm` (who hurt the ship in the last attack), `notes` (the step of the goals, written by the UI), `raid` (id of the gunboat of the first minute). All optional in a save. Code: `sim/war_log.gd`.
 

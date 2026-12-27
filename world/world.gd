@@ -673,6 +673,8 @@ func _every(v: View, k: float) -> bool:
 func _carrier_fire(v: View, e: Variant, dt: float) -> void:
 	if e.v > 1 and randf() < dt * 5: # funnel
 		fx.smoke(v.n.transform * v.m.funnel, 0.75, 3.2, 0x5f6162)
+	if e.side == 1 and TorpedoRules.smokes(sim) and randf() < dt * 30: # she breaks off, and hides behind smoke
+		fx.smoke(v.n.transform * Vector3(randf_range(-52, -20), 4.0, randf_range(-14, 14)), 3.6, 6.0, [0x55585a, 0x66696b, 0x777b7d][randi() % 3])
 	for k: String in v.m.fires:
 		if e.sys.has(k) and e.sys[k].out and randf() < dt * 9:
 			var p: Vector3 = v.n.transform * (v.m.fires[k] + Vector3(randf_range(-3, 3), 0, 0.0 if k == "radar" else randf_range(-4, 4)))

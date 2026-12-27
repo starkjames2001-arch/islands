@@ -85,12 +85,15 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 - **The goal line never asks for something impossible.** A lost island: "Take Foundry back" with the way to do it. Tanks on their way: "Your tanks swim to Foundry". Autopilot: "Your ship sails to Cinder".
   No tanks: build some. An enemy who stops the building: who it is, and what to send. In the last 5 minutes of the shield the line counts down. Code: `UiGoals._tell()`.
 - **People in the water** (`ui/swimmers.gd`, docs/RESCUE.md): the first time in a war the goal line says how to send a boat. It stands aside when the case is over.
+- **The last battle has up to three rounds** (`TorpedoRules`, goal step `sink`). At about 66% and 33% hull the enemy carrier runs away behind smoke, to her islands or units. One line gives both sides of the choice:
+  "Follow it, 620 m NE: 65% hull, 3 guns there. Or repair: it is back in 1:10 with 79%". When your ship is the weaker one and sails away, she lets you go: "Repair now: the enemy carrier comes in 1:05". In the last round nobody runs.
+  This line stands before all other goals. A red mark with name and way shows the enemy carrier in the outside views, an arrow at the side when she is out of the picture. The arrow stays above the messages.
 - **Save:** `Sim.notes` keeps the step and `used`. A war without it finds the step from the islands that were taken.
 - **The enemy commander** (`sim/rival.gd`): Korr is proud, patient or reckless (the seed decides). Only her words change, never a rule: no line may promise what the rules do not do.
   At most one message each 45 s. The radio reads her orders only when they are still true and matter to the player: an island of his, or one that his units go to. "She looks at", until she attacks.
   Without a radar mast or the island Lantern the name of the island is missing. The rule stands in the first such message, on the page Last messages and on Lantern.
   She speaks one time each: the first gunboat, the first island in both directions, a hunt that failed, the middle of the shield clock, no shield, her flight. Her last words are on the end screen.
-- **End screen:** who sank the ship, how the islands stood, one piece of advice, up to 7 moments of the war and the names of the dead. Data: `sim/war_log.gd`.
+- **End screen:** who sank the ship, how the islands stood, one piece of advice, up to 7 moments of the war (also each round of the last battle) and the names of the dead. Data: `sim/war_log.gd`.
 - **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).
   A small orange bar on Ship = the engineers have no job, and there is something that they can do (`Ui.idle_engineers()`).
 - **Helm:** a ship with too much weight shows its top speed next to the speed.

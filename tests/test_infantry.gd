@@ -96,7 +96,7 @@ func test_soldiers_seek_a_rock() -> void:
 		var foe := s.add_unit("tank", 1, rock.x + rock.r + 24.0, rock.z, 0.0)
 		foe.kit = "robots" # it does not shoot
 		var u := s.add_unit("soldiers", 0, rock.x - 4.0, rock.z + rock.r + 6.0, 0.0)
-		var p := InfantryRules._best_cover(at, u, foe)
+		var p := InfantryRules._best_cover(s, at, u, foe)
 		found += 1 if p != Vector2.INF else 0
 		s.leave(foe)
 		s.leave(u)

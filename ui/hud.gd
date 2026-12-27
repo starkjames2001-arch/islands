@@ -65,6 +65,7 @@ func _draw() -> void:
 	var c := size / 2
 	var spot = ui.view.get("top", {}).get("spot")
 	if not (ui.mode == "vehicles" and spot is Dictionary) and ui.view.get("outside", true) and not ui.talk.open():
+		_foe()
 		_islands()
 		_wrecks()
 	match ui.mode:
@@ -357,15 +358,33 @@ func _way() -> void:
 	_way_at = to if _way_at == Vector3.ZERO or _way_at.distance_to(to) > 25.0 else _way_at.lerp(to, 0.12)
 	var ship: Transform3D = ui.view.get("ship", Transform3D())
 	var q := ship * _way_at
-	var p = ui.project(q.x, q.y, q.z)
 	var words := ("%s: take the lift" if w.get("lift", false) else "%s, %d m" % ["%s", roundi(w.far)]) % RefitRules.SLOTS[ui.goals.slot].name
+	_mark(q, words, T.ORANGE_HI)
+
+
+## The way to the enemy carrier in the last battle. When it is near and in the picture, the ship itself is enough.
+func _foe() -> void:
+	var foe := ui.goals.foe
+	if foe == null or foe.hp <= 0.0:
+		return
+	var p = ui.project(foe.x, 30.0, foe.z)
+	if p != null and Rect2(Vector2.ZERO, size).has_point(p) and ui.carrier().dist_to(foe) < 250.0:
+		return
+	_mark(Vector3(foe.x, 30.0, foe.z), "Enemy carrier, %s" % UiGoals.way_to(ui.carrier(), foe), T.DANGER)
+
+
+## A mark over a place, or an arrow at the edge when it is out of the picture.
+func _mark(q: Vector3, words: String, color: Color) -> void:
+	var p = ui.project(q.x, q.y, q.z)
 	var edge := Rect2(Vector2.ZERO, size).grow_individual(-70, -T.u(T.TOP) - 70, -70, -130)
-	var color := T.ORANGE_HI
 	if p == null or not edge.has_point(p):
 		var cam: Camera3D = ui.view.get("camera")
 		var v := cam.global_basis.inverse() * (q - cam.global_position)
 		var d := Vector2(v.x, -v.y if v.z < 0.0 else absf(v.x) * 0.2 + 1.0).normalized()
 		p = (size / 2 + d * size.length()).clamp(edge.position, edge.end)
+		if p.x <= edge.position.x or p.x >= edge.end.x or v.z >= 0.0: # the messages stand at the lower left, the stations at the lower right
+			p = Vector2(edge.position.x if v.x < 0.0 else edge.end.x, minf(p.y, size.y * 0.36))
+			d = Vector2(signf(p.x - size.x / 2), 0)
 		var s := d.orthogonal()
 		draw_colored_polygon(PackedVector2Array([p + d * 26, p + s * 18, p + d * 6, p - s * 18]), color)
 		D.chip(self, Vector2(clampf(p.x, 150, size.x - 150), p.y - 42 * T.k), words, "", T.TEXT, 17, T.PANEL)
