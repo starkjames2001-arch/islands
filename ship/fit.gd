@@ -52,7 +52,7 @@ static func update(s: Sim) -> void:
 	elif r != null and now != looks:
 		for id: String in now:
 			var item := item_of(now[id])
-			if state_of(now[id]) == "ok" and state_of(looks.get(id, "")) in ["build", "wreck"]:
+			if state_of(now[id]) == "ok" and state_of(looks.get(id, "")) in ["build", "wreck"] and item_of(looks[id]) == item: # not a replacement that was cancelled
 				news = {"about": "built", "item": item, "t": s.t}
 			elif state_of(now[id]) == "wreck" and state_of(looks.get(id, "")) in ["ok", "bad"]:
 				news = {"about": "lost", "item": item, "t": s.t}
@@ -68,14 +68,18 @@ static func look(r: ShipRefit, id: String) -> String:
 	var one: Dictionary = r.slots[id]
 	var done := -1.0
 	var do := ""
+	var item: String = one.item
 	for job in r.queue:
 		if job.slot == id:
 			done = job.done
 			do = job.do
+			if do == "swap":
+				item = job.item
 	var step := clampi(int(done * STEPS), 0, STEPS - 1)
 	match one.state:
 		"build": return "build %s %d" % [one.item, step]
 		"junk": return "junk %d" % int(do == "clear" and done > 0.5)
+		"ok" when do == "swap" and done > 0.0: return "build %s %d" % [item, step] # the old thing is gone, the new one grows
 		"ok": return ("bad " if one.hp < BAD else "ok ") + one.item
 		"wreck": return "build %s %d" % [one.item, step] if do == "repair" and step > 1 else "wreck " + one.item
 	return one.state

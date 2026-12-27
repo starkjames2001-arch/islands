@@ -285,3 +285,14 @@ func test_people_rooms_change() -> void:
 		_watch(s, people, 6.0, "change %d" % i)
 	people.free()
 	ShipFit.update(null)
+
+
+## A replacement looks like a building site of the new thing. A cancelled one is no news.
+func test_people_replacement() -> void:
+	var r := ShipRefit.new()
+	r.slots = {"port_room": {"state": "ok", "item": "sick_bay", "hp": 100.0}}
+	t.same(ShipFit.look(r, "port_room"), "ok sick_bay", "before")
+	r.queue.append({"slot": "port_room", "do": "swap", "item": "bunks", "done": 0.0})
+	t.same(ShipFit.look(r, "port_room"), "ok sick_bay", "it waits")
+	r.queue[0].done = 0.6
+	t.same(ShipFit.look(r, "port_room"), "build bunks 2", "the new thing grows")
