@@ -324,12 +324,12 @@ func _job(u: Ui, one: String) -> bool:
 	return not UiPlace.job(u.refit(), one).is_empty()
 
 
-## A place whose thing can get an upgrade now, or "". The same one as before, as long as it is right.
+## A place whose thing has no upgrade and can get one now, or "". The same one as before, as long as it is right.
 func best_mark(u: Ui) -> String:
 	if u.refit() == null or u.me().steel < RefitRules.MARK.steel and not _began.has("mark"):
 		return ""
 	var fits := func(at: String) -> bool:
-		return u.refit().slots[at].state == "ok" and not _job(u, at) and not UiPlace.branches(u.refit().slots[at].item).is_empty()
+		return u.refit().slots[at].state == "ok" and u.refit().slots[at].get("mark", "") == "" and not _job(u, at) and not UiPlace.branches(u.refit().slots[at].item).is_empty()
 	if slot != "" and fits.call(slot):
 		return slot
 	for at: String in u.refit().slots:

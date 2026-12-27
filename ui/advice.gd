@@ -29,7 +29,7 @@ static func look(g: UiGoals, s: Dictionary, u: Ui) -> Dictionary:
 	if s.id == "next" or stuck:
 		return s
 	if _upgrades(g, u) and _fresh(g, "mark", u.sim.t):
-		return g.steps[g._at("mark")]
+		return _mark(g, u)
 	if s.id == "farm":
 		var isle: Island = u.sim.island(s.isle)
 		if isle.owner != 0 and UiIntel.need(u, isle) > EASY: # another island first
@@ -95,10 +95,33 @@ static func _houses(u: Ui) -> Dictionary:
 	return {}
 
 
-## Things on the ship wait for an upgrade, and the engineers have time. The Steel for tanks stays.
+## Things on the ship wait for an upgrade, and the engineers have time. The Steel for tanks stays. Each upgrade is dearer than the one before.
 static func _upgrades(g: UiGoals, u: Ui) -> bool:
-	var r: ShipRefit = u.refit()
-	return r.queue.is_empty() and u.me().steel >= RefitRules.MARK.steel + KEEP and RefitRules.marks(u.sim) < RefitRules.MARKS_MAX and g.best_mark(u) != ""
+	var n := RefitRules.marks(u.sim)
+	return u.refit().queue.is_empty() and n < RefitRules.MARKS_MAX and u.me().steel >= RefitRules.MARK.steel + n * RefitRules.MARK_MORE.steel + KEEP \
+		and u.me().men >= RefitRules.MARK.men + n * RefitRules.MARK_MORE.men and g.best_mark(u) != ""
+
+
+## The step "mark". When the ship has an upgrade already, it names one of the same colour: alone they give no ability.
+static func _mark(g: UiGoals, u: Ui) -> Dictionary:
+	var s: Dictionary = g.steps[g._at("mark")]
+	var count := RefitRules.role_count(u.sim)
+	var kinds: Array = count.keys().filter(func(k: String) -> bool: return count[k] > 0)
+	kinds.sort_custom(func(a: String, b: String) -> bool: return count[a] > count[b])
+	for kind: String in kinds:
+		for at: String in u.refit().slots:
+			var one: Dictionary = u.refit().slots[at]
+			if one.state != "ok" or one.get("mark", "") != "" or not one.on:
+				continue
+			for mark: String in UiPlace.branches(one.item):
+				if RefitRules.MARKS[mark].role != kind:
+					continue
+				var name: String = RefitRules.MARKS[mark].name
+				var place: String = RefitRules.SLOTS[at].name
+				return {"id": "mark", "slot": at, "text": "Upgrade the %s to %s: press {to_ship}" % [RefitRules.ITEMS[one.item].name.to_lower(), name], "ship": "Click %s and choose %s" % [place, name],
+					"near": "Press {use} and choose %s" % name, "panel": "Choose %s" % name,
+					"why": "%s: you have %d of %d upgrades. With %d you get half of its ability" % [RefitRules.ROLES[kind].name, count[kind], RefitRules.ROLE_AT, RefitRules.ROLE_HALF] if count[kind] < RefitRules.ROLE_HALF else "%s: you have %d of %d upgrades" % [RefitRules.ROLES[kind].name, count[kind], RefitRules.ROLE_AT]}
+	return s
 
 
 static func _tanks(u: Ui, at: Island, n: int, need: int) -> Dictionary:
