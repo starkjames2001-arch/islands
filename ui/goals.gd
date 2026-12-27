@@ -70,7 +70,7 @@ func _init() -> void:
 			"why": "%d upgrades of one colour give your ship half of a strong ability, %d all of it" % [RefitRules.ROLE_HALF, RefitRules.ROLE_AT],
 			"again": "ship", # after its time it still stands in this station
 			"done": func(u: Ui) -> bool: return u.refit() == null or RefitRules.marks(u.sim) > 0,
-			"wait": func(u: Ui) -> bool: return _built(u) < 2 or best_mark(u) == ""},
+			"wait": func(u: Ui) -> bool: return _built(u) < 3 or best_mark(u) == ""},
 		{"id": "train", "text": "Build 2 more tanks in the hangar: press {to_hangar}", "hangar": "On the card Tank, click Build: you need 2 more tanks", "why": "Foundry has a gun tower. A larger group wins the fight",
 			"done": func(u: Ui) -> bool: return u.me().built >= 2 or u.sim.count(0, "tank") >= 5 or _own(u, "foundry")},
 		{"id": "scout", "text": "Open the map (key {to_map}) and scout Foundry", "map": "Click Foundry, then click Scout it", "why": "The scout plane shows you the guns before your tanks go", "isle": "foundry",

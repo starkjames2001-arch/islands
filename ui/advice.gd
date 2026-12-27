@@ -14,16 +14,19 @@ const EASY := 6 ## a lesson goes on only when its island needs no more tanks tha
 const SHOWN := 100.0 ## seconds that one advice stays
 const AWAY := 200.0 ## and then the player does not hear it again for this time
 const STEPS := ["next", "farm", "six", "kettle"]
+const LONG := 120.0 ## seconds. A lesson that takes longer needs help too: the first attack on Foundry failed
+const HARD := ["foundry", "pump2"]
 
 
 ## The advice in place of this step, or the step itself.
 static func look(g: UiGoals, s: Dictionary, u: Ui) -> Dictionary:
-	if not u.sim is Sim or s.id not in STEPS or u.sim.sides[0].refit == null:
+	var stuck: bool = s.id in HARD and u.sim.t - g._began.get(s.id, u.sim.t) > LONG
+	if not u.sim is Sim or s.id not in STEPS and not stuck or u.sim.sides[0].refit == null:
 		return s
 	for one: Dictionary in [_guns(u), _army(u), _houses(u)]:
 		if not one.is_empty() and _fresh(g, one.id, u.sim.t):
 			return one
-	if s.id == "next":
+	if s.id == "next" or stuck:
 		return s
 	if _upgrades(g, u) and _fresh(g, "mark", u.sim.t):
 		return g.steps[g._at("mark")]

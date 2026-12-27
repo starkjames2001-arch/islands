@@ -119,6 +119,11 @@ func think() -> void:
 		_won(s, at, fit)
 		return
 	if side == 1 and _must_turn(s, at, fit):
+		if at.owner == 0:
+			for u in fit: # who is there already goes away, and does not stand on the beach
+				if at.dist_to(u) < at.r + 90.0:
+					var p := _safe_place(s, u)
+					s.order([u], {"t": "go", "x": p.x, "z": p.y})
 		phase = "idle"
 		goal = ""
 		_rally_for = ""
@@ -215,12 +220,10 @@ static func _too_soon(s: Sim, one: Island) -> bool:
 	return s.t < s.numbers.first or s.t < one.taken + s.numbers.grace
 
 
-## The player took this island while the group was on its way, or one that lies on the way. A fight that has begun goes on.
+## The player took this island while the group was on its way, or one that lies on the way.
 func _must_turn(s: Sim, at: Island, fit: Array[Ent]) -> bool:
-	if fit.any(func(u: Ent) -> bool: return at.dist_to(u) < at.r + 15.0):
-		return false
-	if at.owner == 0 and _too_soon(s, at):
-		return true
+	if at.owner == 0:
+		return _too_soon(s, at)
 	var mid := Vector2.ZERO
 	for u in fit:
 		mid += Vector2(u.x, u.z) / fit.size()
