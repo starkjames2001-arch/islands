@@ -11,6 +11,7 @@ var built := 0
 var kit := {"soldiers": "rifles", "tank": "cannon", "gunboat": "cannon", "striker": "rocket", "scout": "camera"} ## weapons for new units
 var crew: ShipCrew ## the people on the ship. null for the enemy
 var refit: ShipRefit ## what is built on the ship. null for the enemy: a normal ship
+var trade_t := 0.0 ## seconds until the port can trade again
 var prizes := {} ## key of the prize -> true. See Rules.PRIZES
 
 

@@ -63,6 +63,28 @@ func test_job_change() -> void:
 	t.same(at.job, "supply", "so it is no port any more")
 
 
+func test_trade() -> void:
+	var s := _war(["cinder", "foundry"])
+	var me := s.sides[0]
+	me.steel = 65.0
+	me.men = 5.0
+	t.check(s.trade(0, "steel", "men").begins_with("You need a Port"), "no port")
+	_done(s, "cinder", "port")
+	me.steel = 45.0
+	me.men = 5.0
+	t.same(s.trade(0, "steel", "steel"), "There is no such trade.", "the same good")
+	t.same(s.trade(0, "men", "steel"), "15 Manpower short.", "too little")
+	t.same(s.trade(0, "steel", "men"), "", "trade")
+	t.same([me.steel, me.men], [25.0, 15.0], "20 for 10")
+	t.same(s.trade(0, "steel", "men"), "The next trade is possible in 30 s.", "once in 30 s")
+	t.run(s, 30.2)
+	var at := s.island("cinder")
+	var foe := s.add_unit("tank", 1, at.x + 30.0, at.z, 0.0)
+	t.check(s.trade(0, "steel", "men").begins_with("Enemies are at your Port"), "not with enemies there")
+	s.leave(foe)
+	t.same(s.trade(0, "steel", "men"), "", "again")
+
+
 func test_job_siege() -> void:
 	var s := _war(["cinder"])
 	var at := s.island("cinder")

@@ -612,6 +612,17 @@ func _run() -> void:
 	ui.mode = "map"
 	ui.supplies.toggle()
 	await shot("supplies")
+	var was: Array = [cinder.job, cinder.job_t, sim.sides[0].steel]
+	cinder.job = "port"
+	cinder.job_t = 0.0
+	sim.sides[0].steel = 96.0
+	await shot("supplies_trade")
+	sim.sides[0].trade_t = 12.0
+	await shot("supplies_trade_wait")
+	sim.sides[0].trade_t = 0.0
+	cinder.job = was[0]
+	cinder.job_t = was[1]
+	sim.sides[0].steel = was[2]
 	ui.supplies.toggle()
 	above(1200, 800, 1750)
 	await shot("map_far")

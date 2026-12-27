@@ -47,11 +47,11 @@ A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision:
 | | Half | Full |
 |---|---|---|
 | Gun ship: weapons load | x1.125 | x1.25 |
-| Plane ship: damage of attack planes / work on the deck | x1.25 / x1.5 | x1.5 / x2 |
+| Plane ship: damage of attack planes / damage that all planes take | x1.25 / x0.85 | x1.5 / x0.7 |
 | Yard ship: two units at the same time, together | x1.2 | x1.4 |
 | Yard ship: Manpower for each unit | - | 1 less |
 
-In full: Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`), and each unit needs 1 Manpower less (`ROLE_MEN`). One unit alone has the full speed.
+In full: Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and all planes take 30% less damage (`Ent.ship.skin`). Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`), and each unit needs 1 Manpower less (`ROLE_MEN`). One unit alone has the full speed.
 
 `Ent.ship` holds all effects. `RefitRules._does` makes it for the war and for the preview (`after`), so both say the same.
 

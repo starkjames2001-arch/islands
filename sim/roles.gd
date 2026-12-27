@@ -9,7 +9,7 @@ const NAMES := {"supply": "Supply", "hold": "Stronghold", "port": "Port"}
 const TEXT := {
 	"supply": "All goods go to your ship. Good near the ship, behind the front.",
 	"hold": "Good at the front: 25% less damage, 2 times as long to take. Half of the goods.",
-	"port": "Good far from the ship: it needs no boat, and other boats unload here. Only 1 gun works. One Port only.",
+	"port": "Good far from the ship: it needs no boat, other boats unload here, and it trades goods. Only 1 gun works. One Port only.",
 }
 const TIME := 45.0 ## seconds for a change
 const UNDO := 5.0 ## seconds in which the player can take it back

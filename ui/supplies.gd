@@ -7,6 +7,7 @@ const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const WIDE := 400.0
 const LOW := {"steel": 8.0, "men": 5.0, "fuel": 8.0} ## less than this is short
+const SPARE := 40.0 ## from here the list offers a trade
 const MUCH := {"steel": 80.0, "men": 60.0, "fuel": 100.0} ## more than this waits for nothing
 const JOB_ICON := {"supply": "barge", "hold": "armour", "port": "load"}
 const GOODS := [
@@ -81,6 +82,12 @@ func lines() -> Array:
 		var f := SupplyRules.flow(ui.sim, g[0])
 		out.append([g[0], g[1], str(int(ui.me().get(g[0]))), g[2], _signed(f.net)])
 		out.append(["note"] + advice(g[0], ui.me().get(g[0]), f.net))
+		if ui.me().get(g[0]) >= SPARE:
+			var port: Object = IsleRoles.port_of(ui.sim, 0)
+			if port != null:
+				out.append(["trade", g[0], SupplyRules.why_no_trade(ui.sim, 0, g[0]), T.TEXT])
+			elif ui.me().get(g[0]) >= MUCH[g[0]]:
+				out.append(["small", "An island with the job Port can trade it", "", T.MUTED])
 		for one: Dictionary in f["in"]:
 			if one.isle == "":
 				out.append(["", one.name, "+%s" % _num(one.n), T.GOOD])
@@ -170,6 +177,8 @@ func _row(r: Array) -> Control:
 		return note
 	if r[0] == "head":
 		return K.row(8, [K.grow(K.label(r[1], 15, r[3])), K.label(r[2], 16, T.MUTED, "cond")])
+	if r[0] == "trade":
+		return _trade(r[1], r[2])
 	if r[0] == "small":
 		return K.row(8, [K.gap(0, 10), K.label(r[1], 15, r[3])])
 	if r[0] == "isle":
@@ -184,6 +193,18 @@ func _row(r: Array) -> Control:
 	if r[0] == "":
 		return K.row(8, [K.gap(0, 10), K.grow(K.label(r[1], 16, T.TEXT)), K.label(r[2], 17, r[3], "num")])
 	return K.col(0, [K.gap(6), K.row(8, [K.icon(r[0], 20, r[3]), K.label(r[1], 19, T.TEXT, "title"), K.grow(K.label(r[2], 21, T.TEXT, "num")), K.label(r[4], 21, T.DANGER if r[4].begins_with("-") else T.TEXT, "num")])])
+
+
+## "Trade 20 for" and a button for each other good.
+func _trade(give: String, why: String) -> Control:
+	var line := K.row(8, [K.gap(0, 10), K.grow(K.label("Trade %d for" % int(SupplyRules.GIVE) if why == "" else why.trim_suffix("."), 15, T.TEXT if why == "" else T.MUTED))])
+	for g: Array in GOODS if why == "" else []:
+		if g[0] == give:
+			continue
+		var b := K.button("%d %s" % [int(SupplyRules.GET), g[1]], "", "", func(): ui.result(ui.sim.trade(0, give, g[0])))
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		line.add_child(b)
+	return line
 
 
 ## The island card on the map. The camera goes there.

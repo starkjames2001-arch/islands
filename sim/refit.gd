@@ -70,13 +70,13 @@ const MARK_SWAP := {"steel": 10.0, "men": 0.0, "time": 20.0} ## from one upgrade
 ## What the ship becomes with upgrades of one kind: half: with ROLE_HALF of them, text: with ROLE_AT. See role_part().
 const ROLES := {
 	"gun": {"name": "Gun ship", "half": "All weapons of the ship load 12% faster.", "text": "All weapons of the ship load 25% faster."},
-	"plane": {"name": "Plane ship", "half": "Attack planes hit 25% harder, and planes on the deck are ready 50% faster.", "text": "Attack planes hit 50% harder, and planes on the deck are ready in half the time."},
+	"plane": {"name": "Plane ship", "half": "Attack planes hit 25% harder, and all planes take 15% less damage.", "text": "Attack planes hit 50% harder, and all planes take 30% less damage."},
 	"yard": {"name": "Yard ship", "half": "The hangar builds two units at the same time, 20% more in total.", "text": "The hangar builds two units at the same time, 40% more in total. Each unit needs 1 Manpower less."},
 }
 const ROLE_HALF := 2 ## upgrades for half of the ability
 const ROLE_AT := 3 ## and for all of it
 const ROLE_GUNS := 1.25
-const ROLE_PLANES := 2.0
+const ROLE_SKIN := 0.7 ## damage that planes take
 const ROLE_HIT := 1.5
 const ROLE_YARD := 1.4 ## both units together
 const ROLE_MEN := 1.0 ## Manpower that a yard ship saves with each unit: only with the full role
@@ -685,7 +685,7 @@ static func _tired(crew: ShipCrew, parts: Array) -> bool:
 
 ## What the equipment does for the ship: Ent.ship. parts: [{item, mark, k: how well it works}]. load: speed that the weight leaves. now, part: the role.
 static func _does(parts: Array, load: float, now: String, part: float) -> Dictionary:
-	var out := {"engine": load, "radar": 1.0, "repair": 1.0, "guns": 1.0, "flak": 0.0, "gun": 0.0, "planes": 1.0, "hit": 1.0, "build": 1.0, "air": 0, "bay": BAY}
+	var out := {"engine": load, "radar": 1.0, "repair": 1.0, "guns": 1.0, "flak": 0.0, "gun": 0.0, "planes": 1.0, "hit": 1.0, "skin": 1.0, "build": 1.0, "air": 0, "bay": BAY}
 	var radar := 1.0
 	for one: Dictionary in parts:
 		var k: float = one.k
@@ -721,7 +721,7 @@ static func _does(parts: Array, load: float, now: String, part: float) -> Dictio
 	if now == "gun":
 		out.guns *= lerpf(1.0, ROLE_GUNS, part)
 	elif now == "plane":
-		out.planes *= lerpf(1.0, ROLE_PLANES, part)
+		out.skin = lerpf(1.0, ROLE_SKIN, part)
 		out.hit *= lerpf(1.0, ROLE_HIT, part)
 	return out
 

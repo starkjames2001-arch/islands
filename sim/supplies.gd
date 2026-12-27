@@ -18,6 +18,9 @@ const LEAST := 4.0 ## but not with less than this
 const AT_DOCK := 13.0
 const AT_SHIP := 46.0
 const AT_PORT := 34.0 ## several boats can unload at one port
+const GIVE := 20.0 ## a trade at the port: so much of one good
+const GET := 10.0 ## for so much of another
+const TRADE_TIME := 30.0 ## seconds until the next trade
 
 
 # ---------- the boats ----------
@@ -162,6 +165,35 @@ static func _load(s: Sim, u: Ent, one: Island) -> void:
 ## What a boat can carry from an island with this job: a stronghold keeps half of the goods.
 static func _room(job: String) -> float:
 	return Rules.UNITS.barge.cap * IsleRoles.GOODS[job]
+
+
+# ---------- trade ----------
+
+## "" or the reason why this side cannot trade this good at its port now.
+static func why_no_trade(s: Object, side: int, give: String) -> String:
+	var port := IsleRoles.port_of(s, side)
+	if port == null:
+		return "You need a Port. Give this job to one of your islands."
+	if s.siege(port, side):
+		return "Enemies are at your Port. Drive them away first."
+	if s.sides[side].trade_t > 0.0:
+		return "The next trade is possible in %d s." % ceili(s.sides[side].trade_t)
+	var gap: float = GIVE - s.sides[side].get(give)
+	return "%d %s short." % [ceili(gap), NAMES[give]] if gap > 0.0 else ""
+
+
+## The port gives half as much of another good. It helps when one good is too much and another one is missing.
+static func trade(s: Object, side: int, give: String, want: String) -> String:
+	if give == want or not give in NAMES or not want in NAMES:
+		return "There is no such trade."
+	var why := why_no_trade(s, side, give)
+	if why != "":
+		return why
+	var me: Object = s.sides[side]
+	me.set(give, me.get(give) - GIVE)
+	me.set(want, me.get(want) + GET)
+	me.trade_t = TRADE_TIME
+	return ""
 
 
 # ---------- for the Supplies list and the map ----------

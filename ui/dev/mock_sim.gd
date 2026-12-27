@@ -4,6 +4,7 @@ extends RefCounted
 
 class MockSide:
 	var steel := 41.0
+	var trade_t := 0.0
 	var men := 14.0
 	var fuel := 9.0
 	var carrier: Ent
@@ -266,6 +267,9 @@ func set_job(_side: int, i: Object, job: String) -> String:
 		i.job = job
 		i.job_t = IsleRoles.TIME
 	return why
+func trade(side: int, give: String, want: String) -> String:
+	calls.append(["trade", give, want])
+	return SupplyRules.trade(self, side, give, want)
 func siege(_i: Object, _side: int) -> bool: return false
 func train(maker: Ent, type: String) -> String:
 	calls.append(["train", type])

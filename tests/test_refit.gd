@@ -1100,7 +1100,7 @@ func test_refit_role_effects() -> void:
 	t.run(s, 1.0)
 	scout.air = 10.0
 	t.run(s, 1.0)
-	t.near(scout.air - 10.0, 8.0 * 1.6 * 2.0, 0.1, "a plane ship")
+	t.near(scout.air - 10.0, 8.0 * 1.6, 0.1, "a plane ship")
 	var foe: Ent = s.island("kettle").buildings[0]
 	for type: String in ["striker", "tank"]:
 		var u := s.add_unit(type, 0, 900.0, 700.0, 0.0)
@@ -1112,6 +1112,9 @@ func test_refit_role_effects() -> void:
 		Combat.hit(s, foe, 100.0, u.id)
 		t.near(with_it / (5000.0 - foe.hp), 1.25 * 1.5 if type == "striker" else 1.0, 0.001, "damage of a %s" % type)
 		RefitRules.refresh(s)
+	var scout_hp := scout.hp
+	Combat.hit(s, scout, 10.0, foe.id)
+	t.near(scout_hp - scout.hp, 7.0, 0.01, "planes of a plane ship take less damage")
 	# half a role
 	s = _wreck()
 	c = s.carrier(0)
@@ -1123,7 +1126,7 @@ func test_refit_role_effects() -> void:
 	c = s.carrier(0)
 	_put(s, "aft_port", "stores", "flight_store")
 	_put(s, "fore_star", "tanks", "plane_tanks")
-	t.near(c.ship.planes, 1.6 * 1.5, 0.001, "half a plane ship")
+	t.near(c.ship.skin, 0.85, 0.001, "half a plane ship: planes take less damage")
 	t.near(c.ship.hit, 1.25 * 1.25, 0.001, "half a plane ship: damage")
 	# yard
 	s = _wreck()

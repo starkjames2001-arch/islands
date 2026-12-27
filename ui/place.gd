@@ -693,6 +693,9 @@ static func changes(ui: Ui, id: String, item: String, hp := 100.0, off := false,
 		out.append(["striker", "Planes ready: %d%% → %d%%" % [roundi(a.ship.planes * 100.0), roundi(b.ship.planes * 100.0)], WORSE if b.ship.planes < a.ship.planes else T.GOOD, "planes"])
 	if a.ship.get("hit", 1.0) != b.ship.get("hit", 1.0):
 		out.append(["striker", "Attack planes hit: %d%% → %d%%" % [roundi(a.ship.get("hit", 1.0) * 100.0), roundi(b.ship.get("hit", 1.0) * 100.0)], WORSE if b.ship.get("hit", 1.0) < a.ship.get("hit", 1.0) else T.GOOD, "hit"])
+	var skin := [a.ship.get("skin", 1.0), b.ship.get("skin", 1.0)]
+	if skin[0] != skin[1]:
+		out.append(["striker", "Damage to planes: %d%% → %d%%" % [roundi(skin[0] * 100.0), roundi(skin[1] * 100.0)], WORSE if skin[1] > skin[0] else T.GOOD, "skin"])
 	if a.ship.build != b.ship.build:
 		out.append(["hangar", "Hangar builds: %d%% → %d%%" % [roundi(a.ship.build * 100.0), roundi(b.ship.build * 100.0)], WORSE if b.ship.build < a.ship.build else T.GOOD, "build"])
 	if a.ship.bay != b.ship.bay:

@@ -6,6 +6,8 @@ extends RefCounted
 const CARRIER_PLACES: Array[Vector2] = [Vector2(2270, 800), Vector2(2230, 560), Vector2(2290, 940)]
 
 const REST_POINTS: Array[Vector2] = [Vector2(150, 830), Vector2(180, 250), Vector2(220, 1420), Vector2(1080, 150), Vector2(1200, 1400), Vector2(1950, 150), Vector2(1900, 1450)]
+const TRADE_FOR := 12.0 ## less than this of a good is missing
+const TRADE_FROM := 70.0 ## more than this of a good is too much
 const JOB_PAUSE := 120.0 ## seconds between two changes of island jobs
 const HOLD_FROM := 4 ## with this many islands, the front island becomes a stronghold
 const PORT_FROM := 5 ## with this many, one island can become the port
@@ -70,6 +72,7 @@ func think() -> void:
 	var waits := _build_pumps(s, mine) # it only builds nothing else. The fight goes on
 	if not waits:
 		_give_jobs(s, mine)
+		_trade(s)
 	if not waits and not saves:
 		_build_bases(s, mine)
 		_build_units(s, c, mine)
@@ -246,6 +249,15 @@ func _give_jobs(s: Sim, mine: Array[Island]) -> void:
 			best = one
 	if best != null and s.set_job(side, best, "port") == "":
 		_next_job = s.t + JOB_PAUSE
+
+
+## At the port: what lies there without a use, for what is missing most.
+func _trade(s: Sim) -> void:
+	var goods: Array = SupplyRules.NAMES.keys()
+	var me := s.sides[side]
+	goods.sort_custom(func(a: String, b: String) -> bool: return me.get(a) < me.get(b))
+	if me.trade_t <= 0.0 and me.get(goods[0]) < TRADE_FOR and me.get(goods[2]) > TRADE_FROM:
+		s.trade(side, goods[2], goods[0])
 
 
 func _build_units(s: Sim, c: Ent, mine: Array[Island]) -> void:

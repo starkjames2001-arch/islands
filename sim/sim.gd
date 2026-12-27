@@ -582,6 +582,11 @@ func set_job(side: int, at: Island, job: String) -> String:
 	return IsleRoles.set_job(self, side, at, job)
 
 
+## The port of this side gives another good for one that is too much. Returns "" or the reason why not.
+func trade(side: int, give: String, want: String) -> String:
+	return SupplyRules.trade(self, side, give, want)
+
+
 ## The good place next to this point: [x, z, a, why not]. a: null = to the sea. reach: how many metres it may move.
 func fit_place(at: Island, type: String, x: float, z: float, a, reach: float) -> Array:
 	return SiteRules.near(at, type, x, z, a, reach)
@@ -685,6 +690,7 @@ func step() -> void:
 
 	Combat.step_shots(self)
 	for i in 2:
+		sides[i].trade_t = maxf(0.0, sides[i].trade_t - DT)
 		sides[i].steel += SupplyRules.ON_BOARD.steel / 60.0 * _trickle(i) * DT
 		sides[i].fuel += SupplyRules.ON_BOARD.fuel / 60.0 * _trickle(i) * DT
 		sides[i].men += SupplyRules.ON_BOARD.men / 60.0 * _trickle(i) * DT
