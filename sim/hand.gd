@@ -38,6 +38,7 @@ static func free_unit(s: Sim, u: Ent) -> void:
 		return
 	u.hand = null
 	if u.type != "carrier":
+		u.rud = 0.0
 		u.order = {"t": "idle"}
 		if u.flies and not u.deck: # it waits here for an order, until it needs fuel
 			u.order = {"t": "move", "x": u.x, "z": u.z}
@@ -50,6 +51,7 @@ static func free_unit(s: Sim, u: Ent) -> void:
 static func let_go(u: Ent) -> void:
 	u.hand = null
 	u.live = false
+	u.rud = 0.0
 	u.nudge = Vector2.ZERO
 
 
@@ -186,7 +188,8 @@ static func _frame_ground(s: Sim, u: Ent, dt: float) -> void:
 	var turn := 1.7
 	if not tank:
 		turn = 1.1 * clampf(absf(u.sp) / 6.0, 0.15, 1.0)
-	u.a += h.get("rudder", 0.0) * turn * dt * (-1.0 if u.sp < -0.5 else 1.0)
+	u.rud = h.get("rudder", 0.0) * turn * (-1.0 if u.sp < -0.5 else 1.0)
+	u.a += u.rud * dt
 	GroundRules.move(u, u.sp, dt)
 	_soft_push(u, dt)
 	GroundRules.push_out(s, u, dt / Sim.DT)

@@ -4,6 +4,7 @@ extends RefCounted
 
 const BIG := 9.0 ## a radius above this is a carrier: small things go around it
 const ESCORT := 24.0 ## a gunboat keeps this distance to the supply boat that it protects
+const BLIND := 20.0 ## seconds that a boat does not look again at a target behind a hill
 const BOAT_REACH := 45.0 ## gun towers further from the coast than this are not a target for boats
 
 
@@ -74,12 +75,13 @@ static func _fight(s: Sim, u: Ent) -> void:
 		u.stand_down()
 		return
 	if e == null and at != null:
-		e = _next_tower(u, at)
+		e = _next_tower(s, u, at)
 	u.aim = e.id if e != null else 0
 	var gap := u.dist_to(e) - e.r if e != null else 1e9
+	var hidden := gap <= d.range and not Combat.sees(s, u, e)
 	if e != null:
 		u.ta = Rules.turn_to(u.ta, u.bearing(e), 4.0 * Sim.DT)
-		if gap <= d.range and u.cd <= 0.0:
+		if gap <= d.range and u.cd <= 0.0 and not hidden:
 			Combat.fire(s, u, e)
 	else:
 		u.ta = Rules.turn_to(u.ta, u.a, 2.0 * Sim.DT)
@@ -95,9 +97,12 @@ static func _fight(s: Sim, u: Ent) -> void:
 		return
 	# nobody drives after a plane, except with an order
 	if e != null and (kind == "attack" or not e.flies and e.kind != "missile"):
-		if u.type == "soldiers" and gap <= d.range and InfantryRules.fight(s, u, e):
-			return
-		_chase(s, u, e, gap, _stand_off(u, e))
+		if hidden and Ent.lands(u.type): # nearer, until it is over the hill
+			_drive(s, u, e.x, e.z)
+		elif hidden:
+			_find_view(s, u, e)
+		elif not (u.type == "soldiers" and gap <= d.range and InfantryRules.fight(s, u, e)):
+			_chase(s, u, e, gap, _stand_off(u, e))
 		return
 	if kind == "move":
 		if u.path.is_empty():
@@ -155,6 +160,9 @@ static func _choose_target(s: Sim, u: Ent, kind: String) -> Ent:
 	var e := s.ent(u.aim) if u.aim != 0 else null
 	if e == null or e.side == u.side or s.shielded(e) or u.dist_to(e) - e.r > reach + 2.0 or s.rnd() < 0.05:
 		e = Combat.find_target(s, u, reach)
+	e = Combat.or_open(s, u, e, d.range)
+	if e != null and is_blind(s, u, e):
+		return null
 	# an idle unit does not go far from its post, but it answers fire
 	if e != null and kind == "idle" and e.dist_xz(u.home.x, u.home.y) - e.r > d.range + 36.0:
 		if u.dist_to(e) - e.r > d.range:
@@ -163,7 +171,7 @@ static func _choose_target(s: Sim, u: Ent, kind: String) -> Ent:
 
 
 ## The order "take": when no enemy is in reach, go to the next gun tower of the island.
-static func _next_tower(u: Ent, at: Island) -> Ent:
+static func _next_tower(s: Sim, u: Ent, at: Island) -> Ent:
 	if u.spec.hits & Ent.LAND == 0 or at.dist_to(u) > at.r + 130.0:
 		return null
 	var best: Ent = null
@@ -171,7 +179,7 @@ static func _next_tower(u: Ent, at: Island) -> Ent:
 	for b in at.buildings:
 		if b.side == u.side or b.type != "tower" and b.type != "flak":
 			continue
-		if u.type == "gunboat" and at.depth(b.x, b.z) > BOAT_REACH:
+		if u.type == "gunboat" and at.depth(b.x, b.z) > BOAT_REACH or is_blind(s, u, b):
 			continue
 		var gap := u.dist_to(b) + (0.0 if b.type == "tower" else 60.0)
 		if gap < near:
@@ -205,6 +213,46 @@ static func _chase(s: Sim, u: Ent, e: Ent, gap: float, want: float) -> void:
 	if follow(s, u) and u.order.t == "attack" and gap > u.spec.range + 1.0:
 		s.say(u.side, "", "A gunboat cannot reach its target from the water.", u)
 		u.stand_down()
+
+
+## A hill hides the target of a boat: it goes to the nearest water with a free line. Without one, it leaves this target alone for some time.
+static func _find_view(s: Sim, u: Ent, e: Ent) -> void:
+	if not u.path.is_empty() and u.repath >= s.t:
+		follow(s, u)
+		return
+	var to := view_place(s, u, e)
+	if to == Vector2.INF:
+		u.blind_id = e.id
+		u.blind_t = s.t + BLIND
+		u.clear_path()
+		if u.order.t == "attack":
+			s.say(u.side, "", "A %s cannot reach its target from the water." % u.base.low_name, u)
+			u.stand_down()
+		return
+	route(s, u, to.x, to.y)
+	u.repath = s.t + 4.0
+	follow(s, u)
+
+
+## The nearest water from which a ship can hit e over the hills, or Vector2.INF.
+static func view_place(s: Sim, u: Ent, e: Ent) -> Vector2:
+	var nav := s.nav_big if u.type == "carrier" else s.nav
+	var best := Vector2.INF
+	var near := INF
+	for far: float in [0.85, 0.5]:
+		for i in 12:
+			var p := Vector2(e.x, e.z) + Vector2.from_angle(i * TAU / 12.0) * (u.spec.range * far + e.r)
+			var way := u.dist_xz(p.x, p.y)
+			if way < near and way > u.r and nav.is_water(p.x, p.y) and Combat.is_open(s, u, e, p.x, p.y):
+				near = way
+				best = p
+		if best != Vector2.INF:
+			break
+	return best
+
+
+static func is_blind(s: Sim, u: Ent, e: Ent) -> bool:
+	return u.blind_id == e.id and s.t < u.blind_t
 
 
 # ---------- movement ----------

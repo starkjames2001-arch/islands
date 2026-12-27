@@ -211,6 +211,9 @@ const DECKS: Array[Dictionary] = [
 	{"y": 12.48, "alt": 12.5, "lane": -2.0, "start": -36.0, "end": 12.0, "lift": Vector2(-28, -6), "short": false, "touch": -40.0, "doors": [],
 		"spots": [Vector2(-20, -11.5), Vector2(-11, -11.5), Vector2(-2, -11.5), Vector2(7, -11.5), Vector2(-23, 8.2), Vector2(-33, 8.2)]},
 ]
+## Shots at a tank or boat that the player drives: a slow shell to the place where it will be. It can miss (Combat.fire_ahead).
+const AIMED_SHELL := 66.0 ## metres each second. Other shells: 160
+const AIMED_ROOM := 0.3 ## metres beside the hull that still count as a hit
 const CRUISE_ALT := 34.0
 const HAND_ALT_MIN := 12.0
 const HAND_ALT_MAX := 120.0

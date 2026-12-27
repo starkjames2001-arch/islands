@@ -68,6 +68,11 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 ### Shipbuilding
 `sides[0].refit: ShipRefit` (null for the enemy), `Sim.wrecks`. Rules: `sim/refit.gd`, `sim/salvage.gd`. All of it: `docs/REFIT.md`.
 
+### Shots
+`Combat.fire` books the damage for later, and it always arrives. At a tank or boat with `hand` it calls `fire_ahead`: the shot has a place (x, z), and `is_there` decides when it lands.
+Hills: `Combat.sees(s, gun, e)` (one look in a second, kept in the Ent), `is_open` (the same from any place, not kept), `or_open` (another target when a hill hides the first one).
+Everything on the ground that fires at a target asks `sees` first, and moves on when the answer is no (`GroundRules._fight`, `view_place`).
+
 ### What the war remembers
 `Sim.story` (large moments), `harm` (who hurt the ship in the last attack), `notes` (the step of the goals, written by the UI), `raid` (id of the gunboat of the first minute). All optional in a save. Code: `sim/war_log.gd`.
 
@@ -76,8 +81,8 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 A new sentence in `Leader` needs a row in `Rival.ORDERS` (a test finds it). `tests/radio.gd` measures the messages in wars that the computer plays: how many, how often they come true, how long before the first shot.
 
 ### Events
-Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
-flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
+Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit; hand: a shell by hand; aimed: at a unit that the player drives, with to and x, y, z. Both end with impact}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
+flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`; aimed: a shell at the unit that the player drives, id 0 = it missed), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
 crew_hurt {who, name, job, place}, crew_dead (the same), crew_saved {who, name, job, by: type of the unit}, hired {who, name, job}, fire {place, key}, fire_out {place, key, name}, repaired {side, key, name},
 found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, nature {kind, stage: warn start fall hit help end, island, x, z} (see `Nature`), gift {id, side}, say {text, at: null or {x, z}, kind: info good warn, radio (her orders, read by our radio) rival (she speaks)}.
 `Game` takes them out of `sim.events` each frame and gives each one to `world.event(e)`, `audio.event(e)` and `ui.event(e)`.

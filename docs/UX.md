@@ -41,12 +41,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 16. Messages (`ui/toasts.gd`) are never in the way. They have only the free part of the screen (`area()`), at each text size: no panel, button or station strip under them.
     A click goes through them, only "Show" takes it. A red one is not pushed out by a green or blue one: it waits until there is room. A new yellow one, often the answer to a click, comes first for 4 s.
     Equal news within 10 s joins ("3 tanks lost"). "The enemy took X" is larger and stays 14 s. When the station changes, its limit counts at once (Crew, Ship 1; Power 2; others 3).
-<<<<<<< HEAD
-17. The state of a thing is always its health in %, not its damage. Broken is "Broken".
-=======
     The enemy commander has a violet message with a radio and a name line ("Enemy radio", "Commander Korr"). It is never red, has no alarm, takes only a free place, and waits for one like a red message.
-16. The state of a thing is always its health in %, not its damage. Broken is "Broken".
->>>>>>> wip/rival
+17. The state of a thing is always its health in %, not its damage. Broken is "Broken".
 
 ## Stations
 | Key | Station | Mouse | What the player does |
@@ -109,6 +105,12 @@ Bottom: one row of cards for the units, in groups by type, also those on board. 
 - Tank and gunboat: W/S throttle, A/D turn the hull. The gun follows the mouse on its own. Camera behind, smooth.
 - Planes: the aircraft flies to where the mouse looks (also up and down). W/S = faster, slower. No rudder work.
 
+- **Shots at a tank or boat that the player drives can miss.** The gun aims at the place where the vehicle will be. The shell is slow (66 m/s), so turns and speed changes get out of its way.
+  An endless circle helps less near the enemy, because the gun guesses a part of the turn. Standing still or a straight way does not help. Near the enemy (20 m) nearly all shots hit.
+  A miss is a column of water or earth next to the vehicle, with its sound. Aircraft, the carrier, and all units with their crew are hit as before.
+- **Hills stop direct shots**, for both sides: tanks, boats, gun towers, trenches and deck guns. Bombs, cruise missiles, the far shells of the deck gun and all shots at or from aircraft go over them.
+  A tank whose target is behind a hill drives nearer until it sees it. A ship looks for water with a free line. When there is none, it says so and ends the order.
+- A hit and a kill by hand have their own sounds (metal, a plate that breaks). The deck gun kicks the view a little when the player fires it.
 - A hit on the driven vehicle: red edge, red arc on the side of the attacker, shake, sound. Hits on the carrier shake the view less when it is far away.
 - After a loss the view stays at the wreck and says what was lost and who did it. After 3.5 s it offers the nearest other vehicle (Tab) and the map.
   Nothing jumps alone.

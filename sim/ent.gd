@@ -30,7 +30,7 @@ var cd := 0.0 ## seconds until the gun is ready
 var sight := 0.0
 var v := 0.0 ## speed now, always positive
 var sp := 0.0 ## speed, negative = backwards
-var rud := 0.0 ## rudder of the carrier now, -1 to 1
+var rud := 0.0 ## rudder of the carrier now, -1 to 1. A tank or boat by hand: how fast it turns, radians each second
 
 # orders
 var order := {"t": "idle"} ## t: idle move go hold attack board patrol guard drop fetch. With x, z or target (an id)
@@ -143,6 +143,13 @@ var nudge := Vector2.ZERO ## push from other units that Sim.frame() still has to
 var scan_t := -1.0
 var scan_near := 0.0
 var scan_version := -1
+# hills between the gun and its target (Combat.sees, Combat.or_open)
+var sight_id := 0 ## the target of the last look
+var sight_t := -1.0 ## look again at this time
+var sight_ok := true
+var look_t := -1.0 ## when it may look for another target again
+var blind_id := 0 ## gunboat: no water with a free line to this target, until blind_t
+var blind_t := -1.0
 
 var auto := false ## an attack plane that protects the ship alone
 var by_hand := false ## the player started this take-off

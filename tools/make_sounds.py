@@ -339,6 +339,16 @@ def switch():
     t = T(0.13, H); return modes(t, [2650, 4200, 900], [0.005, 0.003, 0.014], [.5, .3, .5]) + nb(t, 0.002, 2000, 12000, 0.5, 0.0002, sr=H) + 0.7 * modes(t, [1900, 3300, 700], [0.006, 0.004, 0.012], [.5, .3, .4], 0.028)
 
 
+# ---------- hits by the hand of the player, and shells that miss him ----------
+def hit_mark():
+    t = T(0.24, H); return 0.8 * sweep(t, 420, 150, 0.015) * dec(t, 0.03) + modes(t, [1180, 1870, 2930, 4350], [0.05, 0.035, 0.02, 0.01], [.55, .4, .25, .15]) + nb(t, 0.003, 1200, 9000, 0.5, 0.0003, sr=H)  # a shell on a steel plate
+def kill_mark():
+    t = T(0.95, H); x = 1.3 * sweep(t, 210, 48, 0.05) * dec(t, 0.2) + nb(t, 0.09, 150, 1800, 0.7, sr=H) + modes(t, [470, 760, 1240, 1910], [0.2, 0.15, 0.09, 0.05], [.4, .35, .25, .15], 0.05)
+    return sat(x, 1.3) + crackle(t, 120, 0.25, 700, 6000, 0.3, H)  # the plate breaks, and pieces fall
+def dirt():
+    t = T(1.0); return sat(1.2 * sweep(t, 130, 44, 0.04) * dec(t, 0.11, 0.002) + nb(t, 0.05, 200, 1800, 0.7) + nb(t, 0.2, 90, 700, 0.5, 0.006), 1.4) + crackle(t, 500, 0.22, 500, 4000, 0.35)  # earth goes up and falls
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for i in range(3): save(f"gun_big_{i + 1}", gun_big(i - 1))
@@ -359,6 +369,7 @@ def main():
     save("ui_ready", ui_tone([(0, 523, .8), (0.11, 784, 1)], 0.6), 0.5, H); save("ui_good", ui_tone([(0, 440, .7), (.11, 554, .75), (.22, 659, .85), (.33, 880, 1)], 1.2, .3, .24), 0.55, H)
     save("ui_bad", ui_tone([(0, 392, 1), (.15, 330, .9), (.3, 247, 1)], 0.95, .55, .17), 0.55, H); save("ui_radio", radio(), 0.45, H); save("ui_notch", notch(), 0.6, H); save("ui_switch", switch(), 0.5, H)
     for i in range(3): save(f"rifles_{i + 1}", rifles(i - 1), 0.7)  # last, so that the others stay the same
+    save("hit", hit_mark(), 0.6, H); save("kill", kill_mark(), 0.75, H); save("dirt", dirt(), 0.8)  # new sounds last: the noise of the others stays the same
     report()
 
 

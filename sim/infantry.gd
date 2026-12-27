@@ -90,7 +90,7 @@ static func fight(s: Sim, u: Ent, e: Ent) -> bool:
 		return false
 	if s.t >= u.den_t:
 		u.den_t = s.t + LOOK
-		u.den = _best_cover(at, u, e)
+		u.den = _best_cover(s, at, u, e)
 	u.clear_path()
 	if u.den == Vector2.INF or u.dist_xz(u.den.x, u.den.y) < 1.5:
 		return true
@@ -98,8 +98,8 @@ static func fight(s: Sim, u: Ent, e: Ent) -> bool:
 	return true
 
 
-## The nearest trench or thing to hide behind, from where the weapon still reaches the enemy.
-static func _best_cover(at: Island, u: Ent, e: Ent) -> Vector2:
+## The nearest trench or thing to hide behind, from where the weapon still reaches the enemy and no hill is in the way.
+static func _best_cover(s: Sim, at: Island, u: Ent, e: Ent) -> Vector2:
 	var best := Vector2.INF
 	var score := SEEK
 	for b in at.buildings:
@@ -108,7 +108,7 @@ static func _best_cover(at: Island, u: Ent, e: Ent) -> Vector2:
 		var along := clampf((u.z - b.z) * cos(b.a) - (u.x - b.x) * sin(b.a), -SiteRules.LONG + 3.0, SiteRules.LONG - 3.0)
 		var p := Vector2(b.x - sin(b.a) * along, b.z + cos(b.a) * along)
 		var far := u.dist_xz(p.x, p.y) - 6.0 # a trench is better than a rock
-		if far < score and _reaches(u, e, p):
+		if far < score and _reaches(u, e, p) and Combat.is_open(s, u, e, p.x, p.y):
 			score = far
 			best = p
 	for thing in _things(at):
@@ -118,7 +118,7 @@ static func _best_cover(at: Island, u: Ent, e: Ent) -> Vector2:
 		for turn: float in BEHIND:
 			var p := Vector2(thing.x, thing.y) + Vector2.from_angle(away + turn) * (thing.z + u.r + 1.0)
 			var far := u.dist_xz(p.x, p.y)
-			if far < score and _reaches(u, e, p) and at.depth(p.x, p.y) > 2.0 and _free(at, p, thing):
+			if far < score and _reaches(u, e, p) and at.depth(p.x, p.y) > 2.0 and _free(at, p, thing) and Combat.is_open(s, u, e, p.x, p.y):
 				score = far
 				best = p
 	return best

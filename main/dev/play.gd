@@ -453,6 +453,15 @@ func _feel() -> void:
 	want(n == few, "%d taps of the deck gun: %d shells" % [few, n])
 	n = await _clicks(c, 2, few)
 	want(n == few, "%d clicks of 33 ms: %d shells" % [few, n])
+	g.world.shake = 0.0
+	c.cd = 0.0
+	var kick := 0.0
+	button(MOUSE_BUTTON_LEFT, true)
+	for i in 20:
+		await frames(1)
+		kick = maxf(kick, g.world.shake)
+	button(MOUSE_BUTTON_LEFT, false)
+	want(kick > 0.1, "the deck gun kicks: %.2f" % kick)
 	await _zoom("weapons")
 	await shot("feel_weapons")
 	await tap(KEY_V)
@@ -510,6 +519,21 @@ func _feel() -> void:
 	await frames(2)
 	want(hud.struck_t < 0.2 and hud.struck.size() == 1 and absf(hud.struck[0][0] - PI / 2) < 0.1 and g.world.shake > 0.3, "a hit: red arc to the right, shake %.2f" % g.world.shake)
 	await shot("feel_struck")
+	# a shell that misses: it falls into the water beside the tank, and the hull is the same
+	await war(1)
+	foe.order = {"t": "hold"}
+	foe.cd = 999.0
+	s.shots.clear()
+	var hull := u.hp
+	var ends := []
+	for i in 6:
+		Combat.fire_ahead(s, foe, u, 10.0)
+		s.shots[-1].x += cos(g.yaw) * (9.0 + i) - sin(g.yaw) * (i * 4.0 - 10.0)
+		s.shots[-1].z += sin(g.yaw) * (9.0 + i) + cos(g.yaw) * (i * 4.0 - 10.0)
+		ends.append(s.shots[-1])
+	await war(s.shots[-1].at - s.t + 0.25)
+	want(u.hp == hull and not s.shots.has(ends[0]) and (g.audio._last.has("splash") or g.audio._last.has("dirt")), "shells beside the tank: seen, heard, no damage")
+	await shot("feel_missed")
 	g.world.shake = 0.0
 	Combat.hit(s, c, 10.0, foe.id)
 	Combat.hit(s, u, 1000.0, foe.id)
