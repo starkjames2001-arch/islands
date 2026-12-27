@@ -97,7 +97,7 @@ static func _fight(s: Sim, u: Ent) -> void:
 		return
 	# nobody drives after a plane, except with an order
 	if e != null and (kind == "attack" or not e.flies and e.kind != "missile"):
-		if hidden and Ent.lands(u.type): # nearer, until it is over the hill
+		if hidden and u.lands(): # nearer, until it is over the hill
 			_drive(s, u, e.x, e.z)
 		elif hidden:
 			_find_view(s, u, e)

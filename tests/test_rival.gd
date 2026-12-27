@@ -188,11 +188,11 @@ func test_rival_changes_nothing() -> void:
 	var b := Sim.new("hard", 21, true)
 	Rival.all_ears = true
 	var said := 0
-	for i in 3000:
+	for i in 3400:
 		a.step()
 		said += _said(a).size()
 	Rival.all_ears = false
-	for i in 3000:
+	for i in 3400:
 		b.rival = {"last": INF, "did": {}, "wait": [], "hunt": []} # she never finds a time to speak
 		b.step()
 		b.events.clear()

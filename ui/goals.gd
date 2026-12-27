@@ -225,7 +225,7 @@ func _tell(s: Dictionary, u: Ui) -> String:
 			isle = gone[-1]
 			more = ". You hold %d of 6 islands" % _held(u)
 	if isle == "" or s.id == "sail" or foe != null:
-		return words(s, u) + more
+		return _words(s, u) + more
 	var at: Object = u.sim.island(isle)
 	if at.owner != 0:
 		var way := _tanks(u).filter(func(one: Ent) -> bool: return _goes_to(u, one, isle))

@@ -181,7 +181,8 @@ static func event(s: Sim, e: Dictionary) -> void:
 			elif e.side == 1 and e.old == 0:
 				_moment(s, "takes", e.island)
 		"flee":
-			_moment(s, "flee")
+			if e.get("who", 1) == 1:
+				_moment(s, "flee")
 
 
 ## Each moment comes one time in a war.
@@ -309,7 +310,7 @@ static func _matters(s: Sim, q: Dictionary) -> bool:
 ## Does the player want this island? A tank or a boat of his is there, or has an order to go there.
 static func _wants(s: Sim, at: Island) -> bool:
 	for u: Ent in s.own_units[0]:
-		if u.deck or u.type != "tank" and u.type != "gunboat":
+		if u.deck or not u.lands() and u.type != "gunboat":
 			continue
 		if at.dist_to(u) < at.r + 60.0 or u.order.get("island", "") == at.id:
 			return true
