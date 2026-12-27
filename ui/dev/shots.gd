@@ -340,6 +340,9 @@ func _marks(s: Sim) -> void:
 	# no upgrade yet: two cards. Then the keys are on the first one
 	ui.ship.open("star_room")
 	await shot("ship_mark_choice")
+	ui.ship.open("engine")
+	await shot("ship_mark_engine")
+	ui.ship.open("star_room")
 	ui.ship.key(KEY_ENTER)
 	await shot("ship_mark_keys")
 	ui.ship.place_ui.leave_list()
@@ -352,10 +355,19 @@ func _marks(s: Sim) -> void:
 	RefitRules.refresh(s)
 	ui.ship.open("bow_gun")
 	await shot("ship_mark_two")
+	ui.ship.roles.open()
+	await shot("ship_roles")
+	ui.ship.roles.hide()
 	# in work: a hidden lamp
 	RefitRules.order(s, "bow_gun", "mark", "twin_gun")
 	r.queue[0].done = 0.4
 	await shot("ship_mark_work")
+	r.slots.fore_port.hp = 30.0
+	r.mend = "fore_port"
+	ui.refresh()
+	await shot("ship_mark_mend")
+	r.slots.fore_port.hp = 100.0
+	r.mend = ""
 	r.queue.clear()
 	r.slots.bow_gun.mark = "twin_gun"
 	s.events.clear()
@@ -366,6 +378,10 @@ func _marks(s: Sim) -> void:
 	ui.ship.open("star_room")
 	await shot("ship_mark_role")
 	ui.toasts.reset()
+	ui.ship.open("bow_mount")
+	await shot("ship_mark_mast")
+	ui.ship.open("fore_port") # the longest cards
+	await shot("ship_mark_long")
 	# four of four: another thing cannot have one
 	r.slots.fore_port.mark = "assembly"
 	RefitRules.refresh(s)

@@ -11,6 +11,8 @@ const SKILL := [["New", AMBER], ["Trained", T.MUTED], ["Skilled", T.TEAL], ["Exp
 ## what the people do who run no equipment: "3 free to repair and build"
 const FREE := {"engineer": "free to repair and build", "gunner": "more help to load the guns", "deck": "free to load the planes", "pilot": "free to fly planes", "soldier": "free for robot tanks and to help"}
 const NONE := {"engineer": "Nobody is free to repair and build", "gunner": "Nobody is free to help", "deck": "Nobody is free to load the planes", "pilot": "Nobody is free to fly", "soldier": "Nobody is free"}
+## how fast each group does its work: a key of Ent.hands, the words in the group, the short words
+const SPEED := {"engineer": ["repair", "Repair speed", "repair"], "gunner": ["guns", "Guns load at", "guns"], "deck": ["deck", "Deck speed", "planes ready"]}
 const ICON := {"engineer": "repair", "gunner": "weapons", "deck": "load", "pilot": "striker", "soldier": "robots"}
 const WIDE := 262.0 ## one group
 const NOUN := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair": "repair system"}
@@ -75,7 +77,7 @@ func _ready() -> void:
 
 
 func _draw() -> void: # the console behind has large words: only a glow of it remains
-	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.94))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, T.COVER))
 
 
 func place() -> void:
@@ -126,6 +128,28 @@ func _order(what: String) -> Control:
 
 func _give(what: String, value: String) -> void:
 	ui.result(ui.sim.crew_order(what, value), "click")
+
+
+## "Repair 90% → 72%, guns 80% → 100%": when this person has learned the other job. "" = no change.
+## The rules calculate with the person as they will be, then all is as before.
+func speeds(p: Person, job: String) -> String:
+	var was := RefitRules.after(ui.sim).hands as Dictionary
+	var old := [p.job, p.skill, p.task]
+	p.job = job
+	p.skill = 0.0
+	p.task = "watch"
+	var then := RefitRules.after(ui.sim).hands as Dictionary
+	p.job = old[0]
+	p.skill = old[1]
+	p.task = old[2]
+	var out: PackedStringArray = []
+	for one: Array in SPEED.values():
+		var a := roundi(was[one[0]] * 100.0)
+		var b := roundi(then[one[0]] * 100.0)
+		if a != b:
+			out.append("%s %d%% → %d%%" % [one[2], a, b])
+	var words := ", ".join(out)
+	return words.substr(0, 1).to_upper() + words.substr(1)
 
 
 func hire(job: String) -> void:
@@ -228,6 +252,8 @@ func _show_needs() -> void:
 			words = "Posts %d of %d: too few people" % [q.filled, q.need]
 		elif q.need > 0:
 			words = "Posts %d of %d. " % [q.filled, q.need] + words
+		if SPEED.has(job) and not all.is_empty():
+			words += ". %s %d%%" % [SPEED[job][1], roundi(ui.carrier().hands.get(SPEED[job][0], 1.0) * 100.0)]
 		K.put(l, words)
 		K.tint(l, T.DANGER if few else AMBER if q.free == 0 and job != "gunner" else T.MUTED)
 		var f := l.get_theme_font("font")
@@ -558,7 +584,7 @@ class Learn:
 		for job: String in GROUP:
 			if job != p.job:
 				why[job] = CrewRules.can_change(own.ui.sim, who, job) if not all.is_empty() else "This is not possible."
-		var key := str([p.id, p.job, CrewRules.expert(p), own.post_words(p), all, why])
+		var key := str([p.id, p.job, CrewRules.expert(p), own.post_words(p), all, why, own.ui.carrier().hands])
 		if key != _key:
 			_key = key
 			_fill(p, all, why)
@@ -594,7 +620,9 @@ class Learn:
 			var reason := K.wrap(why[q], 16, AMBER)
 			reason.visible = why[q] != "" and not one
 			var i := cards.size()
-			var col2 := K.col(0, [K.row(8, [K.grow(K.label(name, 17, T.TEXT if why[q] == "" else T.MUTED, "medium")), K.label(words, 16, T.DANGER if few else T.MUTED)]), reason])
+			var speed := K.wrap(own.speeds(p, q) if not all.is_empty() else "", 16, T.TEXT if why[q] == "" else T.MUTED)
+			speed.visible = speed.text != ""
+			var col2 := K.col(0, [K.row(8, [K.grow(K.label(name, 17, T.TEXT if why[q] == "" else T.MUTED, "medium")), K.label(words, 16, T.DANGER if few else T.MUTED)]), speed, reason])
 			col2.alignment = BoxContainer.ALIGNMENT_CENTER
 			var c := UiCard.make(K.row(10, [K.icon(ICON[q], 20, T.TEXT if why[q] == "" else T.FAINT), K.grow(col2)]), pick.bind(i), Vector2(12, 5))
 			c.off = why[q] != ""

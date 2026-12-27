@@ -4,6 +4,7 @@ extends "res://ui/dev/shots.gd"
 
 var got := {"pan": Vector2.ZERO, "zoom": 1.0, "look": 0, "station": "", "speed": -1, "drive": null, "level": "", "sounds": []}
 var bad := 0
+const T_ROW := 30.0 ## the name of a card
 const KEYS_OF := ["engine", "repair", "radar", "guns"]
 
 
@@ -494,6 +495,31 @@ func _upgrades() -> void:
 	await tick()
 	check("the message about the role", ui.toasts.said.keys().any(func(w: String) -> bool: return "gun ship now" in w))
 	check("the badge: " + ui.ship.role.text, ui.ship.role.text.begins_with("GUN SHIP"))
+	check("Remove says what is lost: " + place.rows[-1].back(ui), "Twin barrel" in place.rows[-1].back(ui) and "not a gun ship" in place.rows[-1].back(ui))
+	check("the cost of the work: " + UiPlace.during(ui, "engine"), "speed" in UiPlace.during(ui, "engine") and "(about " in UiPlace.during(ui, "engine"))
+	r.slots.roof_mount.on = false
+	check("a thing that is off costs nothing", UiPlace.during(ui, "roof_mount") == "")
+	r.slots.roof_mount.on = true
+	await click(centre(ui.ship.badge))
+	check("a click on the badge opens the roles", ui.ship.roles.visible)
+	await click(centre(ui.ship.badge))
+	check("a second click closes them", not ui.ship.roles.visible)
+	await click(centre(ui.ship.badge))
+	check("Esc closes them too", ui.back() and not ui.ship.roles.visible and ui.mode == "ship")
+	r.slots.star_room.mark = ""
+	s.sides[0].men = 50.0
+	RefitRules.order(s, "star_room", "mark", "dock_shop")
+	r.slots.fore_port.hp = 30.0
+	r.mend = "fore_port"
+	ui.ship.open("star_room")
+	await tick()
+	var said := place.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check("they repair another thing first: %s" % [said], "They repair the vehicle store first" in said and "It works until they come." in said)
+	r.queue.clear()
+	r.mend = ""
+	r.slots.fore_port.hp = 100.0
+	r.slots.star_room.mark = "shell_shop"
+	RefitRules.refresh(s)
 	r.slots.fore_port.mark = "assembly"
 	ui.ship.open("bow_mount")
 	await tick()
@@ -512,8 +538,14 @@ func _upgrades() -> void:
 	check("Esc closes it", ui.back() and ui.crew.learn.who == 0 and ui.mode == "crew")
 	await click(centre(row))
 	s.sides[0].men = 5.0
+	var old: Person = s.sides[0].crew.people.filter(func(q: Person) -> bool: return q.id == who)[0]
+	var was := [old.job, old.skill, old.task]
+	var told: String = ui.crew.speeds(old, "gunner")
+	var told_repair := int(told.get_slice("→ ", 1)) if told.begins_with("Repair") else roundi(s.carrier(0).hands.repair * 100.0)
+	check("the preview changes nothing", was == [old.job, old.skill, old.task])
 	await click(centre(ui.crew.learn.cards[0][1]))
 	var p: Person = s.sides[0].crew.people.filter(func(q: Person) -> bool: return q.id == who)[0]
+	check("the preview of the job was right: %s, %s" % [told, s.carrier(0).hands], told == "" or roundi(s.carrier(0).hands.repair * 100.0) == told_repair)
 	check("one click teaches the job", p.job == "gunner" and s.sides[0].men == 4.0 and ui.crew.learn.who == 0)
 	ui.crew.key(KEY_S)
 	ui.crew.key(KEY_S)
@@ -522,7 +554,63 @@ func _upgrades() -> void:
 	ui.crew.key(KEY_S)
 	ui.crew.key(KEY_ENTER)
 	check("and choose the job", s.sides[0].men == 3.0 and ui.crew.learn.who == 0)
+	for text: int in [90, 100, 110, 120, 130, 140]:
+		await _upgrades_fit(text)
+	get_window().size = Vector2i(1440, 810)
+	UiTheme.k = 1.0
+	ui._build()
 	ui.setup(sim)
+	await tick()
+
+
+## At 1280x720: the roles and another job are on the screen, and all choices of a place can be seen.
+func _upgrades_fit(text: int) -> void:
+	get_window().size = Vector2i(1280, 720)
+	UiTheme.k = text / 100.0
+	ui._build()
+	var s := war()
+	var r: ShipRefit = s.sides[0].refit
+	full(s)
+	for id: String in r.slots:
+		r.slots[id].hp = 100.0
+		r.slots[id].on = true
+	for key_: String in ["repair", "radar"]: # power for all equipment
+		s.carrier(0).sys[key_].power = 1
+	r.slots.star_room.mark = "shell_shop"
+	r.slots.engine.mark = "race_engine"
+	r.slots.bow_gun.mark = "twin_gun"
+	RefitRules.refresh(s)
+	ui.mode = "ship"
+	await tick()
+	var place: UiPlace = ui.ship.place_ui
+	for id: String in ["star_room", "engine", "bow_gun", "bow_mount", "fore_port"]:
+		ui.ship.open(id)
+		await tick()
+		var list := place._scroll()
+		var view_ := list.get_global_rect()
+		var second: Control = place.rows[0].card if place.have and place.have.card.get_index() < place.rows[0].card.get_index() else place.rows[1].card if not place.have else place.have.card
+		if text <= 100 or id in ["star_room", "engine", "bow_gun"]:
+			check("%d %s: the second upgrade begins on the screen %d %d" % [text, id, second.get_global_rect().position.y, view_.end.y], second.get_global_rect().position.y + T_ROW < view_.end.y)
+		if text <= 100 and id != "fore_port":
+			check("%d %s: both upgrades fit without scrolling, %d of %d" % [text, id, second.get_global_rect().end.y, view_.end.y], view_.grow(1.0).encloses(second.get_global_rect()))
+		for i in place.rows.size():
+			place.step(1)
+		await tick()
+		check("%d %s: the keys bring the last choice on the screen" % [text, id], view_.grow(1.0).encloses(place.rows[-1].card.get_global_rect()))
+		place.leave_list()
+	await click(centre(ui.ship.badge))
+	await tick()
+	var box: Rect2 = ui.ship.roles.box.get_global_rect()
+	check("%d: the roles are on the screen and not over the strip %s" % [text, box], ui.root.get_rect().encloses(box) and not box.intersects(ui.strip.panel.get_global_rect()))
+	ui.mode = "crew"
+	await tick()
+	check("%d: another station closes the roles" % text, not ui.ship.roles.visible)
+	for job: String in ["engineer", "gunner", "soldier"]:
+		ui.crew.learn.open(ui.crew.groups[job].rows[0].who, ui.crew.groups[job].rows[0])
+		await tick()
+		box = ui.crew.learn.box.get_global_rect()
+		check("%d: another job for the %s is on the screen %s" % [text, job, box], ui.root.get_rect().encloses(box) and not box.intersects(ui.strip.panel.get_global_rect()))
+		ui.crew.learn.close()
 
 
 ## People in the water: the mark on the map at each text size, its button and the right click.

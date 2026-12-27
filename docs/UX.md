@@ -58,14 +58,19 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 
 ## Upgrades and roles (`ui/ship.gd`, `ui/place.gd`)
 - **Badge** over the ship, always there: four lamps (filled = the upgrade works, only a frame = it comes, grey = free) and one sentence: "No role yet: 3 upgrades of one colour", "2 of 3 for Gun ship", "GUN SHIP. All weapons ...". An upgraded place has the colour at its left edge and its sign, and its thing has the name of the upgrade.
-- **Panel of a place:** a thing that can be upgraded shows two cards: name, role with "2 of 3", what is better (green), what is worse (red), the price, and what changes on this ship (`UiPlace.changes` with `RefitRules.after`). The one that is there says "Chosen" and is no choice for the keys. "Switch off" and "Remove" are small there; what they change is in the totals and the tooltip. The list of problems is one line.
+  A click on it opens "The three roles" (`UiShip.Roles`): why 3 of 4 matters, what each role gives, and the upgrades that count, each with the thing that it needs. Esc or any click closes it.
+- **Panel of a place:** a thing that can be upgraded shows two cards: name, role with "2 of 3" and always what 3 of them give, what is better (green), what is worse (red), the price, and what changes on this ship (`UiPlace.changes` with `RefitRules.after`). The one that is there says "Chosen" and is no choice for the keys. "Switch off" and "Remove" are small there; what they change is in the totals and the tooltip. The list of problems is one line. What the thing is and takes is in the tooltip of its name.
+- **The cost of the work** stands over the cards: "During the work (about 50 s): speed 34 → 9 kn" (`UiPlace.during`). The time counts the way of the engineers (`work_time`). No line when nothing gets worse. What is short is there too, one time for both cards.
+- **Remove** says before the click which upgrade is lost, and the role if it ends (`UiPlace.loses`).
+- **Something else is repaired first** (`mend`): the panel says "They repair the vehicle store first", and the thing still works.
+- **Large text:** the panel scrolls, and "More below" stands at its edge (`UiPlace.More`). At text 90 and 100 both cards fit.
 - **All 4 used:** the panel says it and shows the four. A click opens the place, there the change costs less.
 - **Planning:** a choice of equipment says "Can be upgraded: Gun or Yard".
 - `UiPlace.plan()` = the upgrades with those in the queue, `UiPlace.Lamp` = one lamp.
 
 ## Posts (`ui/crew.gd`)
-- Each group says how many posts are filled and who is free, in words for its job: "Posts 3 of 4. 1 free to repair and build". People with a post come first: "Runs the workshop". A star = an expert, who fills two posts.
-- A click on a person, or the arrows and Enter: "Learn another job" with the price, what is lost, and the reason when it is not possible. Esc closes it.
+- Each group says how many posts are filled and who is free, in words for its job: "Posts 3 of 4. 1 free to repair and build". After that what the people give: "Repair speed 86%" (`Ent.hands`, only the people, without power and workshop). People with a post come first: "Runs the workshop". A star = an expert, who fills two posts.
+- A click on a person, or the arrows and Enter: "Learn another job" with the price, what is lost, what it does to the ship ("Repair 86% → 98%", `UiCrew.speeds`), and the reason when it is not possible. Esc closes it.
 - Messages on Crew and Ship are low and wide, so that they cover no button. On Ship the reason of the goal goes away for as long as there is a message.
 
 ## The start and the goals

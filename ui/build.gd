@@ -30,7 +30,7 @@ func _ready() -> void:
 	place_ui.numbers = true
 	scroll = K.scroll(place_ui)
 	bye = K.label("", 16, T.FAINT)
-	panel.add_child(K.col(10, [scroll, bye]))
+	panel.add_child(K.col(10, [UiPlace.More.over(scroll), bye]))
 	place()
 
 

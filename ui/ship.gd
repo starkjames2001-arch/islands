@@ -19,8 +19,10 @@ var cut: Cut
 var place_ui: UiPlace
 var totals := {} ## key -> [Label, UiBar or null, Label with the words under it]
 var lamps: Array[UiPlace.Lamp] = [] ## one for each upgrade that the ship can carry
+var badge: UiCard
 var role: Label ## what the ship is, or how far it is
 var used: Label
+var roles: Roles ## what the roles do. A click on the badge opens it
 var wrong: VBoxContainer ## the worst problems of the ship. A click opens the place or the station that helps
 var _wrong := "-"
 var chips: HBoxContainer
@@ -59,14 +61,20 @@ func _ready() -> void:
 	place_ui.ui = ui
 	place_ui.looked.connect(_sums)
 	wrong = K.col(6)
-	right.add_child(K.scroll(K.col(12, [wrong, place_ui])))
+	right.add_child(UiPlace.More.over(K.scroll(K.col(6, [wrong, place_ui]))))
 	chips = K.row(6)
 	wait.add_child(chips)
+	roles = Roles.new()
+	roles.own = self
+	add_child(roles)
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			roles.hide())
 	place()
 
 
 func _draw() -> void: # the console behind has large words: only a glow of it remains
-	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.94))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, T.COVER))
 
 
 func place() -> void:
@@ -85,7 +93,7 @@ func place() -> void:
 	wait.offset_top = -T.EDGE - ui.strip.height()
 
 
-## Four lamps for the upgrades, and the role that they make
+## Four lamps for the upgrades, and the role that they make. A click says what the roles do.
 func _badge() -> Control:
 	var h := K.row(6)
 	for i in RefitRules.MARKS_MAX:
@@ -98,7 +106,12 @@ func _badge() -> Control:
 	h.add_child(K.gap(0, 4))
 	h.add_child(role)
 	h.add_child(used)
-	return h
+	h.add_child(K.label("Roles", 17, T.TEAL, "bold"))
+	badge = UiCard.make(h, func() -> void:
+		ui.sound.emit("click")
+		roles.open(), Vector2(8, 3))
+	badge.tooltip_text = "Upgrades that the ship has. Click: what the three roles do"
+	return badge
 
 
 func _role() -> void:
@@ -113,7 +126,7 @@ func _role() -> void:
 				lamps[i].put(want, "on" if there else "work")
 				lamps[i].tooltip_text = "%s: %s%s" % [UiPlace.title(id), d.name, "" if there else ", in work"]
 				i += 1
-	K.put(used, "%d of %d upgrades" % [i, lamps.size()])
+	K.put(used, "%d of %d" % [i, lamps.size()])
 	for q in range(i, lamps.size()):
 		lamps[q].put("", "free")
 		lamps[q].tooltip_text = "Free: one more upgrade"
@@ -165,6 +178,7 @@ func refresh() -> void:
 	for id: String in cards:
 		cards[id].refresh()
 	_role()
+	roles.refresh()
 	_problems()
 	_sums()
 	_wait()
@@ -343,6 +357,9 @@ func _chip(j: Dictionary, i: int) -> Control:
 ## Arrows and WASD go from place to place. Enter goes into the list, and there it orders.
 func key(k: Key) -> bool:
 	var act := Keys.action(k)
+	if roles.visible and (k in [KEY_ENTER, KEY_KP_ENTER] or act in ["forward", "back", "left", "right"]):
+		roles.hide()
+		return true
 	if k in [KEY_ENTER, KEY_KP_ENTER]:
 		if place_ui.focus < 0:
 			place_ui.step(1)
@@ -371,12 +388,89 @@ func key(k: Key) -> bool:
 	return true
 
 
-## Esc: first out of the list.
+## Esc: first out of the roles, then out of the list.
 func back() -> bool:
+	if roles.visible:
+		roles.hide()
+		return true
 	if place_ui.focus < 0:
 		return false
 	place_ui.leave_list()
 	return true
+
+
+## The three roles: what each one gives, and the upgrades that count for it. Under the badge, a click anywhere closes it.
+class Roles:
+	extends Control
+	var own: UiShip
+	var box: PanelContainer
+	var _key := ""
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		hide()
+		box = PanelContainer.new()
+		box.mouse_filter = MOUSE_FILTER_IGNORE
+		box.add_theme_stylebox_override("panel", T.box(T.BG, T.FAINT, 1, Vector2(16, 10)))
+		add_child(box)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(T.BG, 0.55))
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			own.ui.sound.emit("click")
+			hide()
+
+	func open() -> void:
+		_key = ""
+		show()
+		refresh()
+
+	func refresh() -> void:
+		var there := UiPlace.plan(own.ui.refit()).values()
+		if not visible or str(there) == _key:
+			return
+		_key = str(there)
+		K.clear(box)
+		var most := RefitRules.ROLE_AT
+		var x := K.icon("close", 14, T.MUTED)
+		var col := K.col(8, [K.row(8, [K.grow(K.label("The three roles", 20, T.TEXT, "title")), x]),
+			K.wrap("The ship carries only %d upgrades, and a role needs %d of one colour. So it can have only one role: choose early." % [RefitRules.MARKS_MAX, most], 16, T.TEXT)])
+		for role: String in RefitRules.ROLES:
+			var c: Color = UiPlace.ROLE_COLOR[role]
+			var d: Dictionary = RefitRules.ROLES[role]
+			var all := HFlowContainer.new()
+			all.mouse_filter = MOUSE_FILTER_IGNORE
+			all.add_theme_constant_override("h_separation", 14)
+			all.add_theme_constant_override("v_separation", 0)
+			var n := 0
+			for b: String in RefitRules.MARKS:
+				if RefitRules.MARKS[b].role != role:
+					continue
+				var has := b in there
+				n += there.count(b)
+				var l := K.label("%s (%s)" % [RefitRules.MARKS[b].name, RefitRules.ITEMS[RefitRules.MARKS[b].item].name.to_lower()], 16, T.TEXT if has else T.MUTED)
+				all.add_child(K.row(4, [K.icon("check", 13, T.TEAL), l]) if has else l)
+			var gives := K.wrap(d.text, 16, T.TEXT, "medium")
+			gives.add_theme_constant_override("line_spacing", -2)
+			var lamp := UiPlace.Lamp.make(role, "on", 26)
+			lamp.mouse_filter = MOUSE_FILTER_IGNORE
+			lamp.size_flags_vertical = SIZE_SHRINK_BEGIN
+			col.add_child(K.line())
+			col.add_child(K.row(12, [lamp, K.grow(K.col(1, [K.row(8, [K.grow(K.label(d.name, 18, c, "bold")), K.label("%d of %d" % [mini(n, most), most], 17, T.TEXT if n else T.MUTED, "num")]), gives, all]))]))
+		box.add_child(col)
+		_put.call_deferred()
+
+	## Under the badge, as wide as it. The height is right only when the lines have their width.
+	func _put() -> void:
+		var at := own.badge.get_global_rect()
+		box.position = Vector2(at.position.x, at.end.y + 6.0).round()
+		box.custom_minimum_size.x = at.size.x
+		box.reset_size()
+		await get_tree().process_frame
+		box.reset_size()
 
 
 # ---------- one place on the picture ----------
@@ -387,7 +481,7 @@ static func state(ui: Ui, id: String) -> Array:
 	var one: Dictionary = r.slots[id]
 	var j := UiPlace.job(r, id)
 	var icon: String = one.item if one.item != "" else UiPlace.STATE_ICON.get(one.state, "free")
-	if not j.is_empty() and (j.do != "mark" or r.queue[0] == j): # an upgrade that waits changes nothing yet
+	if not j.is_empty() and (j.do != "mark" or r.queue[0] == j and r.mend == ""): # an upgrade that waits changes nothing yet
 		var first := r.queue[0] == j
 		return [icon, "%d%%" % int(j.done * 100.0) if first or j.done > 0.0 else "Waits", T.TEAL if first else T.MUTED, j.done, -1.0]
 	match one.state:

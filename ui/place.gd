@@ -34,11 +34,22 @@ func _ready() -> void:
 
 
 func open(id: String) -> void:
+	var up := _scroll()
 	if id != slot:
 		slot = id
 		focus = -1
 		sure = false
+		if up:
+			up.scroll_vertical = 0
 	refresh()
+
+
+## The list that holds this panel
+func _scroll() -> ScrollContainer:
+	var n := get_parent()
+	while n != null and n is not ScrollContainer:
+		n = n.get_parent()
+	return n
 
 
 static func title(id: String) -> String:
@@ -186,7 +197,7 @@ func _thing(one: Dictionary, d: Dictionary) -> void:
 	why.add_theme_constant_override("line_spacing", -2)
 	var help := K.button("Open Power", "engine", "", func() -> void: ui.station.emit(RefitRules.problem(ui.sim, slot).get("go", "crew")))
 	var ways := branches(one.item)
-	if one.get("mark", "") == "" and not _full(ui.refit(), one): # with an upgrade its card says what it does
+	if ways.is_empty():
 		add_child(K.wrap(d.text, 17, T.TEXT))
 	if ways.is_empty():
 		add_child(K.row(12, [bar, hp]))
@@ -207,21 +218,28 @@ func _thing(one: Dictionary, d: Dictionary) -> void:
 			K.put(why, "%s. %s." % [bad.effect, bad.cure])
 			K.put(help, GO.get(bad.go, ""))
 			help.icon = UiIcons.tex(bad.go, 20 * maxf(1.0, T.k)) if help.visible else null)
-	var takes := HFlowContainer.new()
-	takes.add_theme_constant_override("h_separation", 14)
-	takes.add_theme_constant_override("v_separation", 4)
-	for t: Array in _takes(one.item, one.get("mark", "")):
-		takes.add_child(K.row(5, [K.icon(t[0], 16, T.FAINT), K.label(t[1], 16, T.MUTED)]))
-	add_child(takes)
-	add_theme_constant_override("separation", 10 if ways.is_empty() else 7)
+	add_theme_constant_override("separation", 10 if ways.is_empty() else 5)
 	if not ways.is_empty():
+		var top := get_child(0) as Control # what it is and what it takes is in the tooltip there
+		top.mouse_filter = MOUSE_FILTER_PASS
+		top.tooltip_text = "%s\nIt takes: %s" % [d.text, ", ".join(_takes(one.item, one.get("mark", "")).map(func(t: Array) -> String: return t[1]))]
 		_upgrades(one, ways)
 		var both := K.row(8)
 		add_child(both)
 		if d.power != 0 or not d.crew.is_empty() or d.fuel > 0.0:
 			_choice("off" if one.on else "on", "-", "Switch off" if one.on else "Switch on", "power", "", both)
 		_choice("clear", "", "Remove", "close", "", both)
+		if one.mark != "":
+			var gone := K.wrap("", 16, AMBER)
+			add_child(gone)
+			_live.append(func() -> void: K.put(gone, "Remove: " + loses(ui, slot)))
 		return
+	var takes := HFlowContainer.new()
+	takes.add_theme_constant_override("h_separation", 14)
+	takes.add_theme_constant_override("v_separation", 4)
+	for t: Array in _takes(one.item, ""):
+		takes.add_child(K.row(5, [K.icon(t[0], 16, T.FAINT), K.label(t[1], 16, T.MUTED)]))
+	add_child(takes)
 	add_child(K.gap(2))
 	if d.power != 0 or not d.crew.is_empty() or d.fuel > 0.0:
 		_choice("off" if one.on else "on", "-", "Switch off" if one.on else "Switch on", "power",
@@ -233,9 +251,22 @@ func _thing(one: Dictionary, d: Dictionary) -> void:
 func _upgrades(one: Dictionary, ways: Array) -> void:
 	var now: String = one.get("mark", "")
 	var full := _full(ui.refit(), one)
-	add_child(K.heading("Upgrade: choose one" if now == "" else "Upgrade", K.label("It stands still during the work" if not full else "%d of %d used" % [RefitRules.MARKS_MAX, RefitRules.MARKS_MAX], 16, T.MUTED)))
+	if now == "":
+		add_child(K.heading("Upgrade: choose one", K.label("%d of %d used" % [RefitRules.MARKS_MAX, RefitRules.MARKS_MAX], 16, T.MUTED) if full else null))
 	if full:
 		_limit()
+	else:
+		var cost := K.wrap("", 16, AMBER)
+		cost.add_theme_constant_override("line_spacing", -2)
+		add_child(cost)
+		_live.append(func() -> void:
+			K.put(cost, during(ui, slot))
+			cost.visible = cost.text != "")
+		var short := K.wrap("", 16, AMBER, "medium") # both cost the same, so it is said one time
+		add_child(short)
+		_live.append(func() -> void:
+			K.put(short, ". ".join(RefitRules.blocks(ui.sim, slot, "mark", ways[0] if ways[0] != now else ways[1])))
+			short.visible = short.text != "")
 	for b: String in ways:
 		var d: Dictionary = RefitRules.MARKS[b]
 		var c := Choice.new()
@@ -251,6 +282,70 @@ func _upgrades(one: Dictionary, ways: Array) -> void:
 			have = c
 		c.build(d.name, "", "+ " + d.good)
 		add_child(c.card)
+
+
+## What the ship misses while the engineers put an upgrade into this thing: "During the work (about 50 s): speed 34 → 9 kn". "" = nothing.
+static func during(ui: Ui, id: String) -> String:
+	var s := ui.sim as Sim
+	var one: Dictionary = ui.refit().slots[id]
+	var a := RefitRules.after(s)
+	var b := RefitRules.after(s, id, one.item, one.hp, true, "") # the present upgrade does not count for the role now
+	var out: PackedStringArray = []
+	for key: String in ["engine", "guns", "repair", "radar"]: # the thing keeps its power and its people, so only its own effect goes away
+		var v0 := RefitRules.number(s, key, a.rate[key])
+		var v1 := RefitRules.number(s, key, a.rate[key] / a.ship[key] * b.ship[key])
+		if v1 < v0:
+			out.append({"engine": "speed", "guns": "guns load", "repair": "repair", "radar": "the ship sees"}[key] + " " + RefitRules.step_words(key, v0, v1))
+	if a.ship.gun > 0.0 and b.ship.gun <= 0.0:
+		out.append("no deck gun")
+	for q: Array in [["flak", "anti-air"], ["planes", "planes ready"], ["hit", "attack planes hit"], ["build", "hangar builds"]]:
+		if b.ship[q[0]] < a.ship[q[0]]:
+			out.append("%s %d%% → %d%%" % [q[1], roundi(a.ship[q[0]] * 100.0), roundi(b.ship[q[0]] * 100.0)])
+	if b.ship.bay < a.ship.bay:
+		out.append("room for units %d → %d" % [a.ship.bay, b.ship.bay])
+	if b.ship.air < a.ship.air:
+		out.append("planes fly for a shorter time")
+	if one.mark == "ship_tanks" and b.fuel > a.fuel:
+		out.append("Fuel used %s → %s a minute" % [K.num(snappedf(a.fuel, 0.1)), K.num(snappedf(b.fuel, 0.1))])
+	if a.role != "" and b.role != a.role:
+		out.append("the ship is not a %s" % RefitRules.ROLES[a.role].name.to_lower())
+	if out.is_empty():
+		return ""
+	var time := work_time(ui, id, RefitRules.price("mark", "", one).time, b.ship.repair)
+	return "During the work (about %d s): %s" % [maxi(1, roundi(time / 10.0)) * 10, ", ".join(out)]
+
+
+## Seconds for a job here when the engineers who have no post come now. rate: what the workshop does.
+static func work_time(ui: Ui, id: String, time: float, rate: float) -> float:
+	var crew: ShipCrew = ui.me().crew
+	var ways: Array[float] = []
+	for p: Person in crew.people if crew else []:
+		if p.job == "engineer" and CrewRules.fit(p) and not crew.posts.has(p.id):
+			ways.append(CrewRules._time_to(p, RefitRules.SLOTS[id].place) / CrewRules.HURRY)
+	ways.sort()
+	ways.resize(mini(ways.size(), RefitRules.TEAM))
+	ways.append(INF)
+	var t := 0.0
+	for i in ways.size():
+		var team := i - 1 if i > 2 else i # one of them gets the steel
+		var speed := maxf(RefitRules.ALONE, team / RefitRules.PAIR) * rate * (CrewRules.TIRED if crew and crew.tired else 1.0)
+		if t + time / speed <= ways[i]:
+			return t + time / speed
+		time -= maxf(0.0, ways[i] - t) * speed
+		t = maxf(t, ways[i])
+	return t
+
+
+## What is gone when the thing in this place is removed: its upgrade, and the role of the ship. "" = no upgrade.
+static func loses(ui: Ui, id: String) -> String:
+	var one: Dictionary = ui.refit().slots[id]
+	if one.state != "ok" or one.get("mark", "") == "":
+		return ""
+	var d: Dictionary = RefitRules.MARKS[one.mark]
+	var words := "you lose the upgrade %s." % d.name
+	if RefitRules.role(ui.sim) == d.role and RefitRules.role_count(ui.sim)[d.role] <= RefitRules.ROLE_AT:
+		words += " The ship is not a %s then." % RefitRules.ROLES[d.role].name.to_lower()
+	return words
 
 
 ## All upgrades are used: what the player can do, and where they are.
@@ -318,15 +413,16 @@ func _work(j: Dictionary) -> void:
 	_live.append(func() -> void:
 		var at := ui.refit().queue.find(j)
 		bar.put(j.done)
+		var other: String = ui.refit().mend
 		K.put(left, "%d%%" % int(j.done * 100.0))
-		K.put(text, "The engineers work on it" if at == 0 else "It waits. %d before it" % at))
+		K.put(text, "It waits. %d before it" % at if at > 0 else "They repair the %s first" % name_of(ui.refit().slots[other]).to_lower() if other != "" else "The engineers work on it"))
 	if j.do == "mark":
 		var up: Dictionary = RefitRules.MARKS[j.item]
 		add_child(K.wrap("+ " + up.good, 16, T.GOOD))
 		add_child(K.wrap("- " + up.bad, 16, T.DANGER))
 		var stands := K.wrap("", 16, T.MUTED)
 		add_child(stands)
-		_live.append(func() -> void: K.put(stands, "It stands still until they are ready." if ui.refit().queue.find(j) == 0 else "It works until they come."))
+		_live.append(func() -> void: K.put(stands, "It stands still until they are ready." if ui.refit().queue.find(j) == 0 and ui.refit().mend == "" else "It works until they come."))
 	if ui.refit().queue.find(j) > 0:
 		_choice("first", "-", "Do this first", "arrow", "The other work waits.")
 	_choice("cancel", "-", "Cancel", "close", "You get the goods back that are not used yet." if j.steel > 0.0 else "")
@@ -426,7 +522,7 @@ func _mark() -> void:
 	for c in rows:
 		c.refresh()
 	if focus >= 0:
-		var up := get_parent() as ScrollContainer
+		var up := _scroll()
 		if up:
 			up.ensure_control_visible(rows[focus].card)
 	looked.emit()
@@ -583,7 +679,7 @@ class Choice:
 			top.add_child(K.icon("steel", 15, T.ORANGE_HI))
 		text = K.wrap(line, 16, T.MUTED if role == "" else T.GOOD)
 		text.visible = line != ""
-		makes = K.wrap("", 16, ROLE_COLOR.get(role, T.TEXT), "bold")
+		makes = K.wrap("", 16, ROLE_COLOR.get(role, T.TEXT), "medium")
 		makes.visible = role != ""
 		bad = K.wrap("- " + RefitRules.MARKS[mark].bad if role != "" else "", 16, T.DANGER)
 		bad.visible = role != ""
@@ -626,9 +722,10 @@ class Choice:
 		var after := UiPlace.count(them)
 		var role: String = RefitRules.MARKS[mark].role
 		var most := RefitRules.ROLE_AT
-		var words := "%s: %d of %d" % [RefitRules.ROLES[role].name, mini(after[role], most), most]
+		var gives: String = RefitRules.ROLES[role].text
+		var words := "%s: %d of %d. With %d: %s" % [RefitRules.ROLES[role].name, mini(after[role], most), most, most, gives.substr(0, 1).to_lower() + gives.substr(1)]
 		if n > 0 and after[role] >= most and before[role] < most:
-			words = "This makes you: %s %d of %d. %s" % [RefitRules.ROLES[role].name, most, most, RefitRules.ROLES[role].text]
+			words = "This makes you: %s %d of %d. %s" % [RefitRules.ROLES[role].name, most, most, gives]
 		for q: String in before:
 			if before[q] >= most and after[q] < most:
 				words = "%s. You are not a %s then" % [words.trim_suffix("."), RefitRules.ROLES[q].name.to_lower()]
@@ -655,7 +752,7 @@ class Choice:
 			K.tint(icon, T.TEXT if free else T.FAINT)
 		else:
 			K.put(makes, _role_words())
-		why.visible = not free and not (small and mark != "") # the limit is over the cards
+		why.visible = not free and mark == "" # for an upgrade it is over the cards
 		K.put(why, "\n".join(no)) # the reason is one more line: what the thing does stays there
 		if do == "clear" and one.state == "ok":
 			K.put(name_l, ("Click again" if small else "Click again to remove it") if danger else "Remove")
@@ -698,7 +795,10 @@ class Choice:
 	func back(ui: Ui) -> String:
 		var one: Dictionary = ui.refit().slots[own.slot]
 		var n_ := UiPlace.steel_back(one)
-		return "+%d Steel" % n_ if one.state != "ok" else "You get %d Steel back. The rest is lost." % n_
+		if one.state != "ok":
+			return "+%d Steel" % n_
+		var gone := UiPlace.loses(ui, own.slot)
+		return "You get %d Steel back. The rest is lost." % n_ + (" Also: " + gone if gone != "" else "")
 
 
 static func steel_back(one: Dictionary) -> int:
@@ -734,3 +834,34 @@ class Lamp:
 		draw_style_box(box, Rect2((size - custom_minimum_size) / 2.0, custom_minimum_size))
 		if role != "" and px >= 14.0:
 			UiDraw.icon(self, size / 2.0, ROLE_ICON[role], roundf(px * 0.68), T.BG if how == "on" else c)
+
+
+## At the bottom edge of a list that is longer than its panel: there is more.
+class More:
+	extends Control
+	var list: ScrollContainer
+
+	## The list with this sign over it
+	static func over(s: ScrollContainer) -> Control:
+		var box := MarginContainer.new()
+		box.mouse_filter = MOUSE_FILTER_IGNORE
+		box.size_flags_vertical = SIZE_EXPAND_FILL
+		var m := More.new()
+		m.list = s
+		m.mouse_filter = MOUSE_FILTER_IGNORE
+		box.add_child(s)
+		box.add_child(m)
+		var bar := s.get_v_scroll_bar()
+		bar.changed.connect(m.queue_redraw)
+		bar.value_changed.connect(func(_v: float) -> void: m.queue_redraw())
+		return box
+
+	func _draw() -> void:
+		var bar := list.get_v_scroll_bar()
+		if bar.max_value - bar.page - bar.value < 12.0:
+			return
+		var h := T.u(22.0)
+		var c := T.BG
+		draw_polygon([Vector2(0, size.y - h * 1.6), Vector2(size.x, size.y - h * 1.6), Vector2(size.x, size.y - h), Vector2(0, size.y - h)], [Color(c, 0.0), Color(c, 0.0), c, c])
+		draw_rect(Rect2(0, size.y - h, size.x, h), c)
+		UiDraw.text(self, Vector2(size.x / 2.0, size.y - h * 0.45), "More below", 16, T.TEAL, "bold", 0.5)
