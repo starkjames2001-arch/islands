@@ -4,6 +4,10 @@ extends Control
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
+const BETTER := {
+	"tank": "Better than soldiers on open ground and against gun towers.",
+	"soldiers": "Better than a tank in trenches, behind rocks and on steep islands. They need less Steel and Fuel, but more Manpower.",
+} ## which of the two takes this island? See docs/SOLDIERS.md
 const BUILD := ["tank", "soldiers", "gunboat", "scout", "striker", "lifter", "missile"]
 
 var ui: Ui
@@ -104,7 +108,7 @@ func _card(t: String) -> Control:
 	var c := PanelContainer.new()
 	c.add_theme_stylebox_override("panel", T.box(Color(T.RAISED, 0.55), T.LINE, 1, Vector2(10, 4)))
 	c.mouse_filter = MOUSE_FILTER_PASS
-	c.tooltip_text = d.text
+	c.tooltip_text = "%s\n%s" % [d.text, BETTER[t]] if BETTER.has(t) else d.text
 	if Rules.KITS.has(t):
 		c.mouse_entered.connect(func() -> void: _about = [t, ""]; refresh())
 	c.add_child(body)
@@ -148,9 +152,9 @@ func place() -> void:
 	right.offset_bottom = -T.EDGE - ui.strip.height() - 10
 
 
-## The price of a unit now: a Yard ship needs fewer people.
+## The price of a unit now: a Yard ship needs fewer people, ship tanks save Fuel.
 func _price(t: String, good: String) -> float:
-	return RefitRules.men_for(ui.sim, 0, t) if good == "men" else Rules.UNITS[t][good]
+	return RefitRules.men_for(ui.sim, 0, t) if good == "men" else RefitRules.fuel_for(ui.sim, 0, t) if good == "fuel" else Rules.UNITS[t][good]
 
 
 func refresh() -> void:
@@ -322,4 +326,4 @@ func _kits(s: Object) -> void:
 	var at: String = _about[1] if _about[1] != "" else s.kit.get(_about[0], Rules.KITS[_about[0]].keys()[0])
 	var kit: Dictionary = Rules.KITS[_about[0]][at]
 	K.put(about, Rules.UNITS[_about[0]].name)
-	K.put(about_text, "%s\n%s: %s" % [Rules.UNITS[_about[0]].text, kit.name, kit.text])
+	K.put(about_text, "%s\n%s%s: %s" % [Rules.UNITS[_about[0]].text, BETTER[_about[0]] + "\n" if BETTER.has(_about[0]) else "", kit.name, kit.text])

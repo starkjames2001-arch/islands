@@ -257,6 +257,36 @@ func _ship() -> void:
 	ui.ship.place_ui.step(1)
 	await shot("ship_free")
 	ui.ship.place_ui.leave_list()
+	# the old engine is too weak: what can stand there in its place
+	r.slots.hull = one("ok", "plates")
+	r.slots.fore_star = one("ok", "tanks")
+	r.slots.aft_port = one("ok", "stores")
+	RefitRules.refresh(s)
+	ui.ship.open("engine")
+	await shot("ship_replace_island")
+	s.island("cinder").owner = 0
+	s.sides[0].steel = 60.0
+	await shot("ship_replace")
+	r.slots.engine.hp = 40.0
+	RefitRules.refresh(s)
+	await shot("ship_engine_hurt")
+	r.slots.engine.hp = 100.0
+	RefitRules.refresh(s)
+	ui.ship.open("bow_gun")
+	await shot("ship_replace_gun")
+	ui.ship.open("aft_port")
+	await shot("ship_place")
+	ui.ship.place_ui.pick(ui.ship.place_ui.rows.find_custom(func(c: UiPlace.Choice) -> bool: return c.do == "list"))
+	await shot("ship_replace_bay")
+	ui.ship.place_ui.leave_list()
+	ui.ship.open("engine")
+	ui.ship.place_ui.pick(0)
+	ui.refresh()
+	await shot("ship_replace_work")
+	r.queue.clear()
+	r.slots.hull = one("empty", "")
+	r.slots.fore_star = one("empty", "")
+	r.slots.aft_port = one("empty", "")
 	# work, and a queue
 	s.sides[0].steel = 90.0
 	r.slots.port_room = one("empty", "")
@@ -309,6 +339,20 @@ func _ship() -> void:
 	for m in ["engine", "hangar", "crew", "weapons"]:
 		ui.mode = m
 		await shot("ship_" + m)
+	ui.mode = "engine" # free power, and the pointer on Fight
+	s.carrier(0).sys.engine.power = 1
+	s.carrier(0).sys.guns.power = 1
+	r.slots.star_room.on = false
+	RefitRules.refresh(s)
+	await shot("ship_engine_free")
+	ui.engine.sets.fight.hot = true
+	ui.refresh()
+	await shot("ship_engine_fight")
+	ui.engine.sets.fight.hot = false
+	ui.engine.use("sail")
+	await shot("ship_engine_sail")
+	r.slots.star_room.on = true
+	RefitRules.refresh(s)
 	if "wrecks" in s and ui.wrecks().is_empty():
 		s.wrecks.assign([{"id": "a", "name": "Old ferry", "x": 420.0, "z": 610.0, "steel": 18.0, "found": 0.4, "known": true}])
 	ui.mode = "helm"
@@ -357,6 +401,14 @@ func _marks(s: Sim) -> void:
 	await shot("ship_mark_two")
 	ui.ship.roles.open()
 	await shot("ship_roles")
+	r.slots.fore_port.mark = "flight_store"
+	r.slots.bow_mount.mark = "search_radar"
+	RefitRules.refresh(s)
+	ui.ship.roles.hide()
+	await shot("ship_hopeless")
+	r.slots.fore_port.mark = ""
+	r.slots.bow_mount.mark = ""
+	RefitRules.refresh(s)
 	ui.ship.roles.hide()
 	# in work: a hidden lamp
 	RefitRules.order(s, "bow_gun", "mark", "twin_gun")

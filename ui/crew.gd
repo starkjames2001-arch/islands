@@ -8,11 +8,9 @@ const K := preload("res://ui/kit.gd")
 const AMBER := Color("e8c25a")
 const GROUP := {"engineer": "Engineers", "gunner": "Gunners", "deck": "Deck crew", "pilot": "Pilots", "soldier": "Soldiers"}
 const SKILL := [["New", AMBER], ["Trained", T.MUTED], ["Skilled", T.TEAL], ["Expert", T.ORANGE_HI]]
-## what the people do who run no equipment: "3 free to repair and build"
-const FREE := {"engineer": "free to repair and build", "gunner": "more help to load the guns", "deck": "free to load the planes", "pilot": "free to fly planes", "soldier": "free for teams on land and robot tanks"}
-const NONE := {"engineer": "Nobody is free to repair and build", "gunner": "Nobody is free to help", "deck": "Nobody is free to load the planes", "pilot": "Nobody is free to fly", "soldier": "Nobody is free"}
-## how fast each group does its work: a key of Ent.hands, the words in the group, the short words
-const SPEED := {"engineer": ["repair", "Repair speed", "repair"], "gunner": ["guns", "Guns load at", "guns"], "deck": ["deck", "Deck speed", "planes ready"]}
+const FREE := {"pilot": "free to fly", "soldier": "free for teams on land"} ## who runs no equipment
+## how fast each group does its work: a key of Ent.hands, the short words, what is slow when there are too few
+const SPEED := {"engineer": ["repair", "repair", "repair is"], "gunner": ["guns", "guns", "the guns load"], "deck": ["deck", "planes ready", "work on the planes is"]}
 const ICON := {"engineer": "repair", "gunner": "weapons", "deck": "load", "pilot": "striker", "soldier": "robots"}
 const WIDE := 262.0 ## one group
 const NOUN := {"engine": "engines", "radar": "radar", "guns": "weapons", "repair": "repair system"}
@@ -53,7 +51,7 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 	panel.grow_horizontal = GROW_DIRECTION_BOTH
 	fit = K.label("", 17, T.MUTED)
-	about = K.wrap("One person has one post. Click a person to teach another job. Manpower are recruits who wait.", 16, T.MUTED)
+	about = K.wrap("A person who runs equipment cannot repair or build. A star marks an expert, who can run two things.", 16, T.MUTED)
 	about.custom_minimum_size.x = 640 # else its first height is wrong, and the list of the people is short for a moment
 	alerts = HFlowContainer.new()
 	alerts.add_theme_constant_override("h_separation", 8)
@@ -147,7 +145,7 @@ func speeds(p: Person, job: String) -> String:
 		var a := roundi(was[one[0]] * 100.0)
 		var b := roundi(then[one[0]] * 100.0)
 		if a != b:
-			out.append("%s %d%% → %d%%" % [one[2], a, b])
+			out.append("%s %d%% → %d%%" % [one[1], a, b])
 	var words := ", ".join(out)
 	return words.substr(0, 1).to_upper() + words.substr(1)
 
@@ -182,7 +180,7 @@ func refresh() -> void:
 			groups[job].rows[i].put(p, ui.sim.t, post_words(p))
 		K.put(groups[job].count, "%d" % n if n == by[job].size() else "%d of %d" % [n, by[job].size()])
 		K.tint(groups[job].count, T.MUTED if n == by[job].size() else T.DANGER)
-	K.put(fit, "A new person costs 1 Manpower" if gone else "All %d are fit" % crew.people.size() if well == crew.people.size() else "%d of %d are fit" % [well, crew.people.size()])
+	K.put(fit, "A new person costs 1 Manpower" if gone else "Too few beds: all work %d%% slower" % roundi((1.0 - CrewRules.TIRED) * 100.0) if crew.tired else "Click a person to teach another job" if well == crew.people.size() else "%d of %d are fit" % [well, crew.people.size()])
 	_show_needs()
 	_show_alerts(crew)
 	_fit_height()
@@ -235,11 +233,11 @@ func problems() -> PackedStringArray:
 	var all := posts()
 	for job: String in all:
 		if all[job].filled < all[job].need:
-			out.append("%d of %d posts for %s are empty" % [all[job].need - all[job].filled, all[job].need, GROUP[job].to_lower()])
+			out.append("%d of %d jobs for %s are empty" % [all[job].need - all[job].filled, all[job].need, GROUP[job].to_lower()])
 	return out
 
 
-## Under the name of each group: its posts, and what the others do.
+## Under the name of each group: how many jobs at the equipment are filled, and how many people are left.
 func _show_needs() -> void:
 	var all := posts()
 	var high := 0.0
@@ -247,15 +245,16 @@ func _show_needs() -> void:
 		var l: Label = groups[job].need
 		var q: Dictionary = all.get(job, {"need": 0, "filled": 0, "free": groups[job].rows.size()})
 		var few: bool = q.filled < q.need
-		var words: String = "%d %s" % [q.free, FREE[job]] if q.free > 0 else NONE[job]
-		if few:
-			words = "Posts %d of %d: too few people" % [q.filled, q.need]
-		elif q.need > 0:
-			words = "Posts %d of %d. " % [q.filled, q.need] + words
-		if SPEED.has(job) and not all.is_empty():
-			words += ". %s %d%%" % [SPEED[job][1], roundi(ui.carrier().hands.get(SPEED[job][0], 1.0) * 100.0)]
+		var rate: float = ui.carrier().hands.get(SPEED[job][0], 1.0) if SPEED.has(job) and not all.is_empty() else 1.0
+		var tired: bool = ui.me().crew.tired
+		var slow := roundi((1.0 - rate / (CrewRules.TIRED if tired else 1.0)) * 100.0)
+		var words: String = "%d of %d jobs filled%s" % [q.filled, q.need, "" if few or slow > 0 else ", %d spare" % q.free] if q.need > 0 else "%d %s" % [q.free, FREE.get(job, "spare")]
+		if slow > 0:
+			words += ". Too few %s: %s %d%% slower" % [RefitRules.MANY[job], SPEED[job][2], slow]
+		elif few:
+			words += ". Too few %s" % RefitRules.MANY[job]
 		K.put(l, words)
-		K.tint(l, T.DANGER if few else AMBER if q.free == 0 and job != "gunner" else T.MUTED)
+		K.tint(l, T.DANGER if few else AMBER if slow > 0 else T.MUTED)
 		var f := l.get_theme_font("font")
 		high = maxf(high, f.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, WIDE, l.get_theme_font_size("font_size")).y)
 	for job: String in GROUP: # the people of all groups begin at the same height
@@ -329,7 +328,7 @@ func _show_alerts(crew: ShipCrew) -> void:
 	for key in sys:
 		if sys[key].hp >= 99.0:
 			continue
-		var text: String = "%s broken" % Rules.SYSTEMS[key].name if sys[key].out else "%s: %d%% damage" % [Rules.SYSTEMS[key].name, ceili((100 - sys[key].hp) / 5.0) * 5]
+		var text: String = "%s broken" % Rules.SYSTEMS[key].name if sys[key].out else "%s: health %d%%" % [Rules.SYSTEMS[key].name, ceili(sys[key].hp)]
 		list.append([sys[key].out, text, "In repair" if crew.fixing == key else "Must wait"])
 	var s := str(list)
 	if s == _alerts:
@@ -452,7 +451,7 @@ class Row:
 		star = K.icon("star", 14, T.ORANGE_HI)
 		skill = K.label("", 16, T.MUTED, "cond")
 		what = K.label("", 16, T.MUTED)
-		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # two lines for an expert with two posts
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # two lines for an expert with two things
 		what.add_theme_constant_override("line_spacing", -3)
 		bar = UiBar.make(5)
 		bar.custom_minimum_size.x = 30
@@ -496,7 +495,7 @@ class Row:
 		K.put(skill, level[0])
 		K.tint(skill, level[1])
 		mouse_default_cursor_shape = CURSOR_ARROW if dead else CURSOR_POINTING_HAND
-		tooltip_text = "" if dead else "%s%s. %s\nClick: learn another job" % [p.name, ": runs the " + post if post != "" else "", "Expert: fills two posts at the same time" if expert else "Skill: %s. People learn when they work" % level[0].to_lower()]
+		tooltip_text = "" if dead else "%s%s. %s\nClick: learn another job" % [p.name, ": runs the " + post if post != "" else "", "Expert: can run two things" if expert else "Skill: %s. People learn when they work" % level[0].to_lower()]
 		bar.put(p.hp / 100.0, K.hp_color(p.hp / 100.0))
 		var on: bool = own.focus == who or own.learn.who == who
 		var look := "%d %s%s%s%s%s%s%s" % [p.id, dead, bad, busy, p.task == "rest", post != "", on, hot]
@@ -521,7 +520,7 @@ class Row:
 	static func words(p: Person, post: String) -> String:
 		if post == "" or p.task not in ["watch", "shoot", "rest"]:
 			return UiCrew.does(p)
-		return "Rests. Post: " + post if p.task == "rest" else "Runs the " + post
+		return "Rests. Runs the " + post if p.task == "rest" else "Runs the " + post
 
 
 ## The choice of another job for one person, next to the row.
@@ -607,7 +606,7 @@ class Learn:
 		var note := "The star is lost: the skill begins at New" if CrewRules.expert(p) else "The skill begins at New"
 		col.add_child(K.wrap(note, 16, AMBER if CrewRules.expert(p) else T.MUTED))
 		if post != "" and all[p.job].free == 0:
-			col.add_child(K.wrap("Nobody is free to take the post after that", 16, AMBER))
+			col.add_child(K.wrap("Nobody is free to run it after that", 16, AMBER))
 		var same: Array = why.values()
 		var one: bool = same[0] != "" and same.all(func(w: String) -> bool: return w == same[0])
 		if one:
@@ -615,7 +614,7 @@ class Learn:
 		for q: String in why:
 			var there: Dictionary = all.get(q, {"need": 0, "filled": 0, "free": 0, "people": 0})
 			var few: bool = there.filled < there.need
-			var words := "Posts %d of %d" % [there.filled, there.need] if few else "%d free" % there.free
+			var words := "%d of %d jobs filled" % [there.filled, there.need] if few else "%d spare" % there.free
 			var name: String = CrewRules.JOBS[q].name if q != "deck" else "Deck hand"
 			var reason := K.wrap(why[q], 16, AMBER)
 			reason.visible = why[q] != "" and not one

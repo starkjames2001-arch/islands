@@ -34,7 +34,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
    Later the key H, or the last cell of the station strip, shows all keys of the station. The menu has a page Controls.
 10. One name for one thing, everywhere: Power (station), Engines (system), Hull, Scout plane, Attack plane, Lifter.
 11. On the map no icon covers another. Units of one side join in a group with a number, all others move apart, and a thin line shows the true place.
-12. No choice hides a cost: say what gets worse, with numbers (100% → 50%). Red only when something stops. A problem names its cure. "Not enough" says how much and how long: "14 Steel short: about 70 s".
+12. No choice hides a cost: say what gets worse, with numbers (100% → 50%). In a list of changes green is better and red is worse. For the state of the ship red means that something stops. A problem names its cure. "Not enough" says how much and how long: "14 Steel short: about 70 s".
 13. Plain places on the ship: back, front, left, right. No port, starboard, aft, forward.
 14. One colour is one role: red = Gun ship, blue = Plane ship, yellow = Yard ship. Each lamp also has its own sign, for people who do not see the colours.
 15. Icons with text. The most important action of a screen is one orange button. In the Hangar this is only the unit that the goal names.
@@ -49,27 +49,33 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 | Esc / E | Bridge | captured | Walk, look at a console, E to use it |
 | 1 | Helm | captured | W and S move the engine lever in steps and it stays there (Back, Stop, Slow, Half, Full). A and D steer while held. F = sail to the island in the middle of the view (autopilot). The view turns first to the island of the goal, and F takes that one while it is on the screen. Any W, S, A, D ends the autopilot |
 | 2 | Map | pointer | The command view. See below |
-| 3 | Hangar | pointer | Build units: each card has one button Build with the price. When it cannot build, the button says why and how long. A click on a weapon only chooses it, for the next unit. See the deck. A Yard ship shows two units in work |
+| 3 | Hangar | pointer | Build units: each card has one button Build with the price. When it cannot build, the button says why and how long. A click on a weapon only chooses it, for the next unit. At the right: when a tank is better and when soldiers are. See the deck. A Yard ship shows two units in work |
 | 4 | Weapons | captured | Left = deck gun, V = zoom. W, S, A, D = lever and rudder like at the helm, shown small over the weapons. Broken or no power: one line with the cure, no other hints. R = cruise missile, G = torpedo, Z = decoys |
 | 5 | Vehicles | captured | Drive a unit. Tab = next one. B = bring it home. R = missile at the enemy in view |
-| 6 | Power | pointer | Power and repair. The pointer on a cell shows before the click which cells go out, and the effect with numbers. A broken system gives its power first |
-| 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many the equipment needs. Three orders: repair first, guns, ready first. Hire a new person for a dead one. See "Posts" below |
+| 6 | Power | pointer | Three buttons set all cells: Fight, Sail, Repair (`UiEngine.preset`). The present one is marked, equipment without power gets its units first. Free power: one green line, and a + on the next cell of each system. The pointer on a cell shows before the click which cells go out, and the effect with numbers. A broken system gives its power first |
+| 7 | Crew | pointer | See all people, what they do, how good they are (New, Trained, Skilled, Expert), and how many jobs at the equipment are filled. Three orders: repair first, guns, ready first. Hire a new person for a dead one. See "Posts" below |
 | 8 | Ship | pointer | Shipbuilding (docs/REFIT.md): the ship cut open with its 12 places, BACK and FRONT at its ends. Click a place, click what to build. Each choice says before you pay what it takes and from whom. The worst problems stand at the top right with their cure. The same choice opens with E at the place itself (`ui/build.gd`) |
 
 ## Upgrades and roles (`ui/ship.gd`, `ui/place.gd`)
-- **Badge** over the ship, always there: four lamps (filled = the upgrade works, only a frame = it comes, grey = free) and one sentence: "No role yet: 3 upgrades of one colour", "2 of 3 for Gun ship", "GUN SHIP. All weapons ...". An upgraded place has the colour at its left edge and its sign, and its thing has the name of the upgrade.
-  A click on it opens "The three roles" (`UiShip.Roles`): why 3 of 4 matters, what each role gives, and the upgrades that count, each with the thing that it needs. Esc or any click closes it.
-- **Panel of a place:** a thing that can be upgraded shows two cards: name, role with "2 of 3" and always what 3 of them give, what is better (green), what is worse (red), the price, and what changes on this ship (`UiPlace.changes` with `RefitRules.after`). The one that is there says "Chosen" and is no choice for the keys. "Switch off" and "Remove" are small there; what they change is in the totals and the tooltip. The list of problems is one line. What the thing is and takes is in the tooltip of its name.
-- **The cost of the work** stands over the cards: "During the work (about 50 s): speed 34 → 9 kn" (`UiPlace.during`). The time counts the way of the engineers (`work_time`). No line when nothing gets worse. What is short is there too, one time for both cards.
-- **Remove** says before the click which upgrade is lost, and the role if it ends (`UiPlace.loses`).
+- **Badge** over the ship, always there: four lamps (filled = the upgrade works, only a frame = it comes, grey = free) and two lines: "No role yet", "HALF A GUN SHIP. 1 more for the full role" with what half a role does, or "GUN SHIP" with the full ability. When no role can have three (`role_hopeless`): "No full role possible: change one upgrade for 10 Steel".
+  A click on it opens "The three roles" (`UiShip.Roles`): for whom each role is good, what 2 and 3 upgrades give, and the upgrades that count. This is the only place with the full text of a role. Esc or any click closes it.
+- **Panel of a place:** the title is the thing, the small line is the place. What the thing is and takes is in the tooltip. No health bar while it is healthy.
+- **An upgrade card has three parts:** name, price and real time (`work_time`, with the way of the engineers); the role, "Gun ship 1 of 3"; what changes, with numbers. The sentences of `MARKS` are there only when no number says the same (`UiPlace.SAYS`). Both cards fit without scrolling at text 90 and 100.
+- **Replace** (`do: "swap"`): engine, gun and hull show "Replace with" in place of Remove, with the price minus the Steel that comes back, "Pushes 340 t, not 170 t" (`UiPlace.swap_words`) and the changes. A thing with upgrades has it as one small button. In rooms, bays and mounts "Replace" opens the list, next to a small Remove.
+- **Build lists:** first what the player can build now, then what is too dear, then what needs an island (only that, no numbers). Nothing moves while the pointer or the keys are in the list. What the ship has already is one last line. Weight only when it changes the speed.
+- **Names and picture:** cards of left places are over the ship, cards of right places under it. The Left room is drawn at the left of the Right room. Only the chosen place and the one under the pointer have a line to the ship.
+- **Weight:** "(engine damaged)" when the limit is lower for that reason.
+- **The cost of the work** stands over the cards: "During the work: speed 34 → 9 kn" (`UiPlace.during`). No line when nothing gets worse. What is short is there too, one time for both cards.
+- **Remove** asks one time and says then which upgrade is lost, and what happens to the role (`UiPlace.loses`). A Replace card says it too.
 - **Something else is repaired first** (`mend`): the panel says "They repair the vehicle store first", and the thing still works.
-- **Large text:** the panel scrolls, and "More below" stands at its edge (`UiPlace.More`). At text 90 and 100 both cards fit.
+- **Large text:** the panel scrolls, and "More below" stands at its edge (`UiPlace.More`).
 - **All 4 used:** the panel says it and shows the four. A click opens the place, there the change costs less.
-- **Planning:** a choice of equipment says "Can be upgraded: Gun or Yard".
+- **Planning:** a choice of equipment says "Later: Gun or Yard upgrade".
 - `UiPlace.plan()` = the upgrades with those in the queue, `UiPlace.Lamp` = one lamp.
 
 ## Posts (`ui/crew.gd`)
-- Each group says how many posts are filled and who is free, in words for its job: "Posts 3 of 4. 1 free to repair and build". After that what the people give: "Repair speed 86%" (`Ent.hands`, only the people, without power and workshop). People with a post come first: "Runs the workshop". A star = an expert, who fills two posts.
+- The head line says the rule: "A person who runs equipment cannot repair or build. A star marks an expert, who can run two things."
+- Each group: "2 of 2 jobs filled, 3 spare". No percent while there are enough people, else "Too few engineers: repair is 14% slower" (`Ent.hands`, only the people; too few beds are said at the top right). People who run something come first: "Runs the workshop".
 - A click on a person, or the arrows and Enter: "Learn another job" with the price, what is lost, what it does to the ship ("Repair 86% → 98%", `UiCrew.speeds`), and the reason when it is not possible. Esc closes it.
 - Messages on Crew and Ship are low and wide, so that they cover no button. On Ship the reason of the goal goes away for as long as there is a message.
 

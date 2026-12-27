@@ -6,14 +6,28 @@ const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const KEYS := ["engine", "repair", "radar", "guns"] ## from the stern to the bow
 const ICON := {"engine": "engine", "repair": "repair", "radar": "radar", "guns": "weapons"}
+const WHAT := {"engine": "Top speed", "repair": "Repair speed", "radar": "The ship sees", "guns": "Loading speed"}
 const RATE := {"engine": [0.15, 0.7, 1, 1.18, 1.35], "radar": [90, 200, 300, 400, 500], "guns": [0, 0.65, 1, 1.3, 1.6], "repair": [0, 0.5, 1, 1.7, 2.6]}
 
 const WARN := Color("e8c25a")
+## Three settings for all cells: [name, what it does, icon]
+const PRESETS := {
+	"fight": ["Fight", "The weapons first, then the engines", "weapons"],
+	"sail": ["Sail", "The engines first, then the radar", "helm"],
+	"repair": ["Repair", "Repair first, then the engines", "repair"],
+}
+## Who gets the next unit of power, after one for each system
+const NEXT := {
+	"fight": ShipBrain.POWER_FIGHT,
+	"sail": ["engine", "engine", "radar", "repair", "engine", "radar", "guns", "radar", "repair", "guns", "repair", "guns"],
+	"repair": ["repair", "repair", "engine", "repair", "guns", "engine", "radar", "guns", "engine", "radar", "guns", "radar"],
+}
 
 var ui: Ui
 var panel: PanelContainer
 var ship: Ship
 var cols := {}
+var sets := {} ## preset -> UiCard
 var free: Label
 var pips: HBoxContainer
 var gear: HFlowContainer ## the equipment that takes or gives power. A click switches it
@@ -37,6 +51,7 @@ func _ready() -> void:
 		pips.add_child(r)
 	ship = Ship.new()
 	ship.own = self
+	panel.custom_minimum_size.x = 1088.0 * maxf(1.0, 1.0 + (T.k - 1.0) * 0.5)
 	ship.custom_minimum_size = Vector2(1040, 250) * maxf(1.0, 1.0 + (T.k - 1.0) * 0.5) # so wide that the columns do not move when the words change
 	var h := K.row(20)
 	for k in KEYS:
@@ -44,7 +59,14 @@ func _ready() -> void:
 	gear = HFlowContainer.new()
 	gear.add_theme_constant_override("h_separation", 8)
 	gear.add_theme_constant_override("v_separation", 6)
-	panel.add_child(K.col(6, [K.row(12, [K.grow(K.label("Power and repair", 24, T.TEXT, "title")), free, pips]), ship, h, gear]))
+	var three := K.row(8)
+	for id: String in PRESETS:
+		var c: UiCard = K.grow(UiCard.make(K.row(10, [K.icon(PRESETS[id][2], 24), K.col(-3, [K.label(PRESETS[id][0], 19, T.TEXT, "bold"), K.label(PRESETS[id][1], 16, T.MUTED)])]), func() -> void: use(id), Vector2(14, 4)))
+		c.mouse_entered.connect(refresh)
+		c.mouse_exited.connect(refresh)
+		sets[id] = c
+		three.add_child(c)
+	panel.add_child(K.col(6, [K.row(12, [K.grow(K.label("Power", 24, T.TEXT, "title")), free, pips]), three, ship, h, gear]))
 	place()
 
 
@@ -55,14 +77,14 @@ func _draw() -> void: # the console behind has the same values in large words: n
 func place() -> void:
 	panel.offset_top = T.u(T.TOP) + 60
 	panel.offset_bottom = panel.offset_top
+	ship.visible = T.k < 1.15 # large words need its room
 
 
 func _col(k: String) -> Control:
 	var name := K.label(Rules.SYSTEMS[k].name, 20, T.TEXT, "title")
 	var value := K.label("", 26, T.TEXT, "num")
 	value.custom_minimum_size.y = T.u(36) # the arrow comes from a higher font
-	var what := K.label(Rules.SYSTEMS[k].text, 16, T.MUTED)
-	what.text = {"engine": "Top speed", "repair": "Repair speed", "radar": "The ship sees", "guns": "Loading speed"}[k]
+	var what := K.label(WHAT[k], 16, T.MUTED)
 	var bar := Power.new()
 	bar.own = self
 	bar.key = k
@@ -99,6 +121,7 @@ func refresh() -> void:
 	var sight: float = ui.sim.weather().sight
 	var sum := 0
 	var after := _after() # what a click at the pointer would do
+	var spare := ui.carrier().power_max as int
 	var takes := PackedStringArray()
 	for k in KEYS:
 		var y: Dictionary = sys[k]
@@ -106,9 +129,9 @@ func refresh() -> void:
 		var c: Dictionary = cols[k]
 		var p := int(y.power)
 		sum += p
+		spare -= p
 		var then := int(after.get(k, p))
 		var lost := then < p
-		c.bar.put(p, y.out, then)
 		var now := effect(k, p, y, sight, hands)
 		var new := effect(k, then, y, sight, hands)
 		K.put(c.value, "Broken" if y.out else now if then == p or now == new else _change(now, new))
@@ -129,11 +152,17 @@ func refresh() -> void:
 		sum = all - now.free
 		if not now.stops.is_empty():
 			stopped = RefitRules.ITEMS[ui.refit().slots[now.stops[0]].item].name
-	K.put(free, "A click takes power. %s" % ", ".join(takes) if not takes.is_empty() else "No power for the %s: take some from a system" % stopped.to_lower() if stopped != "" else "%d power is free. Click a cell to give it" % (all - sum) if sum < all else "All %d power in use. More for one system takes it from another" % all)
-	K.tint(free, WARN if not takes.is_empty() else T.DANGER if stopped != "" else T.MUTED)
+	for k: String in KEYS:
+		cols[k].bar.put(int(sys[k].power), sys[k].out, int(after.get(k, sys[k].power)), maxi(0, spare) if after.is_empty() else 0)
+	for id: String in sets:
+		var to := preset(id)
+		sets[id].selected = KEYS.all(func(k: String) -> bool: return to[k] == int(sys[k].power))
+		sets[id].tooltip_text = _effect(to)
+	K.put(free, "A click takes power. %s" % ", ".join(takes) if not takes.is_empty() else "No power for the %s: take some from a system" % stopped.to_lower() if stopped != "" else "%d power is free: click a system" % (all - sum) if sum < all else "All %d power is in use" % all)
+	K.tint(free, WARN if not takes.is_empty() else T.DANGER if stopped != "" else T.GOOD if sum < all else T.MUTED)
 	for i in pips.get_child_count():
 		(pips.get_child(i) as ColorRect).visible = i < maxi(all, sum)
-		(pips.get_child(i) as ColorRect).color = T.LINE if i >= sum else T.ORANGE
+		(pips.get_child(i) as ColorRect).color = T.GOOD.darkened(0.35) if i >= sum else T.ORANGE
 	_equipment()
 	ship.look(sys)
 
@@ -149,7 +178,57 @@ func _after() -> Dictionary:
 		var bar: Power = cols[k].bar
 		if bar.hover > 0:
 			return CarrierRules.power_after(ui.carrier(), k, bar.target(bar.hover))
+	for id: String in sets:
+		if sets[id].hot:
+			return preset(id)
 	return {}
+
+
+## {system: power} of one of the three settings. Equipment without power gets its units first. A broken system gets one unit, not more.
+func preset(id: String) -> Dictionary:
+	var c := ui.carrier()
+	var left: int = c.power_max
+	if ui.refit():
+		for one: Dictionary in ui.refit().slots.values():
+			if one.state == "ok" and one.on and one.stop == "power" and left > KEYS.size():
+				left -= UiPlace.numbers_of(one.item, one.mark).power
+	var out := {}
+	for k: String in KEYS:
+		out[k] = 0
+	var first: Array = [] # the first unit of each, the most important system before the others
+	for k: String in NEXT[id]:
+		if k not in first:
+			first.append(k)
+	for k: String in first + NEXT[id].filter(func(q: String) -> bool: return not c.sys[q].out):
+		if left > 0 and out[k] < 4:
+			out[k] += 1
+			left -= 1
+	return out
+
+
+## What changes with these units: "Top speed 24 → 31 kn"
+func _effect(to: Dictionary) -> String:
+	var out: PackedStringArray = []
+	for k: String in KEYS:
+		var y: Dictionary = ui.carrier().sys[k]
+		var hands: float = ui.carrier().hands.get(k, 1.0) * gear_rate(k)
+		var a := effect(k, int(y.power), y, ui.sim.weather().sight, hands)
+		var b := effect(k, to[k], y, ui.sim.weather().sight, hands)
+		if a != b:
+			out.append("%s %s" % [WHAT[k], _change(a, b)])
+	return "\n".join(out) if out.size() else "The ship has this setting now"
+
+
+## Sets all cells at once: first the systems give, then they take.
+func use(id: String) -> void:
+	var to := preset(id)
+	for by: int in [-1, 1]:
+		for k: String in KEYS:
+			while signi(to[k] - int(ui.carrier().sys[k].power)) == by and ui.sim.set_power(0, k, by):
+				pass
+	ui.used["power"] = true
+	ui.sound.emit("click")
+	refresh()
 
 
 ## One card for each thing on the ship that takes or gives power.
@@ -206,6 +285,7 @@ class Power:
 	var value := -1
 	var out := false
 	var then := -1 ## the power after a click at the pointer, maybe on another bar
+	var spare := 0 ## units that nobody uses: the next cells have a mark
 	var hover := -1
 	var _drag := false
 
@@ -213,8 +293,9 @@ class Power:
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		mouse_exited.connect(func(): hover = -1; own.refresh(); queue_redraw())
 
-	func put(v: int, broken: bool, next: int) -> void:
-		if v != value or broken != out or next != then:
+	func put(v: int, broken: bool, next: int, more: int) -> void:
+		if v != value or broken != out or next != then or more != spare:
+			spare = more
 			value = v
 			out = broken
 			then = next
@@ -259,6 +340,10 @@ class Power:
 			elif not on and i < then: # it lights
 				draw_rect(r, Color(T.ORANGE, 0.35))
 				draw_rect(r.grow(-1.0), T.ORANGE_HI, false, 2)
+			elif i == value and spare > 0 and not out: # a free unit can go here
+				draw_rect(r.grow(-1.0), T.GOOD, false, 2)
+				draw_line(r.get_center() - Vector2(8, 0), r.get_center() + Vector2(8, 0), T.GOOD, 3)
+				draw_line(r.get_center() - Vector2(0, 8), r.get_center() + Vector2(0, 8), T.GOOD, 3)
 			elif not on:
 				draw_rect(r, T.LINE, false, 1)
 
