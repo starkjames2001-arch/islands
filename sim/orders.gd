@@ -17,8 +17,8 @@ static func give(s: Sim, list: Array, what: Dictionary, add := false) -> void:
 		var u: Ent = list[i]
 		var o := what.duplicate()
 		if o.t == "move" and list.size() > 1:
-			_ring_place(o, tanks if u.type == "tank" else i)
-		if u.type == "tank":
+			_ring_place(o, tanks if u.lands() else i)
+		if u.lands():
 			tanks += 1
 		var why := give_one(s, u, o, add)
 		if why != "" and why != NO_UNIT:
@@ -253,7 +253,7 @@ static func command(s: Sim, side: int, list: Array, x: float, z: float, target: 
 
 
 static func _takes_islands(u: Ent) -> bool:
-	return u.type == "tank" or u.type == "gunboat"
+	return u.lands() or u.type == "gunboat"
 
 
 ## A squad that is selected as a whole gets one order as a squad.
@@ -286,7 +286,7 @@ static func _plan(s: Sim, u: Ent, x: float, z: float, target: Ent, take: Island,
 		if target.side == u.side:
 			if target.type == "barge" and u.type == "gunboat":
 				return {"t": "escort", "island": target.task_isle}
-			if u.type == "lifter" and target.type == "tank":
+			if u.type == "lifter" and target.lands():
 				return _plan_fetch(u, target)
 			target = null
 	match u.type:
@@ -316,7 +316,7 @@ static func _plan_ground(s: Sim, u: Ent, x: float, z: float, target: Ent, take: 
 			return {"why": "Torpedoes hit ships only. Use other gunboats for an island."}
 		# a tower under the pointer comes first
 		if target != null and Combat.can_hit(u, target) and u.kit != "robots":
-			if u.type == "tank" or take.depth(target.x, target.z) <= GroundRules.BOAT_REACH:
+			if u.lands() or take.depth(target.x, target.z) <= GroundRules.BOAT_REACH:
 				return {"t": "attack", "target": target.id}
 		return _plan_take(s, u, take, k)
 	if target != null:

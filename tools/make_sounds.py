@@ -131,6 +131,18 @@ def ciws():
     return echo(x, [(0.09, 0.15, 1500), (0.21, 0.1, 700)]) + spin * np.exp(-np.maximum(t - 0.83, 0) / 0.12)
 
 
+def rifles(seed):
+    """Three rifles of a team, each with a short burst. The cracks are dry and high."""
+    L = 0.75; t = T(L); x = np.zeros(len(t))
+    for man, (at, gap) in enumerate([(0.0, 0.085), (0.05 + seed * 0.02, 0.1), (0.19, 0.092)]):
+        k = 1 + (man - 1) * 0.12 + seed * 0.05
+        for i in range(3 if man < 2 else 2):
+            when = at + i * gap + rng.uniform(0, 0.012)
+            u, on = late(t, when)
+            x += 0.45 * on * np.sin(TAU * 320 * k * u) * np.exp(-u / 0.012) + nb(t, 0.004, 2600, 0, 0.8, 0.0002, when) + nb(t, 0.02, 700, 5200, 0.55, 0.0004, when)
+    return echo(sat(x, 1.4), [(0.09, 0.16, 1700), (0.21, 0.09, 900)])
+
+
 # ---------- explosions ----------
 def boom(dur, low, body, bright, debris):
     t = T(dur)
@@ -346,6 +358,7 @@ def main():
     save("ui_click", click(), 0.5, H); save("ui_hover", hover(), 0.25, H); save("ui_order", ui_tone([(0, 494, .8), (0.075, 740, 1)], 0.32, .3, .07), 0.5, H); save("ui_no", no(), 0.45, H)
     save("ui_ready", ui_tone([(0, 523, .8), (0.11, 784, 1)], 0.6), 0.5, H); save("ui_good", ui_tone([(0, 440, .7), (.11, 554, .75), (.22, 659, .85), (.33, 880, 1)], 1.2, .3, .24), 0.55, H)
     save("ui_bad", ui_tone([(0, 392, 1), (.15, 330, .9), (.3, 247, 1)], 0.95, .55, .17), 0.55, H); save("ui_radio", radio(), 0.45, H); save("ui_notch", notch(), 0.6, H); save("ui_switch", switch(), 0.5, H)
+    for i in range(3): save(f"rifles_{i + 1}", rifles(i - 1), 0.7)  # last, so that the others stay the same
     report()
 
 

@@ -177,7 +177,7 @@ static func _frame_carrier(s: Sim, c: Ent, dt: float) -> void:
 static func _frame_ground(s: Sim, u: Ent, dt: float) -> void:
 	var h: Dictionary = u.hand
 	var d := u.spec
-	var tank := u.type == "tank"
+	var tank := u.lands()
 	var top := d.speed
 	if tank:
 		var at := s.island_at(u.x, u.z)
@@ -272,6 +272,6 @@ static func _use_winch(s: Sim, u: Ent) -> void:
 			FlightRules.put_down(s, u)
 		return
 	for tank: Ent in s.own_units[u.side]:
-		if tank.type == "tank" and tank.dist_to(u) < LIFT_REACH:
+		if tank.lands() and tank.dist_to(u) < LIFT_REACH:
 			FlightRules.pick_up(s, u, tank)
 			return

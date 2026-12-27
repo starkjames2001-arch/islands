@@ -147,6 +147,8 @@ static func _read(value, objects: Array[Object]):
 static func _wake(sim: Sim) -> void:
 	sim.numbers = Rules.LEVELS[sim.level]
 	sim.make_nav()
+	for side in sim.sides:
+		side.kit.merge(Side.new().kit) # a new type of unit
 	for one in sim.islands: # the ground can be newer than the save
 		Setup.shape(one)
 		for b in one.buildings:

@@ -103,7 +103,7 @@ func _units() -> void:
 		kits[UiIcons.of(u)] = true
 	var one := l.size() == 1
 	var type: String = l[0].type
-	var title := Ui.title(l[0]) if one else "%d %ss" % [l.size(), Ui.title(l[0]) if kits.size() == 1 else Rules.UNITS[type].name] if types.size() == 1 else "%d units" % l.size()
+	var title := Ui.title(l[0]) if one else Ui.count(Ui.title(l[0]) if kits.size() == 1 else Rules.UNITS[type].name, l.size()) if types.size() == 1 else "%d units" % l.size()
 	var sub := K.label("", 16, T.MUTED)
 	_head(UiIcons.of(l[0]) if types.size() == 1 else "units", title, sub, T.ORANGE_HI)
 	var u0 := l[0]
@@ -113,7 +113,7 @@ func _units() -> void:
 	else:
 		var parts := []
 		for t in types:
-			parts.append("%d %s" % [types[t], Rules.UNITS[t].name.to_lower() + ("s" if types[t] > 1 else "")])
+			parts.append("%d %s" % [types[t], Ui.many(Rules.UNITS[t].name.to_lower(), types[t])])
 		sub.text = ", ".join(parts) if types.size() > 1 else "Click one to select only this one"
 		var rows := K.col(4)
 		for u in l.slice(0, 7 if T.k < 1.2 else 5):
@@ -144,7 +144,10 @@ func _one(u: Ent) -> void:
 	g.add_theme_constant_override("h_separation", 12)
 	g.add_theme_constant_override("v_separation", 7)
 	box.add_child(g)
-	_meter(g, "Hull", func(): return [u.hp / u.hp_max, "%d%%" % ceili(100 * u.hp / u.hp_max)], true)
+	if u.type == "soldiers":
+		_meter(g, "People", func(): return [u.hp / u.hp_max, "%d of %d" % [InfantryRules.people(u), InfantryRules.TEAM]], true)
+	else:
+		_meter(g, "Hull", func(): return [u.hp / u.hp_max, "%d%%" % ceili(100 * u.hp / u.hp_max)], true)
 	var d := Ui.spec(u)
 	if d.get("air", 0.0) > 1:
 		_meter(g, "Fuel", func(): return [u.air / d.air, "%d s" % int(u.air)])
@@ -195,7 +198,7 @@ func _actions(l: Array[Ent], types: Dictionary) -> void:
 	if types.size() == 1 and types.has("barge"):
 		return # it works alone
 	if l.size() == 1 and l[0].type != "lifter":
-		add.call("Drive" if Rules.UNITS[l[0].type].get("air", 0.0) == 0 else "Fly", "vehicles", func(): ui.used["drive"] = true; ui.drive.emit(l[0]), true)
+		add.call("Lead" if l[0].type == "soldiers" else "Drive" if Rules.UNITS[l[0].type].get("air", 0.0) == 0 else "Fly", "vehicles", func(): ui.used["drive"] = true; ui.drive.emit(l[0]), true)
 	if types.size() == 1 and types.has("scout"):
 		add.call("Find islands", "look", func(): ui.order_all({"t": "patrol"}))
 	if types.size() == 1 and types.has("striker"):
@@ -204,7 +207,7 @@ func _actions(l: Array[Ent], types: Dictionary) -> void:
 	var out := 0
 	var squad := l[0].squad
 	for u in l:
-		ground = ground and u.type in ["tank", "gunboat"]
+		ground = ground and Squads.fits(u)
 		out += int(not ui.aboard.has(u.id))
 		if u.squad != squad:
 			squad = ""
@@ -251,7 +254,7 @@ func status(u: Ent) -> String:
 		return "Comes back"
 	if u.hand != null:
 		return "You control it"
-	var words := {"move": "Moves", "go": "Moves", "hold": "Holds its place", "attack": "Attacks", "patrol": "Finds islands", "guard": "Guards the ship", "drop": "Carries a tank", "fetch": "Picks up a tank"}
+	var words := {"move": "Moves", "go": "Moves", "hold": "Holds its place", "attack": "Attacks", "patrol": "Finds islands", "guard": "Guards the ship", "drop": "Carries a unit", "fetch": "Picks up a unit"}
 	if u.type == "barge":
 		return "Brings %d %s, %d s" % [int(u.load), SupplyRules.NAMES[u.cargo], int(SupplyRules.arrives(ui.sim, u))] if u.task == "home" and u.load >= 1.0 else "Loads at %s" % ui.sim.island(u.task_isle).name if u.task_isle != "" else "Works alone"
 	if o == "escort":
@@ -315,11 +318,11 @@ func _island() -> void:
 	if ours:
 		_builds(i)
 	else:
-		var b := K.button("Send tanks", "take", "MainButton", func(): ui.send_tanks(i))
+		var b := K.button("Send units", "take", "MainButton", func(): ui.send_tanks(i))
 		b.custom_minimum_size.y = T.u(52)
 		live.append(func():
-			var n := ui.free_tanks().size()
-			K.put(b, "Send %d %s" % [n, "tank" if n == 1 else "tanks"] if n else "Send tanks: none are free"))
+			var free := ui.free_tanks()
+			K.put(b, "Send " + Ui.force(free) if free.size() else "Send units: none are free"))
 		box.add_child(b)
 		box.add_child(K.button("Scout it", "scout", "", func(): ui.scout_it(i)))
 
@@ -503,19 +506,19 @@ func _does(i: Object, t: String) -> String:
 		"pump":
 			return "Up to %d %s each minute, by boat" % [roundi(SupplyRules.PUMP[i.res]), SupplyRules.NAMES[i.res]]
 		"factory":
-			return "Builds tanks and gunboats"
+			return "Builds tanks, soldiers, boats"
 		"tower":
 			return "Hits ships, tanks, planes"
 		"flak":
 			return "Hits missiles and planes"
 		"trench":
-			return "Soldiers, cover for tanks"
+			return "Cover for soldiers and tanks"
 	return "%d Manpower each minute" % int(SiteRules.HOUSE_MEN)
 
 
 func _factory(f: Ent) -> Control:
 	var h := K.row(6)
-	for t in ["tank", "gunboat"]:
+	for t in ["tank", "soldiers", "gunboat"]:
 		var d: Dictionary = Rules.UNITS[t]
 		var n := 0
 		for q in f.queue:

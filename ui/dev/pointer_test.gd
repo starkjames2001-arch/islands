@@ -55,7 +55,7 @@ func _run() -> void:
 	await click(at(foundry.x + 20, foundry.z + 95))
 	check("a click on an island opens its card and clears the units", ui.isle == "foundry" and ui.sel.is_empty() and ui.side.panel.visible)
 	await press("Send 3 tanks")
-	check("Send tanks sends the tanks on board", last()[0] == "command" and last()[1] == 3 and ui.sel.size() == 3)
+	check("Send units sends the units on board", last()[0] == "command" and last()[1] == 3 and ui.sel.size() == 3)
 	ui.open_island("cinder")
 	await tick()
 	var n := sim.buildings.size()
@@ -139,7 +139,7 @@ func _run() -> void:
 	sim.sides[0].steel = 40
 	sim.sides[0].fuel = 40
 	n = c.queue.size()
-	await click(centre(ui.hangar.cards.tank.text))
+	await click(centre(ui.hangar.cards.lifter.text))
 	await click(centre(ui.hangar.cards.tank.name))
 	check("a click on the words of a card builds nothing", c.queue.size() == n)
 	await click(centre(ui.hangar.cards.tank.build))
@@ -147,7 +147,7 @@ func _run() -> void:
 	n = c.queue.size()
 	await click(centre(ui.hangar.chips.tank.missile))
 	check("a weapon on the card changes the weapon and builds nothing", sim.sides[0].kit.tank == "missile" and c.queue.size() == n)
-	check("the card says it", "missiles" in ui.hangar.cards.tank.text.text and "click Build" in ui.hangar.cards.tank.text.text)
+	check("the heading says it", "missiles" in ui.hangar.hint.text)
 	await click(centre(ui.hangar.cards.tank.build))
 	check("the next tank has this weapon", c.queue[-1].kit == "missile")
 	ui.goals.text = ui.goals.steps.filter(func(q: Dictionary) -> bool: return q.id == "train")[0].hangar

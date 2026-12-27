@@ -182,7 +182,7 @@ static func step(s: Sim) -> void:
 		if u.type == "robot":
 			if u.inside:
 				_add(robots, s.island(u.isle), u.side)
-		elif u.type == "tank":
+		elif u.lands():
 			var at := s.island_at(u.x, u.z)
 			if at != null:
 				_add(tanks, at, u.side)

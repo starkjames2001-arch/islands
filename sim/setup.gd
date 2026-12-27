@@ -49,10 +49,10 @@ static func start(s: Sim) -> void:
 		s.sides.append(side)
 	s.sides[0].carrier = _carrier(s, 0, 150.0, 830.0, -0.5)
 	s.sides[1].carrier = _carrier(s, 1, 2270.0, 800.0, PI)
-	for type: String in ["tank", "tank", "tank", "gunboat"]:
+	for type: String in ["tank", "tank", "tank", "gunboat", "soldiers"]:
 		CarrierRules.to_bay(s, s.add_unit(type, 0, 0.0, 0.0, 0.0))
 	s.sides[0].carrier.bay[2].set_kit("robots")
-	for type: String in ["tank", "tank", "gunboat"]:
+	for type: String in ["tank", "tank", "gunboat", "soldiers"]:
 		CarrierRules.to_bay(s, s.add_unit(type, 1, 0.0, 0.0, 0.0))
 	FlightRules.to_deck(s, s.add_unit("scout", 0, 0.0, 0.0, 0.0))
 	FlightRules.to_deck(s, s.add_unit("scout", 1, 0.0, 0.0, 0.0))
@@ -102,6 +102,7 @@ static func _garrison(s: Sim, one: Island, row: Dictionary) -> void:
 		s.place("pump", 1, one, 1, true)
 		s.add_unit("tank", 1, one.x + 8.0, one.z, 0.0)
 		SupplyRules.new_boat(s, one)
+		s.add_unit("soldiers", 1, one.x - 9.0, one.z + 6.0, one.dock).guard = true
 
 
 ## The base of the enemy has a factory, and units that always stay there.

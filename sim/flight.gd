@@ -345,7 +345,7 @@ static func _protect_ship(s: Sim, c: Ent, u: Ent) -> void:
 static func _hang_tank(s: Sim, c: Ent, u: Ent) -> bool:
 	var tank := tank_for_lifter(c)
 	if tank == null:
-		s.say(u.side, "", "The lifter needs a tank on board the carrier.", c, "warn")
+		s.say(u.side, "", "The lifter needs a tank or soldiers on board the carrier.", c, "warn")
 		u.order = {"t": "idle"}
 		return false
 	c.bay.erase(tank)
@@ -360,6 +360,9 @@ static func tank_for_lifter(c: Ent) -> Ent:
 	for tank in c.bay:
 		if tank.type == "tank":
 			return tank
+	for team in c.bay:
+		if team.type == "soldiers":
+			return team
 	return null
 
 
@@ -720,7 +723,7 @@ static func _lift(s: Sim, u: Ent, goal: Goal) -> void:
 	if u.low <= HOVER_TIME or not fetch and s.island_at(u.x, u.z, -3.0) == null:
 		return
 	if fetch:
-		if tank.type == "tank":
+		if tank.lands():
 			pick_up(s, u, tank)
 	else:
 		put_down(s, u)

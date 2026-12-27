@@ -12,6 +12,7 @@ Tabs for indent. `class_name` on each script. Run `godot --headless --import` on
 | `sim/ent.gd` | `Ent` | One unit, building or missile |
 | `sim/sim.gd` | `Sim` | The war. More files next to it: nav, weather, islands, flight, torpedo, spot, squads, brain, save |
 | `world/world.gd` | `World` (Node3D) | Islands, sea, sky, weather, all models, effects |
+| `world/soldiers.gd`, `world/men.gdshaderinc` | `Soldiers` | All people of the units "soldiers", their boats and the fallen. One MultiMesh entry for each person; the shader moves legs and arms. Pictures and time: `world/dev/soldiers.tscn` |
 | `bridge/bridge.gd` | `Bridge` (Node3D) | The room, its stations and screens |
 | `audio/audio.gd` | `Audio` (Node) | All sound |
 | `ui/ui.gd` | `Ui` (CanvasLayer) | Top line, station screens, menus |
@@ -60,6 +61,9 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 
 ### Lost people at sea
 `Sim.rafts`, `Sim.swim`, `rescue(id)`. Rules: `sim/swimmers.gd`. All of it: `docs/RESCUE.md`.
+
+### Soldiers on foot
+`Ent.lands()`, `dug`, `beach`. Rules: `sim/infantry.gd`. All of it: `docs/SOLDIERS.md`.
 
 ### Shipbuilding
 `sides[0].refit: ShipRefit` (null for the enemy), `Sim.wrecks`. Rules: `sim/refit.gd`, `sim/salvage.gd`. All of it: `docs/REFIT.md`.

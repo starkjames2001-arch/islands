@@ -5,7 +5,7 @@ extends Node3D
 
 signal thunder(volume: float) ## a clap of thunder is heard now
 
-const AFLOAT := {"carrier": [47.5, 9.4], "carrier0": [50.0, 11.0], "gunboat": [8.7, 2.6], "barge": [7.6, 3.1]} ## half length and width on the water
+const AFLOAT := {"carrier": [47.5, 9.4], "carrier0": [50.0, 11.0], "gunboat": [8.7, 2.6], "barge": [7.6, 3.1], "soldiers": [2.9, 1.3]} ## half length and width on the water
 const AIR := ["scout", "striker", "lifter"]
 const FLAG := [Color("e07b2a"), Color("a3211d"), Color("e6e6df")]
 const ROOM := AABB(Vector3(-44.8, 21.0, -6.2), Vector3(16.8, 4.0, 12.4)) ## the bridge room in the carrier
@@ -33,6 +33,7 @@ var fx := Fx.new()
 var decks: RefitDecks ## what is built in the places of the ship of the player, outside
 var wrecks: SeaWrecks ## old ships that stick out of the sea
 
+var people: Soldiers ## soldiers on foot and in their boats
 var rafts: SeaRafts ## people from lost units who wait for a boat
 var nature: NatureFx ## eruptions, tides and falling rocks
 
@@ -152,6 +153,8 @@ func setup(s: Variant) -> void:
 	add_child(_root)
 	wrecks = SeaWrecks.new()
 	_root.add_child(wrecks)
+	people = Soldiers.new()
+	_root.add_child(people)
 	rafts = SeaRafts.new()
 	_root.add_child(rafts)
 	var pts := []
@@ -335,6 +338,7 @@ func sync(alpha: float, dt: float) -> void:
 				_views.erase(id)
 				_hidden.erase(id)
 				_drop(v)
+	people.sync(dt, alpha, self, cam)
 	for v in _wrecks:
 		_sink(v, dt)
 		if AFLOAT.has(v.e.type) and v.gone < 8.0:
@@ -538,7 +542,7 @@ func _unit(v: View, e: Variant, alpha: float, dt: float) -> void:
 	if not v.seen: # nothing more to do for a unit that nobody sees
 		v.y = NAN
 		return
-	var foot: bool = e.type == "tank" or e.type == "robot"
+	var foot: bool = e.type == "tank" or e.type == "robot" or e.type == "soldiers"
 	var b := Basis(Vector3.UP, -v.a)
 	if foot and ground_y(v.x, v.z) > Sea.Y + 0.12:
 		v.land = true
@@ -568,7 +572,7 @@ func _unit(v: View, e: Variant, alpha: float, dt: float) -> void:
 		var rt := sea.wave(v.x - s * W, v.z + c * W)
 		var lf := sea.wave(v.x + s * W, v.z - c * W)
 		var big: bool = e.type == "carrier"
-		var ty := (bow + stern + rt + lf) * (0.10 if big else 0.22) - (0.9 if foot else 0.0)
+		var ty := (bow + stern + rt + lf) * (0.10 if big else 0.22) - (0.9 if e.type == "tank" else 0.0)
 		v.y = ty if is_nan(v.y) else lerpf(v.y, ty, 1.0 - exp(-dt * (3.0 if big else 9.0)))
 		var fast := clampf(e.v / 19.0, 0, 1)
 		var tl := Vector2((bow - stern) / (2 * L) * (0.7 if big else 0.8) + (0.0 if big else fast * 0.035), (rt - lf) / (2 * W) * (0.10 if big else 0.6))
@@ -592,6 +596,8 @@ func _unit(v: View, e: Variant, alpha: float, dt: float) -> void:
 				o.light_energy = maxf(night * 3.0, 1.5) if under else night * 3.0
 				o.visible = quality > 0 and (night > 0.03 or under and camera and not ROOM.has_point(v.n.transform.affine_inverse() * camera.global_position) and camera.global_position.distance_squared_to(v.n.position) < 14400.0)
 	if dt <= 0 or not show:
+		return
+	if e.type == "soldiers": # no dust like a tank, and no fire
 		return
 	if v.land and e.v > 1 and _every(v, dt * e.v * 0.3):
 		fx.dust(v.n.transform * Vector3(-2.6, 0.4, 1.6 if randf() < 0.5 else -1.6), 1.1, 0x9c9078)
@@ -782,9 +788,10 @@ func _fly(v: View, e: Variant, alpha: float, dt: float, show: bool) -> void:
 	if v.sling:
 		v.sling.visible = e.slung != null and not e.deck
 		if v.sling.visible and v.sling.get_child_count() < 2:
-			var t := Models.get_model("tank", e.side, e.slung.kit)
+			var t := Models.get_model(e.slung.type, e.side, e.slung.kit)
 			_part(v.sling, t.body)
-			_part(v.sling, t.gun)
+			if t.has("gun"):
+				_part(v.sling, t.gun)
 
 
 func _missile(e: Variant, alpha: float, dt: float) -> void:
@@ -999,7 +1006,12 @@ func _wreck(v: View) -> void:
 	_hidden.erase(v.id)
 	v.gone = 0.0
 	v.n.visible = v.seen
-	if v.foam and v.e.type == "tank":
+	if v.e.type == "soldiers":
+		people.lost(v.id, v)
+		if v.land: # no boat here that could sink
+			_drop(v)
+			return
+	if v.foam and (v.e.type == "tank" or v.e.type == "soldiers"):
 		v.foam.visible = false
 	if v.lamps:
 		v.lamps.visible = false
@@ -1061,7 +1073,7 @@ func _sink(v: View, dt: float) -> void:
 	else: # boats, and tanks in the water
 		v.n.position.y -= dt * (0.25 + t * 0.12)
 		v.n.basis = v.n.basis.orthonormalized() * Basis(Vector3(0, 0, 1), dt * 0.09) * Basis(Vector3.RIGHT, dt * 0.13)
-		if t < 6 and randf() < dt * 12:
+		if t < 6 and e.type != "soldiers" and randf() < dt * 12:
 			var p := v.n.position + Vector3(0, 3, 0)
 			fx.smoke(p, 1.1, 2.6)
 			if p.y > 1:
@@ -1125,7 +1137,7 @@ func _muzzle_of(v: View) -> Vector3:
 
 
 func _middle(v: View) -> Vector3:
-	var up: float = {"carrier": 9.0, "tower": 6.0, "factory": 5.0, "pump": 5.0, "flak": 4.0, "house": 3.0, "trench": 1.0}.get(v.e.type, 0.0 if AIR.has(v.e.type) or v.e.kind == "missile" else 1.8)
+	var up: float = {"carrier": 9.0, "tower": 6.0, "factory": 5.0, "pump": 5.0, "flak": 4.0, "house": 3.0, "trench": 1.0, "soldiers": 1.1}.get(v.e.type, 0.0 if AIR.has(v.e.type) or v.e.kind == "missile" else 1.8)
 	return v.n.position + Vector3(0, up, 0)
 
 
@@ -1224,6 +1236,9 @@ func _shot(e: Dictionary) -> void:
 	if not f.seen and not (to and to.seen):
 		return
 	var dur: float = e.get("time", 0.2)
+	if f.e.type == "soldiers":
+		_squad_shot(f, e, p, dur, to)
+		return
 	if e.get("close") and f.e.type == "carrier": # the small guns of the carrier
 		var g: Variant = decks.fire_flak(f.n.transform.affine_inverse() * p) if decks and f.side == 0 else f.m.small_guns[randi() % 3]
 		if g == null: # nothing stands there that could fire
@@ -1274,15 +1289,43 @@ func _shot(e: Dictionary) -> void:
 	_hits.append([time + dur, p, to.id if to else 0, 0.35 if aa else 2.0 if bomb else 1.6 if big or rocket or f.e.type == "carrier" else 0.8, kit])
 
 
+## Soldiers: short bursts of rifles, a rocket with its white trail, or a bag that somebody throws.
+func _squad_shot(f: View, e: Dictionary, p: Vector3, dur: float, to: View) -> void:
+	var kit: String = e.get("kit", f.kit)
+	var a := people.fire(f.id, p) if f.seen else Vector3.INF
+	if a == Vector3.INF: # nobody is drawn there
+		a = f.n.transform * Vector3(0, 1.8, 0)
+	var dir := (p - a).normalized()
+	match kit:
+		"rockets":
+			fx.muzzle(a, dir, 0.5)
+			for i in 4: # the gas behind the tube
+				fx.puff(a - dir * 2.0, -dir * randf_range(4, 9) + Vector3(0, randf_range(0, 1.5), 0), 0.4, randf_range(0.5, 1.0), 0xcfc9bb, 1.8, 0, Color(0, 0, 2.4, 0.5))
+			fx.tracer(a, p, dur, 0.36, 3, 1.0, Color(1.0, 0.75, 0.4))
+			var n := clampi(int(a.distance_to(p) / 3), 3, 16)
+			for i in n:
+				var k := float(i) / n
+				fx.puff(a.lerp(p, k) + Vector3(0, sin(k * PI), 0), Vector3(0, 0.4, 0), 0.22, 0.9, 0xd9d6cc, 1.8, 0, Color(0, 0, 0, 0.5), dur * k)
+		"charges":
+			dur = maxf(dur, 0.45)
+			fx.puff(a, (p - a) / dur + Vector3(0, 7.0 * dur, 0), 0.3, dur, 0x6a5c3e, 0, 14)
+		_:
+			fx.puff(a, dir * 2.0, 0.28, 0.07, 0xffd98a, 0.5, 0, Fx.GLOW)
+			for i in 3:
+				fx.tracer(a, p + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)), dur * (1.0 + i * 0.25), 0.10, 4.0, 0.0, Color(1.0, 0.8, 0.45))
+	if not e.get("hand"):
+		_hits.append([time + dur, p, to.id if to else 0, {"rockets": 1.5, "charges": 2.4}.get(kit, 0.3), kit])
+
+
 func _impact(e: Dictionary) -> void: # a shell of the player comes down
 	var p := Vector3(e.x, e.y, e.z)
-	if e.kit == "aa":
+	if e.kit == "aa" or e.kit == "rifles":
 		fx.puff(p, Vector3(0, 1, 0), 0.5, 0.15, 0xffc870, 0.8, 0, Fx.GLOW)
 		fx.puff(p, Vector3(0, 1.5, 0), 0.4, 0.8, 0x4b4641, 1.6, 0, Fx.SMOKE)
 	elif e.kit == "torpedo" or not e.id and p.y < 1.0 and ground_y(p.x, p.z) < 0.0:
 		fx.splash(p.x, p.z, 2.2 if e.kit == "torpedo" else 1.6 if e.big else 0.8)
 	else:
-		_boom(p, 1.8 if e.kit == "bomb" else 1.2 if e.big else 0.6)
+		_boom(p, 1.8 if e.kit == "bomb" or e.kit == "charges" else 1.2 if e.big else 0.6)
 
 
 func _shell(e: Dictionary) -> void: # a shell of the carrier gun flies high
@@ -1330,7 +1373,9 @@ func _shells() -> void: # shells that arrive now
 				fx.puff(p, Vector3(randf_range(-7, 7), randf_range(2, 9), randf_range(-7, 7)), 0.2 + 0.1 * s, 0.7, 0x6b5f4e if k % 2 else 0xffa445, 0, 20, Color(0 if k % 2 else 2, 0, 0, 0))
 			for k in ceili(2 * s):
 				fx.smoke(p, 0.7 * s, 1.6, 0x57524c)
-			if s > 1:
+			if h[4] == "charges":
+				_boom(p, 1.8)
+			elif s > 1:
 				fx.light(p + Vector3(0, 3, 0), 3, 30)
 
 
@@ -1346,7 +1391,11 @@ func _dead(e: Dictionary) -> void:
 		return
 	var u: String = e.get("unit", v.e.type if v else "tank")
 	var p := v.n.position if v else Vector3(e.x, ground_y(e.x, e.z), e.z)
-	_boom(p + Vector3(0, 1 if not v or v.size < 2 else 14, 0), 9.0 if u == "carrier" else 3.6 if e.get("big") or v and v.e.kind == "building" else 1.9 if u != "robot" else 0.6)
+	if u == "soldiers":
+		for i in 5 if p.y > 0.0 else 0:
+			fx.dust(p + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)), 1.0)
+	else:
+		_boom(p + Vector3(0, 1 if not v or v.size < 2 else 14, 0), 9.0 if u == "carrier" else 3.6 if e.get("big") or v and v.e.kind == "building" else 1.9 if u != "robot" else 0.6)
 	if u == "carrier":
 		shake = 1.5
 	if p.y < 0.5 and not AIR.has(u):

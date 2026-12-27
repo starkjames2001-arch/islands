@@ -155,7 +155,7 @@ func _take(u: Ent) -> void:
 	lost = {}
 	g.zoomed = false
 	_fresh = true
-	g.yaw = u.ta if u.type == "tank" else u.a
+	g.yaw = u.ta if u.lands() else u.a
 	g.pitch = -0.14
 	var why := g.sim.take_hand(u)
 	if why != "":
@@ -442,8 +442,8 @@ func camera(dt: float) -> float:
 	if not gone and (u.lock or u.hand == null): # the unit works alone: the view turns with it slowly
 		if u.flies:
 			g.yaw = lerp_angle(g.yaw, u.a, 1.0 - exp(-dt * 1.5))
-	var back := 21.0 if u.flies else 14.0 if u.type == "tank" else 24.0
-	var up := 5.0 if u.flies else 4.6 if u.type == "tank" else 8.0
+	var back := 21.0 if u.flies else 14.0 if u.type == "tank" else 13.0 if u.type == "soldiers" else 24.0
+	var up := 5.0 if u.flies else 4.6 if u.type == "tank" else 4.4 if u.type == "soldiers" else 8.0
 	back *= 1.0 - 0.25 * g.zoom
 	var p := clampf(g.pitch, -1.1, 0.7)
 	var look := Game._look(g.yaw, p)

@@ -8,6 +8,7 @@ const D := {
 	# units
 	"tank": "<path d='M2 14h20l-1.5 5h-17z M7 9h8v4H7z M15 10h8v2h-8z'/>",
 	"robots": "<path d='M7 9h10v8H7z M9 3h6v5H9z M3.500 10h2.500v6H3.500z M18 10h2.500v6H18z M8 18h3v4H8z M13 18h3v4h-3z'/>",
+	"soldiers": "<path d='M12 2a2.6 2.6 0 1 1 0 5.200a2.6 2.6 0 1 1 0-5.200z M9 8h6v7h-1v7h-4v-7H9z M4.500 5.500a2 2 0 1 1 0 4a2 2 0 1 1 0-4z M2.300 10.500h4.900v5.500h-.7v6h-3.500v-6h-.7z M19.500 5.500a2 2 0 1 1 0 4a2 2 0 1 1 0-4z M16.800 10.500h4.900v5.500h-.7v6h-3.500v-6h-.7z'/>",
 	"gunboat": "<path d='M1 14h22l-3.500 6H4z M7 9h6v4H7z M13 10h6v1.700h-6z M9 4h1.800v4H9z'/>",
 	"barge": "<path d='M1 14h22l-2 6H3z M5 8h5v5H5z M11 8h5v5h-5z M18 5h3v8h-3z'/>",
 	"scout": "<path d='M11 2h2v8l10 2v2.500l-10-.8V19l3 1.500V22H8v-1.500L11 19v-5.300L1 14.500V12l10-2z'/>",

@@ -276,6 +276,8 @@ func _next_type(s: Sim, c: Ent, maker: Ent) -> String:
 			return "striker"
 	if maker == c and s.sides[side].men < Spec.of("tank").men and s.count(side, "striker") < 6: # a plane needs few people
 		return "striker"
+	if s.count(side, "soldiers") * 3 < tanks and s.sides[side].men > Spec.of("soldiers").men + 4.0: # people who are left over
+		return "soldiers"
 	return "gunboat" if s.count(side, "gunboat") * 2 < tanks else "tank"
 
 
@@ -288,7 +290,7 @@ static func _has_in_queue(maker: Ent, type: String) -> bool:
 ## Gives units to the leader in waves.
 func _plan_ground(s: Sim) -> void:
 	var free: Array = s.own_units[side].filter(func(u: Ent) -> bool:
-		return not u.led and not u.guard and u.id != _raider and (u.type == "tank" or u.type == "gunboat"))
+		return not u.led and not u.guard and u.id != _raider and (u.lands() or u.type == "gunboat"))
 	var neutral := s.islands.any(func(one: Island) -> bool: return one.owner == -1)
 	if s.t > (plan.grab if neutral else _next_wave):
 		var keep := 0 if neutral else 1

@@ -12,6 +12,8 @@ func test_cycle() -> void:
 	c.x = 400.0
 	c.z = 850.0
 	var u := s.add_unit("striker", 0, 0.0, 0.0, 0.0)
+	u.hp_max = 400.0 # the guns of the island must not decide this test
+	u.hp = 400.0
 	FlightRules.to_deck(s, u)
 	t.same(u.alt, Rules.deck(0).alt, "on the deck")
 	var tower := at.buildings[0]

@@ -82,6 +82,14 @@ var folk := 0.0 ## people from the houses of its island
 # tank with robots
 var bots := 0.0
 
+# soldiers on foot: InfantryRules
+var dug := false ## they kneel or lie in cover
+var still := 0.0 ## seconds since they stopped
+var beach = null ## null, or [x, z, a]: where their rubber boat lies
+var ashore := false
+var den := Vector2.INF ## the place in cover that they run to
+var den_t := 0.0 ## time for the next look for cover
+
 # building
 var prog := 1.0 ## 0 to 1 while it is built
 var known := false ## the player has seen it
@@ -168,6 +176,11 @@ var run_m := 0.0 ## torpedo: metres since the start
 var tried_noise := 0
 var seen_by_foe := false
 var any := false ## a steered missile that also hits an enemy on its way
+
+
+## It drives or walks on islands and takes them, and it crosses the water without the ways of ships.
+func lands() -> bool:
+	return type == "tank" or type == "soldiers"
 
 
 func set_kit(new_kit: String) -> void:

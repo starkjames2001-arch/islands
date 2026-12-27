@@ -6,9 +6,10 @@ extends RefCounted
 const NEWS := [540.0, 240.0, 60.0] ## seconds before Rules.LAST_BATTLE: minutes 20, 25 and 28
 const MOST := 7 ## moments on the end screen
 const FRESH := 60.0 ## seconds without a hit: then a new attack begins
-const NAMES := {"tank": "tanks", "gunboat": "gunboats", "striker": "attack planes", "tower": "gun towers", "carrier": "the enemy carrier", "missile": "cruise missiles"}
+const NAMES := {"tank": "tanks", "soldiers": "soldiers", "gunboat": "gunboats", "striker": "attack planes", "tower": "gun towers", "carrier": "the enemy carrier", "missile": "cruise missiles"}
 const CURE := {
 	"tank": "Keep tanks and gunboats near your ship. The radio tells you when a group comes for it.",
+	"soldiers": "Keep tanks and gunboats near your ship. The radio tells you when a group comes for it.",
 	"tower": "Scout an island first, and keep your ship away from its gun towers.",
 	"striker": "Build an anti-air gun on your ship, and keep a unit with an anti-air gun near it.",
 	"missile": "Press {decoys} for decoys when a missile comes, and build an anti-air gun on your ship.",

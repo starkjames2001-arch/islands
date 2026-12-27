@@ -9,7 +9,7 @@ const AMBER := Color("e8c25a")
 const GROUP := {"engineer": "Engineers", "gunner": "Gunners", "deck": "Deck crew", "pilot": "Pilots", "soldier": "Soldiers"}
 const SKILL := [["New", AMBER], ["Trained", T.MUTED], ["Skilled", T.TEAL], ["Expert", T.ORANGE_HI]]
 ## what the people do who run no equipment: "3 free to repair and build"
-const FREE := {"engineer": "free to repair and build", "gunner": "more help to load the guns", "deck": "free to load the planes", "pilot": "free to fly planes", "soldier": "free for robot tanks and to help"}
+const FREE := {"engineer": "free to repair and build", "gunner": "more help to load the guns", "deck": "free to load the planes", "pilot": "free to fly planes", "soldier": "free for teams on land and robot tanks"}
 const NONE := {"engineer": "Nobody is free to repair and build", "gunner": "Nobody is free to help", "deck": "Nobody is free to load the planes", "pilot": "Nobody is free to fly", "soldier": "Nobody is free"}
 ## how fast each group does its work: a key of Ent.hands, the words in the group, the short words
 const SPEED := {"engineer": ["repair", "Repair speed", "repair"], "gunner": ["guns", "Guns load at", "guns"], "deck": ["deck", "Deck speed", "planes ready"]}
@@ -350,7 +350,7 @@ static func does(p: Person) -> String:
 		return "%s to the %s" % ["Runs" if p.run else "Goes", _place(p.goal)]
 	match p.task:
 		"unit":
-			return "In a plane" if p.job == "pilot" else "In a tank"
+			return "In a plane" if p.job == "pilot" else "On land with a team"
 		"swim":
 			return "Waits for a boat out there"
 		"saved":

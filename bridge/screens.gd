@@ -389,6 +389,7 @@ func mark(c: Control, p: Vector2, type: String, side: int, a: float, r: float) -
 	var s: PackedVector2Array
 	match type:
 		"tank": s = [p + (f + n * 0.8) * r, p + (f - n * 0.8) * r, p - (f + n * 0.8) * r, p - (f - n * 0.8) * r]
+		"soldiers": s = [p + (f * 0.9) * r, p + (n * 0.55 + f * 0.1) * r, p + (n * 0.75 - f * 0.7) * r, p - (n * 0.75 + f * 0.7) * r, p + (f * 0.1 - n * 0.55) * r]
 		"gunboat", "barge": s = [p + f * r * 1.3, p + (f * 0.3 + n * 0.6) * r, p + (n * 0.6 - f) * r, p - (n * 0.6 + f) * r, p + (f * 0.3 - n * 0.6) * r]
 		"scout", "striker", "lifter": s = [p + f * r * 1.2, p + (n * 1.1 - f * 0.8) * r, p - f * r * 0.35, p - (n * 1.1 + f * 0.8) * r]
 		"missile": s = [p + f * r * 1.3, p + n * r * 0.35 - f * r, p - n * r * 0.35 - f * r]

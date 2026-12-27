@@ -49,7 +49,7 @@ func _init() -> void:
 			"done": func(u: Ui) -> bool: return _near(u, "cinder", 230) or _own(u, "cinder")},
 		{"id": "map", "text": "Open the map: press {to_map}", "why": "On the map you give orders to tanks, boats and planes",
 			"done": func(u: Ui) -> bool: return u.mode == "map" or _own(u, "cinder")},
-		{"id": "cinder", "text": "Open the map (key {to_map}) and send tanks to Cinder", "map": "Click Cinder, then click Send tanks", "why": "Tanks can swim. They take the island, and Cinder has Fuel", "isle": "cinder",
+		{"id": "cinder", "text": "Open the map (key {to_map}) and send tanks to Cinder", "map": "Click Cinder, then click Send", "why": "Tanks can swim. They take the island, and Cinder has Fuel", "isle": "cinder",
 			"done": func(u: Ui) -> bool: return _own(u, "cinder")},
 		{"id": "pump", "text": "Build a supply depot on Cinder, on the map (key {to_map})", "map": "Click Cinder and build a supply depot", "why": "Then the island works for you, and its boat brings Fuel to your ship", "isle": "cinder",
 			"done": func(u: Ui) -> bool: return _pump(u, "cinder")},
@@ -70,7 +70,7 @@ func _init() -> void:
 		{"id": "drive", "text": "Your tanks reach Foundry. Drive one yourself: press {to_vehicles}", "vehicles": "Drive with {forward}, {left}, {back}, {right}. Aim with the mouse, click to fire", "why": "If you like: the tanks also fight alone", "most": 45.0,
 			"done": func(u: Ui) -> bool: return _own(u, "foundry") or u.used.has("tank"),
 			"wait": func(u: Ui) -> bool: return not _tank_at(u, "foundry", 230.0)},
-		{"id": "foundry", "text": "Take Foundry", "map": "Take Foundry: click it, then click Send tanks", "why": "Steel there unlocks the heavy gun and missiles", "isle": "foundry",
+		{"id": "foundry", "text": "Take Foundry", "map": "Take Foundry: click it, then click Send", "why": "Steel there unlocks the heavy gun and missiles", "isle": "foundry",
 			"done": func(u: Ui) -> bool: return _own(u, "foundry")},
 		{"id": "pump2", "text": "Build a supply depot on Foundry", "why": "Its boat brings Steel. Steel builds units, buildings and your ship", "isle": "foundry", "most": 300.0,
 			"done": func(u: Ui) -> bool: return _pump(u, "foundry")},
@@ -200,11 +200,11 @@ func _tell(s: Dictionary, u: Ui) -> String:
 		if not way.is_empty():
 			return ("Your tanks swim to %s" if u.mode == "map" else "Your tanks swim to %s. You see them on the map (key {to_map})") % at.name + more
 		if _tanks(u).is_empty():
-			why = "Only tanks can take %s" % at.name
+			why = "Only tanks and soldiers can take %s" % at.name
 			return ("On the card Tank, click Build" if u.mode == "hangar" else "You have no tanks. Build some in the hangar: press {to_hangar}") + more
 		if _lost(u, isle):
 			why = "The enemy took it from you. Send more tanks than before"
-			return ("Take %s back: click it, then click Send tanks" if u.mode == "map" else "Take %s back: open the map (key {to_map}) and send tanks") % at.name + more
+			return ("Take %s back: click it, then click Send" if u.mode == "map" else "Take %s back: open the map (key {to_map}) and send tanks") % at.name + more
 		if s.id == "cinder" and at.owner == 1 and at.known == 1:
 			why = "The enemy holds it now. Send all your tanks"
 	elif s.id in ["pump", "pump2", "farm", "tower"]:
@@ -315,7 +315,7 @@ func _tanks(u: Ui) -> Array[Ent]:
 	var out: Array[Ent] = []
 	var c := u.carrier()
 	for one: Ent in u.sim.units + c.bay + c.out:
-		if one.side == 0 and one.type == "tank" and one not in out:
+		if one.side == 0 and one.lands() and one not in out:
 			out.append(one)
 	return out
 

@@ -263,7 +263,7 @@ func test_goals_know_losses() -> void:
 	t.check(u.goals.text.begins_with("You have no tanks"), u.goals.text)
 	s.carrier(0).bay = bay
 	_goal(u, "pump", "lost, on the map")
-	t.same(u.goals.text, "Take Cinder back: click it, then click Send tanks", "the way to do it")
+	t.same(u.goals.text, "Take Cinder back: click it, then click Send", "the way to do it")
 	t.same(s.command(0, s.carrier(0).bay.duplicate(), c.x, c.z), "", "tanks go")
 	_goal(u, "pump", "on the way")
 	t.same(u.goals.text, "Your tanks swim to Cinder", "they wait in the ship")
@@ -280,7 +280,7 @@ func test_goals_know_losses() -> void:
 	_take(s, "tern", 1)
 	_take(s, "foundry", 1)
 	_goal(u, "six", "two are lost")
-	t.same(u.goals.text, "Take Foundry back: click it, then click Send tanks. You hold 2 of 6 islands", "the last one")
+	t.same(u.goals.text, "Take Foundry back: click it, then click Send. You hold 2 of 6 islands", "the last one")
 	t.same(u.goals.isle, "foundry", "and its mark")
 	_take(s, "foundry", 0)
 	_goal(u, "six", "one is lost")

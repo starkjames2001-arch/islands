@@ -253,7 +253,7 @@ func has_pump(place: Island) -> bool:
 	return false
 
 
-## Enemy tanks are on the island or at its coast. Nobody can build in a battle. A boat out at sea does not stop the work.
+## Enemy tanks or soldiers are on the island or at its coast. Nobody can build in a battle. A boat out at sea does not stop the work.
 func siege(place: Island, side: int) -> bool:
 	for u in units:
 		if _besieges(u, place, side):
@@ -271,7 +271,7 @@ func besieger(place: Island, side: int) -> Ent:
 
 
 static func _besieges(u: Ent, place: Island, side: int) -> bool:
-	return u.side != side and u.type == "tank" and u.base.dmg > 0.0 and place.dist_to(u) < place.r + 25.0
+	return u.side != side and u.lands() and u.base.dmg > 0.0 and place.dist_to(u) < place.r + 25.0
 
 
 ## Number of units, also those on board. type "robots" = only tanks with robots.
@@ -785,3 +785,5 @@ func _step_unit(u: Ent) -> void:
 		CarrierRules.step(self, u)
 	else:
 		GroundRules.step(self, u)
+		if u.type == "soldiers":
+			InfantryRules.step(self, u)

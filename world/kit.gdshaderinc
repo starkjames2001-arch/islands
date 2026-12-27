@@ -12,9 +12,15 @@ uniform float wind = 0.25;
 uniform float time = 0.0;
 #endif
 varying flat float lamp;
+#ifdef MEN
+#include "res://world/men.gdshaderinc"
+#endif
 
 void vertex() {
 	lamp = COLOR.a;
+#ifdef MEN
+	pose(VERTEX, NORMAL, UV.x, INSTANCE_CUSTOM);
+#endif
 #ifdef CUT
 	ly = VERTEX.y;
 #endif

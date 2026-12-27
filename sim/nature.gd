@@ -220,7 +220,7 @@ static func _found(s: Sim) -> bool:
 	var n := s.nature
 	var one := s.island(n.island)
 	for u in s.units:
-		if u.type != "tank" or u.side == one.owner or u.ride != 0 or u.dist_xz(n.x, n.z) > n.r + u.r:
+		if not u.lands() or u.side == one.owner or u.ride != 0 or u.dist_xz(n.x, n.z) > n.r + u.r:
 			continue
 		_thank(s, u)
 		_tell(s, "help", n.x, n.z, {"side": u.side})
