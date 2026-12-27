@@ -37,7 +37,7 @@ var sel := {} ## id -> true. The selected units
 var isle := "" ## id of the island with the open card
 var armed := "" ## "missile": the next click on the map picks its target
 var placer := UiPlacer.new() ## the building that the player puts on an island now
-var used := {} ## what the player did, for the goals: helm, map, hangar, engine, order, drive
+var used := {} ## what the player did, for the goals: helm, map, hangar, engine, order, drive, job
 var mine: Array[Ent] = [] ## all units of the player, also those on board. Fresh five times a second
 var aboard := {} ## ids of the units that are inside or on the deck
 var alpha := 1.0 ## 0 to 1 between the last two steps of the Sim
@@ -671,7 +671,7 @@ func event(e: Dictionary) -> void:
 		"say":
 			toast(e.text, e.get("kind", "info"), e.get("at"))
 		"dead":
-			if e.get("side", 1) == 0 and e.get("unit", "") not in ["carrier", "robot", "missile"]:
+			if e.get("side", 1) == 0 and e.get("unit", "") not in ["carrier", "robot", "missile", "barge"]: # a sunk supply boat has its own message: boat_lost
 				var u: String = e.get("unit", "")
 				var n: String = Rules.UNITS.get(u, Rules.BUILDINGS.get(u, {"name": u})).name
 				toasts.several(n, "lost.", "danger", place_of(e if e.has("x") else null))

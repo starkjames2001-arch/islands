@@ -135,6 +135,7 @@ func _jobs() -> void:
 	var salt: Object = sim.island("saltmarsh")
 	var harrow: Object = sim.island("harrow")
 	var had := sim.buildings.duplicate()
+	ui.used["job"] = true # else the jobs come with the third island
 	ui.open_island("saltmarsh")
 	ui.side._tip = func(): return ui.side._job_words(salt, "port")
 	ui.refresh()
@@ -166,6 +167,31 @@ func _jobs() -> void:
 	await shot("map_jobs_change")
 	ui.open_island("harrow")
 	await shot("map_jobs_enemy")
+	# nobody is free: grey, with the reason
+	var bay := c.bay.duplicate()
+	c.bay.clear()
+	ui.open_island("harrow")
+	await shot("map_send_none")
+	c.bay = bay
+	ui.open_island("skerry")
+	await shot("map_send_unseen")
+	# the best place for a Port, far from the ship
+	salt.job = "supply"
+	var tern: Object = sim.island("tern")
+	var was: Array = [tern.owner, tern.known]
+	tern.owner = 0
+	tern.known = 0
+	sim.put("pump", 0, tern, 3)
+	c.px = 60.0; c.x = 60.0; c.pz = 60.0; c.z = 60.0
+	ui.goals.now = ui.goals._at("six")
+	ui.side._port_t = -99.0
+	ui.open_island("tern")
+	await shot("map_jobs_best")
+	ui.goals.now = ui.goals._at("foundry")
+	c.px = home.x; c.x = home.x; c.pz = home.y; c.z = home.y
+	sim.buildings.erase(tern.buildings.pop_back())
+	tern.owner = was[0]
+	tern.known = was[1]
 	for b in sim.buildings.filter(func(q: Ent) -> bool: return not had.has(q)):
 		sim.buildings.erase(b)
 		cinder.buildings.erase(b)

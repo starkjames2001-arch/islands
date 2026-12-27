@@ -77,11 +77,15 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 - **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim with the clock of the shield (`Rules.LAST_BATTLE`), the first job. The time stands still until a click or Enter.
 - **Goals** (`ui/goals.gd`): each step has `text` and `why`. A step can have other words for a station (`"ship": ...`), at the place (`near`) and in its panel (`panel`),
   so the goal never names a key that does something else there. A step with `wait` stands aside while it makes no sense (the engineers still work, no wreck is known),
-  comes back later, and goes away after 3 minutes. A step with `most` goes away after so many seconds: the gun tower on Foundry, one more ship part, driving a tank.
+  comes back later, and goes away after 3 minutes. The first work on the ship (`room`, `clear`, `first`) also waits when the player takes Cinder first: until Cinder has its depot, and in each fight. A step with `most` goes away after so many seconds: the gun tower on Foundry, one more ship part, driving a tank.
 - **First upgrade:** when 3 things are built and there is Steel for it, one goal names a place and the reason. It goes away with the first upgrade or after 3 minutes.
 - **At the helm** the plate with the reason stands in the window, under the screens.
 - **The first minute:** one enemy gunboat comes at the ship (`Setup.raid`, only in a new war with a player). The ship alone sinks it, so nobody can fail.
-- **The goal line never asks for something impossible.** A lost island: "Take Foundry back" with the way to do it. Tanks on their way: "Your tanks swim to Foundry". Autopilot: "Your ship sails to Cinder".
+- **The next island** (`ui/next.gd`, `UiNext`): "Take Tern next: no guns (key 2). You have 4 of 6 islands". It is the weakest near one, from what the player knows, and it stays at least 60 s.
+  An island that was ours comes a little earlier: "Take Foundry back: 5 guns. Bomb it first". An island without a scout: "Scout Harrow next".
+- **Goals that come back** (`UiNext.step`), never in a fight for an island and up to 15 s after it: Fuel below 5 without a Fuel island that works (names the island, then 3 minutes rest),
+  an island at the front after the first attack of the enemy leader, with 3 or more islands ("Make it a Stronghold", one time in a war), and engineers without a job for 60 s with more than 40 Steel (then 2 minutes rest). State: `Sim.notes.next`.
+- **The goal line never asks for something impossible.** A lost island: "Take Foundry back" with its guns and the way to do it. Tanks on their way: "Your tanks swim to Foundry". Autopilot: "Your ship sails to Cinder".
   No tanks: build some. An enemy who stops the building: who it is, and what to send. In the last 5 minutes of the shield the line counts down. Code: `UiGoals._tell()`.
 - **People in the water** (`ui/swimmers.gd`, docs/RESCUE.md): the first time in a war the goal line says how to send a boat. It stands aside when the case is over.
 - **Save:** `Sim.notes` keeps the step and `used`. A war without it finds the step from the islands that were taken.
@@ -94,6 +98,13 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 The real 3D world seen from above, with one continuous zoom. Far away it reads like a chart (icons, names, range circles).
 Near, it is the battle itself. Left click selects, left drag draws a box, right click orders. Click an island: a card on the right
 with what it makes, its guns, and big buttons (ours: Build supply depot / factory / tower. Not ours: Send tanks, Scout).
+- **The name of an island** shows a gun sign and the number of guns that work, as the player saw them last ("?" = not seen, also for own islands "0"). A shield means only Stronghold and protection.
+- **Card of another island** (`ui/intel.gd`, `UiIntel`): one sentence before the buttons says if the free units are enough: "3 guns. 4 tanks are enough", "5 guns. 6 tanks are too few: use planes or missiles first".
+  The orange button is the good choice: Send, or Scout for an island that nobody has seen. Nobody free: grey, with the reason. The numbers of tanks are measured (`UiIntel.TANKS`). Never use things here that the player has not seen.
+- **Jobs** on the card of an own island come with the third island, or when the player has used one. Each button says goods and guns; the pointer gives the exact numbers. A Stronghold is worth it with 4 guns.
+  The best island for a Port says so when it brings 7 goods a minute or more, and is not at the front.
+- **Supplies list:** "a minute" stands over the numbers. One sentence for each good fits the moment (short, runs out, more than you use, enough for so many tanks).
+
 Bottom: one row of cards for the units, in groups by type, also those on board. Click a card = select, double click = go there.
 
 ## Driving

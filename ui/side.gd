@@ -5,6 +5,10 @@ extends Control
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
 const WIDE := 344.0
+const JOBS_FROM := 3 ## islands
+const STRONG := 4 ## guns that make a Stronghold worth it
+const PORT_GAIN := 7.0 ## goods each minute that make a Port worth it
+const BRIEF := {"supply": ["all goods", "3 guns"], "hold": ["half goods", "6 guns"], "port": ["for boats", "1 gun"]}
 
 var ui: Ui
 var panel: PanelContainer
@@ -12,6 +16,8 @@ var box: VBoxContainer
 var scroll: ScrollContainer
 var live: Array[Callable] = [] ## each one refreshes a part of the card
 var _key := ""
+var _port := ["", 0.0] ## the best island for a Port, and its gain
+var _port_t := -99.0
 var _tip := Callable() ## while the pointer is on a job or a building: gives [text, color] for the line under the jobs
 
 
@@ -57,7 +63,7 @@ func refresh() -> void:
 			key += "%d.%d;" % [b.id, int(b.prog >= 1)]
 			key += str(b.queue.size())
 		if i.known == 0:
-			key += "%s%s" % [i.job, i.job_t > 0.0]
+			key += "%s%s%s" % [i.job, i.job_t > 0.0, _shows_jobs(i)]
 		else:
 			key += i.known_job
 	if key != _key:
@@ -275,6 +281,9 @@ func _island() -> void:
 	var i: Object = ui.sim.island(ui.isle)
 	var ours: bool = i.known == 0
 	var who := "Ours" if ours else "Held by the enemy" if i.known == 1 else "Not seen yet" if i.known == null else "Free"
+	var old: float = ui.sim.t - i.seen_t if not ours and i.known != null and i.get("seen_t") != null else 0.0
+	if old > 60.0:
+		who += ". You saw it %d min ago" % int(old / 60.0)
 	var sub := K.label(who, 16, T.side_color(i.known).lightened(0.15) if i.known != null else T.MUTED, "medium")
 	_head(i.res, i.name, sub, T.TEXT)
 	var makes: String = {"fuel": "Makes Fuel", "steel": "Makes Steel", "men": "People join you here"}[i.res]
@@ -318,48 +327,86 @@ func _island() -> void:
 	if ours:
 		_builds(i)
 	else:
-		var b := K.button("Send units", "take", "MainButton", func(): ui.send_tanks(i))
-		b.custom_minimum_size.y = T.u(52)
-		live.append(func():
-			var free := ui.free_tanks()
-			K.put(b, "Send " + Ui.force(free) if free.size() else "Send units: none are free"))
-		box.add_child(b)
-		box.add_child(K.button("Scout it", "scout", "", func(): ui.scout_it(i)))
+		_send(i)
+
+
+## What to send, and the two buttons. The better one is orange.
+func _send(i: Object) -> void:
+	var tip := K.wrap("", 17, T.TEXT, "medium")
+	var b := K.button("Send units", "take", "", func(): ui.send_tanks(i))
+	b.custom_minimum_size.y = T.u(52)
+	tip.custom_minimum_size.x = panel.custom_minimum_size.x - 32.0 # the width first, or the card gets too high
+	var look := K.button("Scout it", "scout", "", func(): ui.scout_it(i))
+	box.add_child(tip)
+	box.add_child(b)
+	box.add_child(look)
+	live.append(func():
+		var free := ui.free_tanks()
+		var way := UiIntel.going(ui, i.id)
+		var force := free.duplicate()
+		force.append_array(way.filter(func(u: Ent) -> bool: return not free.has(u)))
+		var words := UiIntel.advice(ui, i, force)
+		K.put(tip, words[0])
+		K.tint(tip, T.GOOD if words[1] else Color("e8c25a"))
+		b.disabled = free.is_empty()
+		b.theme_type_variation = "MainButton" if words[1] and free.size() else ""
+		look.theme_type_variation = "MainButton" if i.known == null and ui.mine.any(func(u: Ent) -> bool: return u.type == "scout") else ""
+		b.icon = UiIcons.tex("take", 20 * maxf(1.0, T.k)) if free.size() else null
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF if free.size() else TextServer.AUTOWRAP_WORD_SMART
+		K.put(b, "Send " + Ui.force(free) if free.size() else _nobody(way)))
+
+
+## Why nobody can go: "No free units: 5 tanks are on the way"
+func _nobody(way: Array[Ent]) -> String:
+	var all := way if not way.is_empty() else ui.goals.tanks(ui)
+	if all.is_empty():
+		return "You have no tanks. Build some in the hangar"
+	return "No free units: %s %s %s" % [Ui.force(all), "is" if all.size() == 1 else "are", "on the way" if not way.is_empty() else "busy"]
 
 
 func _guns(i: Object) -> void:
 	var n := {}
 	for b in _buildings(i):
 		n[b.type] = n.get(b.type, 0) + 1
-	var h := K.row(3)
-	var s := ui.map.shields(i)
-	for k in 3:
-		h.add_child(K.icon("shield", 16, Color("e8c25a") if k < s else T.LINE))
+	var h := K.row(10, [K.icon("tower", 20, T.MUTED)])
 	var words := []
 	for t in ["tower", "flak", "trench", "pump", "factory", "house"]:
 		if n.has(t):
 			words.append("%d %s%s" % [n[t], Rules.BUILDINGS[t].name.to_lower(), ("es" if t == "trench" else "s") if n[t] > 1 else ""])
-	if i.silent.size() > 0 and words.size():
-		words.append("%d guns silent" % i.silent.size() if i.silent.size() > 1 else "1 gun silent")
-	h.add_child(K.gap(0, 5))
-	h.add_child(K.wrap(", ".join(words) if words.size() else "Send a scout to see its guns" if i.known == null else "No guns", 16, T.TEXT))
+	var silent: int = n.get("tower", 0) + n.get("flak", 0) - UiIntel.guns(ui, i)
+	if silent > 0 and i.known != null:
+		words.append("%s silent" % UiIntel.words(silent))
+	if i.known == null:
+		return # the advice says it
+	h.add_child(K.wrap(", ".join(words) if words.size() else "No buildings", 16, T.TEXT))
 	box.add_child(h)
 
 
 ## The job of the island: three buttons, and one line that says what the job, or the thing under the pointer, does.
 func _jobs(i: Object) -> void:
-	var h := K.row(6, [K.label("Job", 16, T.MUTED)])
-	for job in IsleRoles.LIST:
+	var h := K.row(6)
+	for job in IsleRoles.LIST if _shows_jobs(i) else [] as Array[String]:
 		var name := K.label(IsleRoles.NAMES[job], 16, T.TEXT, "bold" if i.job == job else "medium")
-		var c: UiCard = UiCard.make(K.row(5, [K.icon(UiSupplies.JOB_ICON[job], 15), name]), func(): _take_job(i, job), Vector2(7, 4))
+		var c: UiCard = UiCard.make(K.col(-2, [K.row(5, [K.icon(UiSupplies.JOB_ICON[job], 15), name]), K.label(BRIEF[job][0], 16, T.MUTED, "cond"), K.label(BRIEF[job][1], 16, T.MUTED, "cond")]), func(): _take_job(i, job), Vector2(7, 4))
 		c.size_flags_horizontal = SIZE_EXPAND_FILL
 		c.custom_minimum_size.y = T.u(T.BTN)
 		c.selected = i.job == job
 		c.tooltip_text = IsleRoles.TEXT[job]
 		_explain(c, func(): return _job_words(i, job))
 		h.add_child(c)
+	h.visible = h.get_child_count() > 0
+	var here := K.wrap("", 16, T.GOOD, "medium") # only on the best island for a Port
+	here.custom_minimum_size.x = panel.custom_minimum_size.x - 32.0
+	box.add_child(here)
+	live.append(func():
+		var gain := _best_port(i)
+		if here.visible != (gain > 0.0):
+			here.visible = gain > 0.0
+			place.call_deferred()
+		if gain > 0.0:
+			K.put(here, "Best place for your Port: +%d goods a minute" % roundi(gain)))
 	var tip := K.wrap("", 16)
-	tip.custom_minimum_size.y = T.fs(16) * 3.65 # three lines, so that nothing jumps under the pointer
+	tip.custom_minimum_size.y = T.fs(16) * (3.65 if h.visible else 2.45) # three lines, so that nothing jumps under the pointer
 	var bar := UiBar.make(6, T.TEAL)
 	bar.visible = i.job_t > 0.0
 	var undo := K.button("Undo", "", "", func():
@@ -388,7 +435,35 @@ func _jobs(i: Object) -> void:
 
 func _take_job(i: Object, job: String) -> void:
 	if i.job != job:
+		ui.used["job"] = true
 		ui.result(ui.sim.set_job(0, i, job))
+
+
+## A new player has one thing less to read: the jobs come with the third island.
+func _shows_jobs(i: Object) -> bool:
+	return i.job != "supply" or i.job_t > 0.0 or ui.used.has("job") or UiNext.held(ui) >= JOBS_FROM
+
+
+## Goods more each minute when this island is the Port: its own, and those of the other islands
+func _port_gain(i: Object) -> float:
+	var then := IsleRoles.after(ui.sim, i, "port")
+	return then.goods - SupplyRules.brings(ui.sim, i) + then.others
+
+
+## The gain, when this is the best island for a Port and it is worth it. Else 0. An island at the front is not safe with one gun.
+func _best_port(i: Object) -> float:
+	if not _shows_jobs(i) or IsleRoles.port_of(ui.sim, 0) != null:
+		return 0.0
+	if ui.sim.t - _port_t > 2.0 or ui.sim.t < _port_t: # many sums: each two seconds is enough
+		_port_t = ui.sim.t
+		_port = ["", 0.0]
+		for one: Object in ui.sim.islands:
+			if one.owner != 0 or one.job != "supply" or one.job_t > 0.0 or not ui.sim.has_pump(one) or ui.sim.siege(one, 0) or UiNext.at_front(ui, one):
+				continue
+			var gain := _port_gain(one)
+			if gain > _port[1]:
+				_port = [one.id, gain]
+	return _port[1] if _port[0] == i.id and _port[1] >= PORT_GAIN else 0.0
 
 
 ## While the pointer is on this card, the line under the jobs says what it does.
@@ -411,6 +486,8 @@ func _now(i: Object) -> Array:
 	if n > most:
 		return ["Guns: %d of %d work, the others are silent.%s" % [most, n, " A Stronghold uses 6." if most < 6 else ""], T.ORANGE_HI]
 	var more := " Room for %d more." % (most - n) if n < most else " That is all for this job." if most < 6 else ""
+	if i.job == "hold" and n < STRONG:
+		more = " A Stronghold is worth it with %d or more." % STRONG
 	return [("No guns." if n == 0 else "1 gun works." if n == 1 else "%d guns work." % n) + more, T.MUTED]
 
 
@@ -423,14 +500,16 @@ func _job_words(i: Object, job: String) -> Array:
 		return [why, T.ORANGE_HI]
 	var was: float = SupplyRules.brings(ui.sim, i)
 	var then := IsleRoles.after(ui.sim, i, job)
-	var words := "%d → %d %s a minute." % [roundi(was), roundi(then.goods), SupplyRules.NAMES[i.res]]
+	var words := "Worth it with %d guns or more. Now %d. " % [STRONG, IsleRoles.guns(i)] if job == "hold" else ""
+	words += "%d → %d %s a minute." % [roundi(was), roundi(then.goods), SupplyRules.NAMES[i.res]]
 	if job == "port":
-		words += " %s %s." % [{0: "No boat unloads", 1: "1 boat unloads"}.get(then.boats, "%d boats unload" % then.boats), "here" if then.others < 0.5 else "here: +%d" % roundi(then.others)]
+		var gain := roundi(_port_gain(i))
+		words = "%s: %d %s here, and %s." % ["Gain %+d goods a minute" % gain if gain != 0 else "No gain", roundi(then.goods), SupplyRules.NAMES[i.res], {0: "no other boat unloads", 1: "1 more boat unloads"}.get(then.boats, "%d more boats unload" % then.boats)]
 	var most := IsleRoles.limit(ui.sim, i)
 	if most != IsleRoles.GUNS[job]:
 		words += " Guns %d → %d." % [most, IsleRoles.GUNS[job]]
 	if job == "hold":
-		words += " 25% less damage, 2 times as long to take."
+		words += " Twice as long to take."
 	if IsleRoles.PRICE[job] > 0.0:
 		words += " %d Steel." % int(IsleRoles.PRICE[job]) if why == "" else " " + why
 	return [words + " No goods for %d s." % int(IsleRoles.TIME), T.TEXT if why == "" else T.ORANGE_HI]
