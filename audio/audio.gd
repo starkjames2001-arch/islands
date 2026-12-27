@@ -19,6 +19,7 @@ const S := {
 	"boom_huge": [["boom_huge"], 6.0, 220.0, 0.8],
 	"splash": [["splash"], -2.0, 32.0, 0.07],
 	"splash_big": [["splash_big"], 1.0, 60.0, 0.1],
+	"dirt": [["dirt"], 0.0, 30.0, 0.07],
 	"launch": [["missile_launch"], 2.0, 70.0, 0.2],
 	"torpedo": [["torpedo"], 0.0, 40.0, 0.2],
 	"flares": [["flares"], 0.0, 60.0, 0.5],
@@ -31,6 +32,7 @@ const FLAT := {
 	"click": ["ui_click", -6.0, "Ui", 0.03], "hover": ["ui_hover", -12.0, "Ui", 0.04], "order": ["ui_order", -6.0, "Ui", 0.08], "no": ["ui_no", -8.0, "Ui", 0.2],
 	"ready": ["ui_ready", -6.0, "Ui", 0.4], "good": ["ui_good", -4.0, "Ui", 0.8], "bad": ["ui_bad", -4.0, "Ui", 0.8], "radio": ["ui_radio", -9.0, "Ui", 1.0],
 	"alarm": ["alarm", -9.0, "Room", 3.0], "sonar": ["sonar", -6.0, "Room", 0.25], "notch": ["ui_notch", -5.0, "Room", 0.05], "switch": ["ui_switch", -5.0, "Room", 0.05],
+	"hit": ["hit", -5.0, "Ui", 0.05], "kill": ["kill", -3.0, "Ui", 0.1],
 	"groan": ["groan", -5.0, "Room", 3.0], "thud": ["metal_2", -3.0, "Room", 0.12], "thud2": ["metal_1", -6.0, "Room", 0.12],
 	"step1": ["step_1", -9.0, "Room", 0.1], "step2": ["step_2", -9.0, "Room", 0.1], "step3": ["step_3", -9.0, "Room", 0.1], "step4": ["step_4", -9.0, "Room", 0.1],
 }
@@ -202,10 +204,9 @@ func event(e: Dictionary) -> void:
 		"splash": at("splash_big" if e.get("hits", 0) else "splash", _to(e, 0.0), 2.0)
 		"impact": # a shell of the player comes down
 			var wet: bool = not e.id and e.y < 1.0
-			if e.kit != "aa": at("splash" if wet else "boom", _to(e, 0.0), -5.0 if e.big else -10.0)
-		"hit":
-			if e.get("dead", false): ui("good", -6.0)
-			else: ui("switch", -4.0)
+			if e.get("aimed"): _aimed(e, wet)
+			elif e.kit != "aa": at("splash" if wet else "boom", _to(e, 0.0), -5.0 if e.big else -10.0)
+		"hit": ui("kill" if e.get("dead", false) else "hit")
 		"dead":
 			var p := _to(e, 3.0)
 			if str(e.get("unit", "")) == "carrier": at("boom_huge", p, 3.0)
@@ -278,7 +279,7 @@ func _shot(e: Dictionary) -> void:
 	if kit in ["missile", "rocket"]: at("launch", from, -5.0)
 	elif kit == "torpedo": at("torpedo", from)
 	elif kit != "bomb": at("gun_big" if e.get("big", false) else "gun_small", from, 0.0)
-	if e.get("hand"): return # the sound of its end comes with "impact"
+	if e.get("hand") or e.get("aimed"): return # the sound of its end comes with "impact"
 	var id = e.get("to", null)
 	if me and typeof(id) in [TYPE_INT, TYPE_FLOAT] and int(id) == _v(me, "id", -1): # it hits our ship
 		get_tree().create_timer(wait).timeout.connect(func() -> void:
@@ -288,6 +289,13 @@ func _shot(e: Dictionary) -> void:
 	elif e.get("big", false) or kit in ["missile", "rocket", "bomb"]:
 		at("splash" if id == null else "boom", to, -6.0 if near else -4.0, wait)
 	elif id != null: at("metal", to, -12.0, wait)
+
+
+## A shell at the unit that the player drives comes down. It hits the hull, the water or the ground.
+func _aimed(e: Dictionary, wet: bool) -> void:
+	var gain := -12.0 if e.kit == "aa" else 0.0
+	if e.id: at("metal", _to(e, 1.0), gain - 4.0)
+	else: at("splash" if wet else "dirt", _to(e, 0.0), gain)
 
 
 func _engines(dt: float) -> void:

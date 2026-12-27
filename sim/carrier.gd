@@ -160,10 +160,17 @@ static func _autopilot(s: Sim, c: Ent) -> PackedFloat64Array:
 		if e == null or s.shielded(e):
 			c.order = {"t": "idle"}
 			c.clear_path()
-		elif c.dist_to(e) - e.r < c.spec.range * 0.8:
+		elif c.dist_to(e) - e.r < c.spec.range * 0.8 and Combat.sees(s, c, e):
 			c.clear_path()
 		elif c.path.is_empty() or c.repath < s.t:
-			GroundRules.route(s, c, e.x, e.z)
+			var to := Vector2(e.x, e.z)
+			if c.dist_to(e) - e.r < c.spec.range and not Combat.sees(s, c, e): # a hill is in the way: around it
+				to = GroundRules.view_place(s, c, e)
+				if to == Vector2.INF:
+					s.say(c.side, "", "A hill hides the target from the deck gun.", c)
+					c.order = {"t": "idle"}
+					return PackedFloat64Array([0.0, 0.0])
+			GroundRules.route(s, c, to.x, to.y)
 			c.repath = s.t + 4.0
 	while not c.path.is_empty() and c.dist_xz(c.path[0].x, c.path[0].y) < (36.0 if c.path.size() > 1 else 20.0):
 		c.path.remove_at(0)
@@ -186,6 +193,8 @@ static func _deck_gun(s: Sim, c: Ent) -> void:
 		e = CrewRules.my_target(s, c)
 	elif e == null or e.side == c.side or s.shielded(e) or c.dist_to(e) - e.r > c.spec.range or s.rnd() < 0.03 and not attack:
 		e = Combat.find_target(s, c, c.spec.range)
+	if not attack and CrewRules.fire_rule(s, c.side) == "free":
+		e = Combat.or_open(s, c, e, c.spec.range)
 	c.aim = e.id if e != null else 0
 	if e == null or c.spec.hits == 0:
 		if not c.live:
@@ -194,7 +203,7 @@ static func _deck_gun(s: Sim, c: Ent) -> void:
 	var want := c.bearing(e)
 	if not c.live:
 		c.ta = Rules.turn_to(c.ta, want, 1.6 * Sim.DT)
-	if c.cd <= 0.0 and absf(Rules.turn_diff(c.ta, want)) < 0.15:
+	if c.cd <= 0.0 and absf(Rules.turn_diff(c.ta, want)) < 0.15 and Combat.sees(s, c, e):
 		Combat.fire(s, c, e, s.numbers.gun if c.side == 1 else 1.0)
 
 

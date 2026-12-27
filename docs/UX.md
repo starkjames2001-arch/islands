@@ -80,6 +80,12 @@ Bottom: one row of cards for the units, in groups by type, also those on board. 
 - Tank and gunboat: W/S throttle, A/D turn the hull. The gun follows the mouse on its own. Camera behind, smooth.
 - Planes: the aircraft flies to where the mouse looks (also up and down). W/S = faster, slower. No rudder work.
 
+- **Shots at a tank or boat that the player drives can miss.** The gun aims at the place where the vehicle will be. The shell is slow (66 m/s), so turns and speed changes get out of its way.
+  An endless circle helps less near the enemy, because the gun guesses a part of the turn. Standing still or a straight way does not help. Near the enemy (20 m) nearly all shots hit.
+  A miss is a column of water or earth next to the vehicle, with its sound. Aircraft, the carrier, and all units with their crew are hit as before.
+- **Hills stop direct shots**, for both sides: tanks, boats, gun towers, trenches and deck guns. Bombs, cruise missiles, the far shells of the deck gun and all shots at or from aircraft go over them.
+  A tank whose target is behind a hill drives nearer until it sees it. A ship looks for water with a free line. When there is none, it says so and ends the order.
+- A hit and a kill by hand have their own sounds (metal, a plate that breaks). The deck gun kicks the view a little when the player fires it.
 - A hit on the driven vehicle: red edge, red arc on the side of the attacker, shake, sound. Hits on the carrier shake the view less when it is far away.
 - After a loss the view stays at the wreck and says what was lost and who did it. After 3.5 s it offers the nearest other vehicle (Tab) and the map.
   Nothing jumps alone.

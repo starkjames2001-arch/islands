@@ -1215,7 +1215,7 @@ func _shot(e: Dictionary) -> void:
 		return
 	var to: View = _views.get(e.get("to", 0) if e.get("to") != null else 0)
 	var p: Vector3
-	if to:
+	if to and not e.get("aimed"):
 		p = _middle(to)
 	elif e.get("x") != null:
 		p = Vector3(e.x, e.y if e.has("y") else maxf(ground_y(e.x, e.z), 0.0), e.z)
@@ -1269,20 +1269,46 @@ func _shot(e: Dictionary) -> void:
 		fx.tracer(a2, p, dur, 0.2, 12, e.get("arc", 0.3), Color(1.0, 0.75, 0.35))
 	else:
 		fx.tracer(a2, p, dur, 0.34 * s, 8.0 + 4.0 * s, e.get("arc", 1.2 + dur * 2.0))
-	if e.get("hand"): # its "impact" comes later
+	if e.get("hand") and f.e.type == "carrier": # the deck gun kicks
+		shake = maxf(shake, 0.3 * _on_ship(f.n.position))
+	if e.get("hand") or e.get("aimed"): # its "impact" comes later
 		return
 	_hits.append([time + dur, p, to.id if to else 0, 0.35 if aa else 2.0 if bomb else 1.6 if big or rocket or f.e.type == "carrier" else 0.8, kit])
 
 
 func _impact(e: Dictionary) -> void: # a shell of the player comes down
 	var p := Vector3(e.x, e.y, e.z)
-	if e.kit == "aa":
+	if e.get("aimed"):
+		_aimed(e, p)
+	elif e.kit == "aa":
 		fx.puff(p, Vector3(0, 1, 0), 0.5, 0.15, 0xffc870, 0.8, 0, Fx.GLOW)
 		fx.puff(p, Vector3(0, 1.5, 0), 0.4, 0.8, 0x4b4641, 1.6, 0, Fx.SMOKE)
 	elif e.kit == "torpedo" or not e.id and p.y < 1.0 and ground_y(p.x, p.z) < 0.0:
 		fx.splash(p.x, p.z, 2.2 if e.kit == "torpedo" else 1.6 if e.big else 0.8)
 	else:
 		_boom(p, 1.8 if e.kit == "bomb" else 1.2 if e.big else 0.6)
+
+
+## A shell at the unit that the player drives comes down: on its hull, or as a column of water or earth next to it.
+func _aimed(e: Dictionary, p: Vector3) -> void:
+	var s := 0.35 if e.kit == "aa" else 1.6 if e.big or e.kit == "missile" or e.kit == "rocket" else 0.8
+	if e.id:
+		var v: View = _views.get(e.id)
+		if v:
+			_burst_at(_middle(v), s)
+			if s > 0.4:
+				_flash(v)
+	elif p.y < 1.0 and ground_y(p.x, p.z) < 0.0:
+		fx.splash(p.x, p.z, 0.3 if e.kit == "aa" else 1.4 * s)
+	else:
+		p.y = maxf(p.y, ground_y(p.x, p.z))
+		for k in ceili((3.0 if e.kit == "aa" else 14.0) * fx.level): # earth goes up and falls down
+			var a := randf() * TAU
+			var out := randf_range(0.5, 4.0)
+			fx.puff(p, Vector3(cos(a) * out, randf_range(6.0, 13.0), sin(a) * out), randf_range(0.2, 0.5), randf_range(0.8, 1.4), 0x6b5f4e if k % 2 else 0x8d8064, 0.8, 20, Color(0, 0, 0.3, 0.2))
+			fx.dust(p + Vector3(cos(a), 0.3, sin(a)) * s, 1.6 * s)
+		if e.kit != "aa":
+			fx.puff(p + Vector3(0, 0.5, 0), Vector3.ZERO, 0.8 * s, 0.12, 0xffe0a0, 0.8, 0, Fx.GLOW)
 
 
 func _shell(e: Dictionary) -> void: # a shell of the carrier gun flies high
@@ -1319,19 +1345,25 @@ func _shells() -> void: # shells that arrive now
 					var q := v.n.transform * Vector3(randf_range(-40, 40), 0, (22.0 + randf() * 12.0) * signf(randf() - 0.5))
 					fx.splash(q.x, q.z, 1.0)
 				p = v.n.transform * Vector3(randf_range(-38, 34), randf_range(5, 13), randf_range(-9, 9))
-		if s < 0.4:
-			fx.puff(p, Vector3(0, 1, 0), 0.5, 0.15, 0xffc870, 0.8, 0, Fx.GLOW)
-			fx.puff(p, Vector3(0, 1.5, 0), 0.4, 0.8, 0x4b4641, 1.6, 0, Fx.SMOKE)
-		elif not v and water or h[4] == "torpedo":
+		if s >= 0.4 and (not v and water or h[4] == "torpedo"):
 			fx.splash(p.x, p.z, s if h[4] != "torpedo" else 2.2)
 		else:
-			fx.puff(p, Vector3.ZERO, 0.9 * s, 0.14, 0xffe0a0, 0.8, 0, Fx.GLOW)
-			for k in ceili(4 * s * fx.level):
-				fx.puff(p, Vector3(randf_range(-7, 7), randf_range(2, 9), randf_range(-7, 7)), 0.2 + 0.1 * s, 0.7, 0x6b5f4e if k % 2 else 0xffa445, 0, 20, Color(0 if k % 2 else 2, 0, 0, 0))
-			for k in ceili(2 * s):
-				fx.smoke(p, 0.7 * s, 1.6, 0x57524c)
-			if s > 1:
-				fx.light(p + Vector3(0, 3, 0), 3, 30)
+			_burst_at(p, s)
+
+
+## A shell bursts on a hull or on the ground. s below 0.4: a small one.
+func _burst_at(p: Vector3, s: float) -> void:
+	if s < 0.4:
+		fx.puff(p, Vector3(0, 1, 0), 0.5, 0.15, 0xffc870, 0.8, 0, Fx.GLOW)
+		fx.puff(p, Vector3(0, 1.5, 0), 0.4, 0.8, 0x4b4641, 1.6, 0, Fx.SMOKE)
+		return
+	fx.puff(p, Vector3.ZERO, 0.9 * s, 0.14, 0xffe0a0, 0.8, 0, Fx.GLOW)
+	for k in ceili(4 * s * fx.level):
+		fx.puff(p, Vector3(randf_range(-7, 7), randf_range(2, 9), randf_range(-7, 7)), 0.2 + 0.1 * s, 0.7, 0x6b5f4e if k % 2 else 0xffa445, 0, 20, Color(0 if k % 2 else 2, 0, 0, 0))
+	for k in ceili(2 * s):
+		fx.smoke(p, 0.7 * s, 1.6, 0x57524c)
+	if s > 1:
+		fx.light(p + Vector3(0, 3, 0), 3, 30)
 
 
 func _dead(e: Dictionary) -> void:
