@@ -621,6 +621,53 @@ func _swim() -> void:
 	await settle("map")
 
 
+## The last battle: she breaks off, and each station says the choice and the way to her.
+func _rounds() -> void:
+	var s := g.sim
+	var c := s.carrier(1)
+	var me := s.carrier(0)
+	g.ui.goals = UiGoals.new() # an earlier part put a step of its own in it
+	s.last_battle = true
+	s.island("redoubt").owner = 1
+	c.x = 1850.0
+	c.z = 750.0
+	me.x = 1700.0
+	me.z = 830.0
+	me.a = -0.6
+	me.hp = me.hp_max * 0.9
+	c.hp = c.hp_max * 0.7
+	Combat.hit(s, c, 30.0, me.id)
+	await war(1.0)
+	await frames(16)
+	want(g.ui.goals.text.begins_with("Round 1 of 3: sink the enemy carrier, "), g.ui.goals.text)
+	c.hp = c.hp_max * 0.65
+	await war(6.0)
+	for row: Array in [[KEY_1, "helm"], [KEY_2, "map"], [KEY_3, "hangar"], [KEY_4, "weapons"], [KEY_6, "engine"], [KEY_7, "crew"], [KEY_8, "ship"]]:
+		await tap(row[0])
+		await settle(row[1])
+		if row[1] in ["helm", "weapons"]:
+			g._to_goal = false
+			g.yaw = wrapf(atan2(c.z - me.z, c.x - me.x) - me.a, -PI, PI) if row[1] == "helm" else atan2(c.z - me.z, c.x - me.x)
+			g.pitch = -0.02
+		await frames(20)
+		var top := g.ui.top
+		var line: Label = top.goal if top.goal.is_visible_in_tree() else top.under_text
+		want(s.duel.away and line.is_visible_in_tree() and line.text.begins_with("Follow it, ") and "Or repair: " in line.text, "%s: %s" % [row[1], line.text])
+		want(Rect2(Vector2.ZERO, g.ui.root.size).encloses(line.get_global_rect()), "%s: the line has room" % row[1])
+		await shot("rounds_" + row[1])
+	me.hp = me.hp_max * 0.4
+	s.duel.kind = "waits"
+	await frames(16)
+	want(g.ui.goals.text.begins_with("Repair now: "), g.ui.goals.text)
+	await shot("rounds_waits")
+	s.duel.away = false
+	s.last_battle = false
+	s.harm.clear()
+	me.hp = me.hp_max
+	await tap(KEY_ESCAPE)
+	await settle("bridge")
+
+
 func _play() -> void:
 	await frames(5)
 	await war(5 if parts in [["walk"], ["ship"]] else 30)
@@ -867,6 +914,7 @@ func _play() -> void:
 	want(not g.ui.opening.visible, "no opening card in a loaded war")
 	want(g.ui.goals.id not in ["raid", "room"] and g.ui.used.has("map"), "the goals go on: " + g.ui.goals.text)
 	await _feel()
+	await _rounds()
 	# the end
 	WarLog.hurt(g.sim, g.sim.carrier(1), 100.0)
 	g.sim.over = {"win": false, "t": g.sim.t}

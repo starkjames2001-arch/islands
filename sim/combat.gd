@@ -125,7 +125,7 @@ static func step_shots(s: Sim) -> void:
 			continue
 		s.shots.remove_at(i)
 		var e := s.ent(shot.target)
-		if e != null:
+		if e != null and not TorpedoRules.in_smoke(s, e):
 			hit(s, e, shot.dmg, shot.from)
 
 
@@ -164,7 +164,7 @@ static func hit(s: Sim, e: Ent, dmg: float, from_id: int, at = null) -> void:
 static func _hurt_system(s: Sim, e: Ent, blow: float) -> void:
 	var keys: Array = Rules.SYSTEMS.keys()
 	var key: String = keys[floori(s.rnd() * keys.size())]
-	TorpedoRules.hurt_part(s, e, key, 10.0 + s.rnd() * 25.0, blow)
+	TorpedoRules.hurt_part(s, e, TorpedoRules.lucky_part(s, e, key), 10.0 + s.rnd() * 25.0, blow)
 
 
 static func kill(s: Sim, e: Ent) -> void:
