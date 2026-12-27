@@ -11,13 +11,15 @@ signal opened(on: bool) ## Game shows the pointer while the card is open
 var ui: Ui
 var open := false
 var start_btn: Button
+var _texts: Array[Label] = []
 
 
 ## [icon, title, words]
-static func lines() -> Array:
+static func lines(s: Sim = null) -> Array:
 	return [
 		["carrier", "You", "You are the captain of an old cargo ship with %d people. The navy is gone." % RefitRules.BEDS],
 		["take", "Your aim", "Sink the enemy carrier. The island Kettle powers its shield: take Kettle. After %d minutes the shield fails by itself, and the carrier comes for you." % int(Rules.LAST_BATTLE / 60.0)],
+		["radio", "Your enemy", "%s leads the enemy.%s You will hear her on the radio." % [Rival.TITLE, " " + Rival.ABOUT[Rival.character(s)] if s else ""]],
 		["star", "Your first job", Keys.fill("An enemy gunboat comes. Press {to_weapons} and fire. Then repair your ship.")],
 	]
 
@@ -35,9 +37,10 @@ func _ready() -> void:
 	mid.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(mid)
 	var c := K.col(18, [K.label("Your orders", 40, T.TEXT, "title")])
-	for l: Array in lines():
+	for l: Array in lines(ui.sim as Sim):
 		var words := K.wrap(l[2], 19, T.TEXT)
 		words.custom_minimum_size.x = 620.0 * T.k
+		_texts.append(words)
 		c.add_child(K.row(18, [K.icon(l[0], 32, T.ORANGE_HI), K.col(0, [K.label(l[1], 21, T.TEXT, "title"), words])]))
 	start_btn = K.button("Start", "", "MainButton", close)
 	start_btn.custom_minimum_size = Vector2(220, T.u(54))
@@ -56,6 +59,9 @@ func look() -> void:
 
 
 func show_card() -> void:
+	var now := lines(ui.sim as Sim) # the enemy is another one in each war
+	for i in now.size():
+		_texts[i].text = now[i][2]
 	open = true
 	look()
 	opened.emit(true)

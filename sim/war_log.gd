@@ -19,6 +19,7 @@ const CURE := {
 
 ## Each event of the war comes here.
 static func hear(s: Sim, e: Dictionary) -> void:
+	Rival.event(s, e)
 	match e.type:
 		"capture":
 			if e.side == 0:
@@ -64,6 +65,7 @@ static func step(s: Sim) -> void:
 				s.say(0, "Radio", "The shield of the enemy carrier fails in %s. Then it comes for you." % ("%d minutes" % roundi(n / 60.0) if n > 60.0 else "1 minute"), null, "warn")
 	if s.last_battle and not s.story.any(func(q: Dictionary) -> bool: return q.do == "shield"):
 		_note(s, "shield", {})
+	Rival.step(s)
 
 
 ## Something hits the ship of the player. The carrier with a shield is far away: only its missiles come here.

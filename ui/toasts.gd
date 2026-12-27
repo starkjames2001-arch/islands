@@ -1,13 +1,16 @@
 class_name UiToasts
 extends Control
 ## Short messages at the bottom left. At most three, and only in the free part of the screen: never on a panel, a button or the station strip.
-## A click goes through them, only "Show" takes it. A green or blue message never takes the place of a red one: a red one without a place waits.
+## A click goes through them, only "Show" takes it. A green or blue message never takes the place of a red one: a red one without a place waits, and so does the enemy commander (`Rival`), who has her own colour.
 ## The same words do not come again within ten seconds, and equal news joins: "3 tanks lost". All go to the page Last messages (`UiMessages`).
 
 const T := preload("res://ui/theme.gd")
 const K := preload("res://ui/kit.gd")
-const COLOR := {"info": T.TEAL, "good": T.GOOD, "warn": Color("e8c25a"), "danger": T.DANGER}
-const ICON := {"info": "look", "good": "check", "warn": "warning", "danger": "warning"}
+const VOICE := Color("c9adff") ## the enemy commander: no other thing in the game has this colour
+const COLOR := {"info": T.TEAL, "good": T.GOOD, "warn": Color("e8c25a"), "danger": T.DANGER, Rival.RADIO: VOICE, Rival.SPEAKS: VOICE}
+const ICON := {"info": "look", "good": "check", "warn": "warning", "danger": "warning", Rival.RADIO: "radio", Rival.SPEAKS: "radio"}
+const NAME := {Rival.RADIO: "Enemy radio", Rival.SPEAKS: Rival.TITLE} ## these messages have a line with a name over the words
+const SHORT := {Rival.RADIO: "Enemy radio", Rival.SPEAKS: Rival.NAME} ## the same before the words, where there is only one line
 const KEEP := 20 ## messages on the page Last messages
 const FRESH := 4.0 ## seconds in which a new yellow message (often the answer to a click) stands before all others
 const WAIT := 20.0 ## a red message without a place waits at most so long
@@ -154,7 +157,12 @@ func _add(text: String, kind: String, at: Variant, big: bool, key := "") -> void
 
 
 static func _life(note: Dictionary) -> float:
-	return 14.0 if note.big else 9.0 if note.kind == "danger" else 6.0
+	return 14.0 if note.big else 9.0 if note.kind == "danger" or note.kind in NAME else 6.0
+
+
+## The words with the name of who speaks, for one line
+static func words(note: Dictionary) -> String:
+	return "%s: %s" % [SHORT[note.kind], note.text] if note.kind in NAME else note.text
 
 
 func _show(note: Dictionary) -> void:
@@ -167,7 +175,10 @@ func _show(note: Dictionary) -> void:
 	p.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	var l := K.label("", 23 if note.big else 17, Color.WHITE if note.big else Color("ffe3de") if kind == "danger" else T.TEXT, "title" if note.big else "medium")
 	var icon := K.icon(ICON[kind], 24 if note.big else 18, Color.WHITE if note.big else COLOR[kind])
-	var h := K.row(10, [icon, l])
+	var name := K.label(NAME.get(kind, ""), 16, COLOR[kind], "title")
+	var both := K.col(0, [name, l])
+	both.alignment = BoxContainer.ALIGNMENT_CENTER
+	var h := K.row(10, [icon, both])
 	p.add_child(h)
 	var b := K.button("Show", "", "FlatButton", func() -> void: ui.look_at.emit(note.at.x, note.at.y))
 	b.tooltip_text = "Show the place on the map"
@@ -175,7 +186,7 @@ func _show(note: Dictionary) -> void:
 	b.hide()
 	h.add_child(b)
 	box.add_child(p)
-	list.append({"note": note, "p": p, "st": st, "l": l, "icon": icon, "b": b, "left": _life(note), "age": 0.0, "wait": 0.0})
+	list.append({"note": note, "p": p, "st": st, "l": l, "name": name, "icon": icon, "b": b, "left": _life(note), "age": 0.0, "wait": 0.0})
 	_fit()
 
 
@@ -212,7 +223,7 @@ func _fit() -> void:
 		if on:
 			free -= 1
 			room -= high + 6.0
-		elif q.note.kind != "danger":
+		elif q.note.kind != "danger" and q.note.kind not in NAME:
 			gone.append(q)
 	for q in gone:
 		_drop(q)
@@ -240,12 +251,15 @@ func _words(q: Dictionary) -> float:
 	if _area.position.y > T.u(T.TOP) + 10.0:
 		wide = minf(wide, WIDE * maxf(1.0, T.k))
 	var line := T.font(font).get_height(T.fs(fs))
-	var most := maxi(1, int((_area.size.y - pad * 2.0) / line))
-	var lines := UiDraw.lines(note.text, wide, fs, font, most)
+	var named: bool = note.kind in NAME
+	q.name.visible = named and _area.size.y > line * 3.0 + pad * 2.0 # else the name stands before the words
+	var top: float = q.name.get_combined_minimum_size().y if q.name.visible else 0.0
+	var most := maxi(1, int((_area.size.y - pad * 2.0 - top) / line))
+	var lines := UiDraw.lines(words(note) if named and not q.name.visible else note.text, wide, fs, font, most)
 	K.put(q.l, "\n".join(lines))
 	q.p.custom_minimum_size.y = minf(T.u(T.BTN), _area.size.y)
 	q.p.reset_size()
-	return maxf(q.p.get_combined_minimum_size().y, line * lines.size() + pad * 2.0)
+	return maxf(q.p.get_combined_minimum_size().y, line * lines.size() + top + pad * 2.0)
 
 
 func sync(dt: float) -> void:

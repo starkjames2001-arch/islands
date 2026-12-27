@@ -133,6 +133,11 @@ func walk(to: String, run := true) -> bool:
 	return ok
 
 
+## All words of a screen
+func _words(n: Node) -> String:
+	return " ".join(n.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+
+
 ## Looks from the feet to a place: x, height over the floor, z
 func face(x: float, up: float, z: float) -> void:
 	var d := Vector3(x - g.feet.x, up - Bridge.EYE, z - g.feet.z)
@@ -286,6 +291,9 @@ func _raid() -> void:
 	button(MOUSE_BUTTON_LEFT, false)
 	want(s.ent(s.raid) == null and by_hand, "he sinks it at %d s" % s.t)
 	want(c.hp > c.hp_max * 0.95, "the hull is good: %d" % c.hp)
+	await war(8)
+	want(g.ui.toasts.log.any(func(q: Dictionary) -> bool: return q.kind == Rival.SPEAKS and q.text == Rival.LINES.fight[Rival.character(s)]), "the enemy commander speaks after the first fight")
+	await shot("raid_after")
 	await tap(KEY_E)
 	await settle("bridge")
 	g.feet = Game.START
@@ -630,6 +638,7 @@ func _play() -> void:
 	var t0 := g.sim.t
 	await frames(20)
 	want(g.ui.opening.visible and g.sim.t == t0, "the opening card is open and the time stands still")
+	want(_words(g.ui.opening).contains(Rival.ABOUT[Rival.character(g.sim)]), "the card says who the enemy is")
 	await shot("opening")
 	await tap(KEY_ENTER)
 	await frames(20)
@@ -874,6 +883,7 @@ func _play() -> void:
 	want(g.mode == "over", "the end begins")
 	g._over_for = 10
 	await settle("end")
-	var log := " ".join(g.ui.menu.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	var log := _words(g.ui.menu)
+	want(Rival.end_words(g.sim) in log, "the enemy commander has the last word")
 	want("Cruise missiles sank your ship" in log and "You took Cinder, your first island" in log, "the end tells the reason and the war")
 	await shot("end")

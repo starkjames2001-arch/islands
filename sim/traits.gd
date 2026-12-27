@@ -12,7 +12,7 @@ const OF := {
 	"maren": {"name": "Safe bay", "text": "Units of the owner repair 3 times as fast here."},
 	"anvil": {"name": "High ground", "text": "Gun towers here reach 15% further."},
 	"skerry": {"name": "Hidden rocks", "text": "Units and buildings here are only seen from near."},
-	"lantern": {"name": "Lighthouse", "text": "The owner sees all ships within 330 m."},
+	"lantern": {"name": "Lighthouse", "text": "The owner sees all ships within 330 m, and its radio hears what the enemy plans."},
 	"blacktor": {"name": "Oil smoke", "text": "Smoke hides planes: they take 40% less damage over the island."},
 	"redoubt": {"name": "Fortress", "text": "Buildings here are 30% stronger."},
 	"kettle": {"name": "Crater wall", "text": "The wall protects buildings: ships do 25% less damage to them."},

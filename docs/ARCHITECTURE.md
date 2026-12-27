@@ -67,11 +67,15 @@ An aircraft waits for a pilot, and a tank with robots for 2 soldiers (`CrewRules
 ### What the war remembers
 `Sim.story` (large moments), `harm` (who hurt the ship in the last attack), `notes` (the step of the goals, written by the UI), `raid` (id of the gunboat of the first minute). All optional in a save. Code: `sim/war_log.gd`.
 
+### The enemy commander
+`Sim.rival` = {last, did, wait, hunt}. `Rival.hear` gets each sentence of `Leader` of side 1 from `Sim.say`, `Rival.event` and `Rival.step` come from `WarLog`. It only reads the war and takes no random number (`test_rival_changes_nothing`).
+A new sentence in `Leader` needs a row in `Rival.ORDERS` (a test finds it). `tests/radio.gd` measures the messages in wars that the computer plays: how many, how often they come true, how long before the first shot.
+
 ### Events
 Dictionaries with `type`, `t` and: shot {from, to or x+z, time, big, close, kit}, hit {id, dead} (by the hand of the player), dead {id, x, z, unit, side, big}, missile {id, side}, burst {id, x, z, side},
 flares {side}, shell {from, x, z, time, side}, impact {x, y, z, side, kit, big, id, hits} (a shell by hand comes down, see `AimRules`), splash {x, z, hits}, torpedo, noise, torpend {x, z, kind}, launch, takeoff, landed, run, aboard, dropped, made {id, side, unit}, place, built {id, side}, capture {island, side, old},
 crew_hurt {who, name, job, place}, crew_dead (the same), crew_saved {who, name, job, by: type of the unit}, hired {who, name, job}, fire {place, key}, fire_out {place, key, name}, repaired {side, key, name},
-found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, nature {kind, stage: warn start fall hit help end, island, x, z} (see `Nature`), gift {id, side}, say {text, at: null or {x, z}, kind: info good warn}.
+found {island}, underfire {id}, system {side, key}, fixed, aground {side}, shield {id}, last, over {win}, nature {kind, stage: warn start fall hit help end, island, x, z} (see `Nature`), gift {id, side}, say {text, at: null or {x, z}, kind: info good warn, radio (her orders, read by our radio) rival (she speaks)}.
 `Game` takes them out of `sim.events` each frame and gives each one to `world.event(e)`, `audio.event(e)` and `ui.event(e)`.
 
 ## World
