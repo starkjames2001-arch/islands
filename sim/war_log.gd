@@ -33,7 +33,7 @@ static func hear(s: Sim, e: Dictionary) -> void:
 			if e.side == 1 and s.sides[1].lost == 0 and Rules.UNITS.has(e.unit) and e.unit not in ["carrier", "robot", "barge"]:
 				_note(s, "sunk", {"unit": e.unit})
 		"refit":
-			if e.do == "build":
+			if e.do in ["build", "swap"]:
 				_note(s, "ship", {"item": e.item})
 		"rescue":
 			_note(s, "rescue", {"text": "%s saved %s %s" % ["You" if e.you else SwimRules.saver(e.by), SwimRules.several(e.names), e.where], "n": e.names.size()})

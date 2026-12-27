@@ -23,6 +23,7 @@ func _init() -> void:
 		rows[key] = [key]
 	for role: String in RefitRules.ROLES:
 		var all: Array = ShipBrain.MARKS[role]
+		rows[role + " ship, 2"] = all.slice(0, 2)
 		rows[role + " ship, 3"] = all.slice(0, 3)
 		rows[role + " ship, 4"] = all
 	for key: String in TESTS:

@@ -13,11 +13,13 @@ There is never room for everything, and everything has a cost.
 - **Engineers build it.** The first job in the queue is in work. They walk to the place (`SLOTS.place`), carry steel and weld. Fires and heavy damage come first.
 - **Weight:** more than the engine can push (`LIFT`) makes the ship slower. **Power:** equipment takes units from the 8 of the ship; a generator gives more. When there is too little, the last thing that was switched on stops. **People:** who runs a thing does no other work, and a thing without its people works at half (see "Posts"). **Fuel:** engines, generator and smelter burn it.
 - **Damage:** a hit on a system also hits the things with this `part`. At 0 health a thing is a `wreck`. Repair it for half the price, or clear it and build something else. A magazine explodes, fuel tanks burn.
+- **Replace** (`do: "swap"`, item = the new thing): one job in the place of clear and build, for a thing that is `ok`. Steel = the price minus what the old thing gives back (never below 0), time = clear + build. While it waits, the old thing works; while the engineers work on it, it stands still (`in_work`). At the end the new thing is there with 100 health and without an upgrade. A cancelled or destroyed job gives the goods back.
+- A cancelled building job leaves the place `empty`, never scrap: scrap gives Steel.
 - The enemy has no refit (`null`) and works at the normal rates.
 
 ## Upgrades and roles
 A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision: more than 4 only by taking something else apart.
-- Two upgrades for each of 6 things (`MARKS`), one thing carries one. Order: `do: "mark"`, item = the upgrade, 40 s. **Each one that the ship has makes the next one dearer** (`MARK`, `MARK_MORE`): 15, 25, 35, 45 Steel and 3, 8, 13, 18 Manpower. The first is for minute 5 to 10, the last ones are a choice against 5 to 7 tanks. From one to the other of the same thing: 10 Steel, 20 s. A cancelled job gives the goods back, and a cancelled change leaves the old one.
+- Two upgrades for each of 6 things (`MARKS`), one thing carries one. The ship takes each upgrade only once, and it counts once (two vehicle stores with Flight store in an old war = 1). Order: `do: "mark"`, item = the upgrade, 40 s. **Each one that the ship has makes the next one dearer** (`MARK`, `MARK_MORE`): 15, 25, 35, 45 Steel and 3, 8, 13, 18 Manpower. The first is for minute 5 to 10, the last ones are a choice against 5 to 7 tanks. From one to the other of the same thing: 10 Steel, 20 s. A cancelled job gives the goods back, and a cancelled change leaves the old one.
 - The thing must be `ok`. It stands still while the job is the first in the queue (`in_work`). Jobs in the queue count for the limit.
 - The thing stands still only while the engineers really work on it, not while they repair something else first (`in_work`).
 - A new thing takes its power last from the system that it helps (`HELPS`): a radar mast does not weaken the radar.
@@ -37,10 +39,19 @@ A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision:
 | Vehicle store | Flight store | plane | attack planes hit 25% harder, planes ready 25% → 60% faster | no room for more units |
 | | Assembly line | yard | the hangar builds 35% faster | no help for planes |
 | Fuel tanks | Plane tanks | plane | planes fly 30% → 60% longer | 20 t |
-| | Ship tanks | yard | equipment burns 40% less Fuel | no help for planes |
+| | Ship tanks | yard | equipment burns 40% less Fuel, each unit costs 1 Fuel less (`fuel_for`, only while they work) | no help for planes |
 
-**Roles** (`ROLES`): 3 upgrades of one role on things that are `ok`, switched on and not in work. Too little power or too few people do not end it.
-Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`), and each unit needs 1 Manpower less (`ROLE_MEN`). One unit alone has the full speed.
+**Roles** (`ROLES`): upgrades of one role on things that are `ok`, switched on and not in work. Too little power or too few people do not end it.
+2 of them (`ROLE_HALF`) give half of the ability, 3 (`ROLE_AT`) all of it: `role_part` = 0.5 or 1. The larger number wins. When two roles have the same number, the present one stays; without a present one there is none.
+
+| | Half | Full |
+|---|---|---|
+| Gun ship: weapons load | x1.125 | x1.25 |
+| Plane ship: damage of attack planes / work on the deck | x1.25 / x1.5 | x1.5 / x2 |
+| Yard ship: two units at the same time, together | x1.2 | x1.4 |
+| Yard ship: Manpower for each unit | - | 1 less |
+
+In full: Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and planes on the deck are ready in half the time. Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`), and each unit needs 1 Manpower less (`ROLE_MEN`). One unit alone has the full speed.
 
 `Ent.ship` holds all effects. `RefitRules._does` makes it for the war and for the preview (`after`), so both say the same.
 
@@ -96,9 +107,13 @@ RefitRules.stands(sim, side, item) -> bool   # one is there and not destroyed (i
 RefitRules.has_job(refit, slot) -> bool
 RefitRules.price(do, item, slots[id], marks(sim)) # for an upgrade: the third value gives the lower price for a change, the fourth the higher price of the next one
 RefitRules.marks(sim) -> int                 # upgrades on the ship and in the queue
-RefitRules.role(sim) -> String               # gun | plane | yard | ""
+RefitRules.role(sim) -> String               # gun | plane | yard | "", from 2 upgrades on
+RefitRules.role_part(sim) -> float           # 0, 0.5 or 1: how much of the ability
+RefitRules.role_hopeless(sim) -> bool        # no full role is possible without changing or removing an upgrade, also counting the queue
+RefitRules.swaps(sim, slot) -> Array[String] # what can stand there instead: it fits and the ship has not too many. Islands and Steel: can()
+RefitRules.fuel_for / men_for(sim, side, type) -> float # what a unit costs on this ship
 RefitRules.role_count(sim) -> Dictionary     # {gun, plane, yard}: how many count now
-RefitRules.in_work(sim, slot) -> bool        # gets its upgrade now
+RefitRules.in_work(sim, slot) -> bool        # gets its upgrade now, or is being replaced
 RefitRules.burns(sim, slot) -> float         # Fuel each minute, with the upgrades
 RefitRules.people(item, mark) -> Dictionary  # {job: people}
 CrewRules.posts(sim) -> Dictionary           # {job: {need, filled, free, people}}
@@ -111,7 +126,7 @@ SalvageRules.at_work(sim) -> Dictionary      # the wreck at sea that the ship em
 CarrierRules.bay_size(sim, side) -> int      # in place of Rules.BAY: 8, and 4 more for each store
 CarrierRules.gun_rate(c) -> float            # loading speed of the deck gun, 0 = it cannot fire
 CrewRules.ward(sim) -> String                # where hurt people lie: "sick_bay" or "cabins"
-slots[id]: + stop "" | "power" | "fuel", manned, since, mark      ShipRefit: + mend, bay, speed, taken, role
+slots[id]: + stop "" | "power" | "fuel", manned, since, mark      ShipRefit: + mend, bay, speed, taken, role, part
 Ent: + power_max (in place of Rules.POWER), gun, ship, more_air      Person.task: + "build", "learn" (until Person.learns)
 ```
 
@@ -125,10 +140,12 @@ All have `text`: a finished sentence for the player. No `say` comes with them. A
 | `steel` | amount, from: ship, island, wreck, sunk. More: slot / island / id / x, z |
 | `wreck_found` | id, x, z: a wreck at sea is on the map now |
 | `power_out` | slot, item: it stops because of too little power |
-| `role` | role, text: the ship has a role now. role "" = it ended |
+| `role` | role, part, text: the role or its part changed. One event for each change. role "" = it ended |
 | `learned` | who, name, job, text: ready for the new job |
 
 ### Balance
+(All numbers in this part are from before 2026-12-27: no half roles, no Fuel saved for units, `ShipBrain` cleared and built in two jobs, its yard plan had a second vehicle store and no tanks, planes without a pilot hit fully.)
+
 **1. What each upgrade does** (measured 2026-12-26 with `tests/measure.gd`; no wars, so nearly no luck in it). All ships have the same equipment; only the upgrades differ. 1.35 = 35% more than the same ship without upgrades. Empty = no difference.
 
 | Ship | Deck gun near | Salvos far | Anti-air | Damage of 4 planes | Tanks a minute | Hull repair | Equipment built | Speed | Speed with heavy armour | Fuel burnt | Sight | Air time |

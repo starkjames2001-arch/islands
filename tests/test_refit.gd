@@ -812,10 +812,11 @@ func test_refit_roles() -> void:
 		for i in 4:
 			var q: Array = ROLE_SHIP[role][i]
 			_put(s, q[0], q[1], q[2])
-			t.same(RefitRules.role(s), role if i >= 2 else "", "%s with %d" % [role, i + 1])
+			t.same([RefitRules.role(s), RefitRules.role_part(s)], [role if i >= 1 else "", [0.0, 0.5, 1.0, 1.0][i]], "%s with %d" % [role, i + 1])
 			t.same(RefitRules.role_count(s)[role], i + 1, "count")
 		var news: Array = t.took_events(s, "role")
-		t.check(news.size() == 1 and news[0].role == role and news[0].text != "", "one message")
+		t.same(news.map(func(e: Dictionary) -> Array: return [e.role, e.part]), [[role, 0.5], [role, 1.0]], "two messages")
+		t.check(news[0].text.contains(RefitRules.ROLES[role].half) and news[1].text.ends_with(RefitRules.ROLES[role].text), "they say what it does")
 		_slot(s, ROLE_SHIP[role][3][0]).mark = ""
 		# neither power nor people end it
 		for p in s.sides[0].crew.people:
@@ -831,14 +832,181 @@ func test_refit_roles() -> void:
 		var first: String = ROLE_SHIP[role][0][0]
 		var other: String = {"gun": "dock_shop", "plane": "assembly", "yard": "shell_shop"}[role]
 		RefitRules.order(s, first, "mark", other)
-		t.same(RefitRules.role(s), "", "not while one is in work")
+		t.same([RefitRules.role(s), RefitRules.role_part(s)], [role, 0.5], "half while one is in work")
 		RefitRules.cancel(s, first)
-		t.same(RefitRules.role(s), role, "back")
+		t.same([RefitRules.role(s), RefitRules.role_part(s)], [role, 1.0], "back")
 		s.events.clear()
 		RefitRules.hurt(s, first, 500.0)
-		t.same(RefitRules.role(s), "", "a wreck ends it")
+		news = t.took_events(s, "role")
+		t.check(news.size() == 1 and news[0].part == 0.5 and "only half" in news[0].text, "a wreck takes half of it")
+		RefitRules.hurt(s, ROLE_SHIP[role][1][0], 500.0)
+		t.same([RefitRules.role(s), RefitRules.role_part(s)], ["", 0.0], "the next one ends it")
 		news = t.took_events(s, "role")
 		t.check(news.size() == 1 and news[0].role == "", "one message at the end")
+
+
+## Two roles with the same number: the present one stays. The larger number wins.
+func test_refit_role_tie() -> void:
+	var s := _wreck()
+	_put(s, "aft_star", "generator")
+	for mark: Array in [["star_room", "workshop", "shell_shop"], ["aft_port", "stores", "flight_store"], ["bow_mount", "mast", "gun_radar"]]:
+		_put(s, mark[0], mark[1], mark[2])
+	t.same(RefitRules.role(s), "gun", "2 against 1")
+	t.check(not RefitRules.role_hopeless(s), "the fourth can give all of it")
+	_put(s, "fore_star", "tanks")
+	s.sides[0].men = 50.0
+	t.same(RefitRules.order(s, "fore_star", "mark", "plane_tanks"), "", "the fourth for the other role")
+	t.check(RefitRules.role_hopeless(s), "2 and 2, also in the queue")
+	t.until(s, 200.0, _done.bind(s))
+	t.same([RefitRules.role(s), RefitRules.role_part(s)], ["gun", 0.5], "2 and 2: it stays")
+	RefitRules.order(s, "star_room", "clear")
+	t.check(not RefitRules.role_hopeless(s), "one goes: there is hope")
+	t.until(s, 200.0, _done.bind(s))
+	t.same([RefitRules.role(s), RefitRules.role_part(s)], ["plane", 0.5], "1 against 2")
+	# nothing was there before
+	s.sides[0].refit.role = ""
+	_slot(s, "star_room").merge({"state": "ok", "item": "workshop", "mark": "shell_shop", "hp": 100.0, "on": true}, true)
+	t.same([RefitRules.role(s), RefitRules.role_part(s)], ["", 0.0], "a tie at first: none")
+	# one of each
+	s = _wreck()
+	t.check(not RefitRules.role_hopeless(s), "an empty ship")
+	_put(s, "star_room", "workshop", "shell_shop")
+	_put(s, "aft_port", "stores", "flight_store")
+	t.check(not RefitRules.role_hopeless(s), "1 and 1")
+	_put(s, "engine", "big_engine", "tug_engine")
+	t.check(RefitRules.role_hopeless(s), "1, 1 and 1")
+
+
+## Each upgrade counts once, and the ship takes it only once.
+func test_refit_mark_once() -> void:
+	var s := _wreck()
+	s.sides[0].men = 50.0
+	_put(s, "aft_port", "stores")
+	_put(s, "aft_star", "stores")
+	RefitRules.order(s, "aft_port", "mark", "flight_store")
+	var no := "The ship has this upgrade already, and each one counts only once."
+	t.same(RefitRules.can(s, "aft_star", "mark", "flight_store"), no, "it is in the queue")
+	t.until(s, 200.0, _done.bind(s))
+	t.same(RefitRules.order(s, "aft_star", "mark", "flight_store"), no, "it is there")
+	t.same(RefitRules.can(s, "aft_star", "mark", "assembly"), "", "the other one")
+	_put(s, "aft_star", "stores", "flight_store") # an old war can have it
+	t.same(RefitRules.role_count(s).plane, 1, "it counts once")
+	t.same(RefitRules.role(s), "", "no role")
+	t.same(RefitRules.after(s, "aft_star", "stores", 100.0, false, "flight_store").role, "", "the preview too")
+
+
+## A new thing takes the place of an old one in one job.
+func test_refit_swap() -> void:
+	var s := _wreck(200.0)
+	var c := s.carrier(0)
+	var me := s.sides[0]
+	me.men = 50.0
+	t.same(RefitRules.swaps(s, "bow_gun"), ["heavy_gun"] as Array[String], "guns")
+	t.same(RefitRules.swaps(s, "bow_mount"), [] as Array[String], "an empty place")
+	t.check("Steel island" in RefitRules.can(s, "bow_gun", "swap", "heavy_gun"), "it needs an island")
+	_hold(s, ["foundry", "cinder"])
+	t.same(RefitRules.price("swap", "heavy_gun", _slot(s, "bow_gun")), {"steel": 58.0 - 10.0, "men": 0.0, "time": 110.0}, "the price")
+	t.same(RefitRules.price("swap", "old_engine", {"state": "ok", "item": "big_engine"}).steel, 0.0, "never below 0")
+	for row: Array in [["bow_gun", "light_gun", "It stands there already."], ["bow_gun", "flak", "It does not fit here."], ["bow_mount", "tubes", "There is nothing to replace."]]:
+		t.same(RefitRules.can(s, row[0], "swap", row[1]), row[2], row[1])
+	me.steel = 40.0
+	t.check(RefitRules.can(s, "bow_gun", "swap", "heavy_gun").begins_with("8 Steel short"), "Steel")
+	me.steel = 200.0
+	# it waits: the old gun works
+	RefitRules.order(s, "bow_mount", "build", "tubes")
+	var steel: float = me.steel
+	t.same(RefitRules.order(s, "bow_gun", "swap", "heavy_gun"), "", "order")
+	t.near(steel - me.steel, 48.0, 0.001, "paid")
+	t.check(RefitRules.works(s, "bow_gun") > 0.99 and CarrierRules.gun_rate(c) > 0.0, "the old gun fires")
+	RefitRules.hurry(s, "bow_gun")
+	t.check(RefitRules.in_work(s, "bow_gun") and CarrierRules.gun_rate(c) <= 0.0, "in work: it stands still")
+	t.same(RefitRules.problem(s, "bow_gun").cure, "The engineers replace it", "it says why")
+	_put(s, "fore_star", "stores")
+	_slot(s, "fore_star").hp = 10.0
+	t.run(s, 0.6)
+	t.check(not RefitRules.in_work(s, "bow_gun") and CarrierRules.gun_rate(c) > 0.0, "a repair comes first: it fires again")
+	_slot(s, "fore_star").hp = 100.0
+	steel = me.steel
+	RefitRules.cancel(s, "bow_gun")
+	t.near(me.steel - steel, 48.0, 1.01, "the goods come back")
+	t.same([_slot(s, "bow_gun").state, _slot(s, "bow_gun").item, c.gun], ["ok", "light_gun", "light_gun"], "the old gun stays")
+	RefitRules.cancel(s, "bow_mount")
+	# to the end
+	var said := RefitRules.after(s, "bow_gun", "heavy_gun")
+	s.events.clear()
+	_slot(s, "bow_gun").hp = 70.0
+	RefitRules.order(s, "bow_gun", "swap", "heavy_gun")
+	t.check(t.until(s, 400.0, _done.bind(s)) > 0.0, "done")
+	t.same([_slot(s, "bow_gun").state, _slot(s, "bow_gun").item, _slot(s, "bow_gun").hp, _slot(s, "bow_gun").on, _slot(s, "bow_gun").mark, c.gun], ["ok", "heavy_gun", 100.0, true, "", "heavy_gun"], "the new gun")
+	_same_ship(s, said, "the preview")
+	var news: Array = t.took_events(s, "refit")
+	t.check(news.size() == 1 and news[0].do == "swap" and news[0].item == "heavy_gun" and news[0].text.begins_with("Heavy gun ready"), "one message")
+
+
+func test_refit_swap_more() -> void:
+	# destroyed on the way: goods back, also Manpower
+	var s := _wreck(200.0)
+	var me := s.sides[0]
+	me.men = 50.0
+	_put(s, "star_room", "workshop", "dock_shop")
+	RefitRules.order(s, "star_room", "swap", "bunks")
+	t.near(me.men, 46.0, 0.001, "4 Manpower for the bunks")
+	t.same(RefitRules.can(s, "fore_star", "build", "bunks"), "The ship has it already.", "one that comes counts")
+	s.step()
+	s.events.clear()
+	var steel: float = me.steel
+	RefitRules.hurt(s, "star_room", 500.0)
+	t.check(me.steel - steel >= 7.0 and absf(me.men - 50.0) < 0.1, "the goods come back")
+	t.check("bunks stops: 7 Steel and its Manpower come back" in t.took_events(s, "refit_lost")[0].text, "and the message says it")
+	t.same([_slot(s, "star_room").state, _slot(s, "star_room").item, me.refit.queue.size()], ["wreck", "workshop", 0], "a wreck of the old thing")
+	# people come with the bunks, once, and the upgrade is gone
+	_put(s, "star_room", "workshop", "dock_shop")
+	RefitRules.order(s, "star_room", "swap", "bunks")
+	t.until(s, 200.0, _done.bind(s))
+	t.same([me.crew.people.size(), _slot(s, "star_room").mark, RefitRules.marks(s)], [28, "", 0], "4 more people")
+	t.run(s, 1.0)
+	t.check(not me.crew.tired, "they have beds")
+	RefitRules.order(s, "star_room", "swap", "sick_bay")
+	t.until(s, 200.0, _done.bind(s))
+	t.run(s, 1.0)
+	t.check(me.crew.people.size() == 28 and me.crew.tired, "without bunks they stay, and are tired")
+	# a generator: the power is right at the end, and the job survives a save
+	_put(s, "aft_star", "generator")
+	RefitRules.order(s, "aft_star", "swap", "stores")
+	t.run(s, 5.0)
+	s.events.clear()
+	var back := Save.unpack(JSON.parse_string(JSON.stringify(Save.pack(s))))
+	t.same(TestCrew._play(back), TestCrew._play(s), "the same 100 s later")
+	t.same([_slot(back, "aft_star").item, s.carrier(0).power_max], ["stores", 8], "no generator")
+
+
+## Whoever stops a building job has a free place, and no Steel out of nothing.
+func test_refit_cancel_leaves_no_scrap() -> void:
+	var s := _wreck()
+	RefitRules.order(s, "fore_star", "build", "workshop")
+	s.sides[0].refit.queue[0].done = 0.75
+	var steel := s.sides[0].steel
+	RefitRules.cancel(s, "fore_star")
+	t.same([_slot(s, "fore_star").state, _slot(s, "fore_star").item], ["empty", ""], "free")
+	t.near(s.sides[0].steel - steel, 5.0, 0.001, "25% comes back")
+
+
+## A unit costs 1 Fuel less with ship tanks, and never more comes back than was paid.
+func test_refit_unit_fuel() -> void:
+	var s := _wreck()
+	var c := s.carrier(0)
+	var me := s.sides[0]
+	me.men = 50.0
+	t.same(RefitRules.fuel_for(s, 0, "tank"), 3.0, "without")
+	_put(s, "fore_star", "tanks", "ship_tanks")
+	t.same([RefitRules.fuel_for(s, 0, "tank"), RefitRules.fuel_for(s, 0, "soldiers"), RefitRules.fuel_for(s, 0, "barge"), RefitRules.fuel_for(s, 1, "tank")], [2.0, 0.0, 0.0, 3.0], "with ship tanks")
+	me.fuel = 2.0
+	t.same(s.train(c, "tank"), "", "2 Fuel are enough")
+	t.near(me.fuel, 0.0, 0.001, "paid")
+	RefitRules.switch(s, "fore_star", false)
+	t.same(RefitRules.fuel_for(s, 0, "tank"), 3.0, "switched off")
+	s.cancel(c, 0)
+	t.near(me.fuel, 2.0, 0.001, "what was paid comes back")
 
 
 ## Each upgrade changes the number that the war uses.
@@ -883,6 +1051,7 @@ func test_refit_mark_effects() -> void:
 	t.near(c.ship.radar, 1.6, 0.001, "search radar")
 	t.near(c.ship.flak, RefitRules.FLAK * 0.8, 0.001, "search radar: anti-air")
 	t.same(RefitRules.stats(s).used, used, "search radar: no more power")
+	_put(s, "bow_mount", "mast") # else it is half a plane ship
 	_put(s, "aft_port", "stores", "flight_store")
 	t.near(c.ship.planes, 1.6, 0.001, "flight store")
 	t.near(c.ship.hit, 1.25, 0.001, "flight store: damage")
@@ -920,7 +1089,7 @@ func test_refit_role_effects() -> void:
 	_put(s, "bow_mount", "mast")
 	var was: float = c.ship.guns
 	_put(s, "bow_mount", "mast", "gun_radar")
-	t.near(c.ship.guns / was, 1.25, 0.001, "a gun ship")
+	t.near(c.ship.guns / was, 1.25 / 1.125, 0.001, "from half a gun ship to a gun ship")
 	# plane
 	s = _wreck()
 	c = s.carrier(0)
@@ -943,6 +1112,19 @@ func test_refit_role_effects() -> void:
 		Combat.hit(s, foe, 100.0, u.id)
 		t.near(with_it / (5000.0 - foe.hp), 1.25 * 1.5 if type == "striker" else 1.0, 0.001, "damage of a %s" % type)
 		RefitRules.refresh(s)
+	# half a role
+	s = _wreck()
+	c = s.carrier(0)
+	_put(s, "star_room", "workshop")
+	_put(s, "bow_mount", "mast", "gun_radar")
+	_put(s, "star_room", "workshop", "shell_shop")
+	t.near(c.ship.guns, 1.15 * 1.125, 0.001, "half a gun ship")
+	s = _wreck()
+	c = s.carrier(0)
+	_put(s, "aft_port", "stores", "flight_store")
+	_put(s, "fore_star", "tanks", "plane_tanks")
+	t.near(c.ship.planes, 1.6 * 1.5, 0.001, "half a plane ship")
+	t.near(c.ship.hit, 1.25 * 1.25, 0.001, "half a plane ship: damage")
 	# yard
 	s = _wreck()
 	c = s.carrier(0)
@@ -953,6 +1135,13 @@ func test_refit_role_effects() -> void:
 	var left: Array = c.queue.map(func(q: Dictionary) -> float: return q.left)
 	s.step()
 	t.near(left[1] - c.queue[1].left, 0.0, 0.0001, "one after the other")
+	_put(s, "star_room", "workshop", "dock_shop")
+	_put(s, "fore_star", "tanks", "ship_tanks")
+	left = c.queue.map(func(q: Dictionary) -> float: return q.left)
+	s.step()
+	for i in 3:
+		t.near(left[i] - c.queue[i].left, Sim.DT * 0.6 if i < 2 else 0.0, 0.0001, "half a yard ship, %d" % i)
+	_put(s, "fore_star", "tanks")
 	for q: Array in ROLE_SHIP.yard.slice(0, 3):
 		_put(s, q[0], q[1], q[2])
 	left = c.queue.map(func(q: Dictionary) -> float: return q.left)
@@ -988,7 +1177,7 @@ func test_refit_mark_preview() -> void:
 					RefitRules.refresh(s)
 					var text := "%s: %s in %s" % [ship, mark, slot]
 					_same_ship(s, said, text)
-					t.same(said.role, RefitRules.role(s), text + ", role")
+					t.same([said.role, said.role_part], [RefitRules.role(s), RefitRules.role_part(s)], text + ", role")
 					t.same(said.ship, s.carrier(0).ship, text + ", all effects")
 					said = RefitRules.after(s, slot, item, hp)
 					_same_ship(s, said, text + ", the same mark")
@@ -1042,7 +1231,8 @@ func test_refit_role_switched_off() -> void:
 	s.train(s.carrier(0), "tank")
 	t.near(s.sides[0].men, 3.0, 0.001, "2 Manpower")
 	RefitRules.switch(s, "star_room", false)
-	t.same(RefitRules.role(s), "", "a thing that is off does not count")
+	t.same(RefitRules.role_part(s), 0.5, "a thing that is off does not count")
+	t.same(RefitRules.men_for(s, 0, "tank"), 3.0, "half a yard ship saves no people")
 	s.cancel(s.carrier(0), 0)
 	t.near(s.sides[0].men, 5.0, 0.001, "never more back than it cost")
 
@@ -1063,6 +1253,11 @@ func test_refit_mark_save() -> void:
 	t.same([RefitRules.role(back), RefitRules.marks(back)], ["yard", 4], "role and limit")
 	t.same(back.sides[0].crew.posts, s.sides[0].crew.posts, "posts")
 	t.same(TestCrew._play(back), TestCrew._play(s), "the same 100 s later")
+	# a war from before there were half roles
+	s.sides[0].refit.part = 0.0
+	back = Save.unpack(Save.pack(s))
+	t.run(back, 1.0)
+	t.check(t.took_events(back, "role").is_empty() and back.sides[0].refit.part == 1.0, "a full role, no message")
 	# a war from before there were upgrades
 	s = _wreck()
 	_put(s, "star_room", "workshop")

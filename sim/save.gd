@@ -184,10 +184,12 @@ static func _wake(sim: Sim) -> void:
 		SalvageRules.start(sim)
 
 
-## A war from before there were upgrades and posts.
+## A war from before there were upgrades, half roles and posts.
 static func _new_posts(sim: Sim) -> void:
 	for one: Dictionary in sim.sides[0].refit.slots.values():
 		one.get_or_add("mark", "")
+	if sim.sides[0].refit.role != "" and sim.sides[0].refit.part == 0.0: # there were only full roles
+		sim.sides[0].refit.part = 1.0
 	var crew := sim.sides[0].crew
 	if crew.experts:
 		return

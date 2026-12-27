@@ -18,7 +18,7 @@ const PLANS := {
 	],
 	"yard": [
 		["port_room", "sick_bay"], ["bow_mount", "tubes"], ["star_room", "workshop"], ["deck_mount", "launcher"], ["hull", "plates"], ["aft_port", "stores"], ["aft_star", "generator"],
-		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["fore_port", "stores"], ["hull", "armour"],
+		["engine", "big_engine"], ["bow_gun", "heavy_gun"], ["fore_star", "magazine"], ["fore_port", "tanks"], ["hull", "armour"],
 	],
 }
 ## The upgrades of each plan, the best first. It buys them with Steel that it does not need for units.
@@ -48,8 +48,8 @@ static func think(s: Sim) -> bool:
 	_power(s)
 	_fire_far(s)
 	_use_role(s)
-	if not r.queue.is_empty(): # the new thing needs Steel as soon as the old one is gone
-		return r.queue[0].do == "clear" and r.queue[0].item != ""
+	if not r.queue.is_empty():
+		return false
 	var fight := s.t > Rules.LAST_BATTLE - 150.0 or not s.shielded(s.carrier(1)) # no time to change the gun or the engine
 	for id: String in r.slots: # what is lost comes first
 		if r.slots[id].state == "wreck":
@@ -69,12 +69,12 @@ static func think(s: Sim) -> bool:
 			continue
 		if row[1] == "armour" and RefitRules.stats(s, "hull", "armour").speed < 0.6:
 			continue
-		if one.state == "ok": # something older stands there: it goes when all is ready for the new one
+		if one.state == "ok": # something older stands there: the new one replaces it when there is enough Steel
 			if fight:
 				continue
-			if s.sides[0].steel + RefitRules.scrap(one) < d.steel + 1.0 or s.t - s.carrier(0).hurt < 30.0:
+			if s.sides[0].steel < RefitRules.price("swap", row[1], one).steel + 1.0 or s.t - s.carrier(0).hurt < 30.0:
 				return false
-			return _want(s, row[0], "clear", "")
+			return _want(s, row[0], "swap", row[1])
 		if row[1] == "plates" and RefitRules.stats(s, "hull", "armour").speed >= 0.6 and RefitRules.can(s, "hull", "build", "armour") == "":
 			return _want(s, "hull", "build", "armour")
 		return _want(s, row[0], "build", row[1])

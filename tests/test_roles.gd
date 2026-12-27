@@ -149,6 +149,28 @@ func test_job_undo() -> void:
 	t.run(s, IsleRoles.UNDO + 0.5)
 	t.check(IsleRoles.undo(s, 0, at) != "" and at.job == "hold", "too late")
 
+	# the player gave the port away: there is only one
+	s = _war(["cinder", "foundry"])
+	_done(s, "cinder", "port")
+	t.same(s.set_job(0, s.island("cinder"), "supply"), "", "no port any more")
+	t.same(s.set_job(0, s.island("foundry"), "port"), "", "the new port")
+	t.same(IsleRoles.undo(s, 0, s.island("cinder")), "Foundry is your Port now. Give it another job first.", "not two ports")
+	t.same([s.island("cinder").job, s.island("foundry").job], ["supply", "port"], "nothing changed")
+	t.same(IsleRoles.undo(s, 0, s.island("foundry")), "", "first the new one")
+	t.same(IsleRoles.undo(s, 0, s.island("cinder")), "", "then the old one")
+
+
+## Without its depot a stronghold still takes 2 times as long. During the change to it, it does not.
+func test_job_stronghold_without_depot() -> void:
+	var s := _war(["cinder"])
+	var at := s.island("cinder")
+	s.set_job(0, at, "hold")
+	t.same(IsleRoles.capture_speed(at), 1.0, "during the change")
+	t.run(s, IsleRoles.TIME + 0.2)
+	t.same(IsleRoles.capture_speed(at), 0.5, "a stronghold")
+	Combat.kill(s, at.buildings[0])
+	t.same([IsleRoles.active(s, at), IsleRoles.capture_speed(at)], ["", 0.5], "no depot")
+
 
 ## A stronghold far from the ship also pays: its boat carries half.
 func test_job_far_stronghold() -> void:

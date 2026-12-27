@@ -410,6 +410,7 @@ func train(maker: Ent, type: String) -> String:
 	var side := sides[maker.side]
 	var d := Spec.of(type)
 	var men := RefitRules.men_for(self, maker.side, type) if maker.kind != "building" else d.men
+	var fuel := RefitRules.fuel_for(self, maker.side, type) if maker.kind != "building" else d.fuel
 	if type == "barge":
 		return "Each island with a supply depot has its own supply boat."
 	if type == "missile" and maker.kind != "building" and RefitRules.has(self, maker.side, "launcher") <= 0.0:
@@ -430,12 +431,12 @@ func train(maker: Ent, type: String) -> String:
 		return "You need %d Steel." % d.steel
 	if side.men < men:
 		return "You need %d Manpower." % men
-	if side.fuel < d.fuel:
-		return "You need %d Fuel." % d.fuel
+	if side.fuel < fuel:
+		return "You need %d Fuel." % fuel
 	side.steel -= d.steel
 	side.men -= men
-	side.fuel -= d.fuel
-	maker.queue.append({"type": type, "men": men, "left": d.time, "kit": _kit_for_new(maker.side, type)})
+	side.fuel -= fuel
+	maker.queue.append({"type": type, "men": men, "fuel": fuel, "left": d.time, "kit": _kit_for_new(maker.side, type)})
 	return ""
 
 
@@ -462,7 +463,7 @@ func cancel(maker: Ent, i: int) -> String:
 	var d := Spec.of(maker.queue[i].type)
 	sides[maker.side].steel += d.steel
 	sides[maker.side].men += maker.queue[i].get("men", d.men)
-	sides[maker.side].fuel += d.fuel
+	sides[maker.side].fuel += maker.queue[i].get("fuel", d.fuel)
 	maker.queue.remove_at(i)
 	return ""
 
@@ -507,7 +508,7 @@ func produce(maker: Ent) -> void:
 	var refit := sides[maker.side].refit if maker.kind == "unit" else null
 	var k := 1.0
 	if refit != null and refit.role == "yard" and maker.queue.size() > 1:
-		k = RefitRules.ROLE_YARD / 2.0
+		k = lerpf(1.0, RefitRules.ROLE_YARD, refit.part) / 2.0
 		_produce_one(maker, 1, k)
 	if not maker.queue.is_empty():
 		_produce_one(maker, 0, k)
