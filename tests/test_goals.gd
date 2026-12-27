@@ -706,6 +706,10 @@ func test_goals_hold_the_islands() -> void:
 			t.same(s.build(0, s.island(id), "tower"), "", "a tower on " + id)
 	s.sides[0].steel = 100.0
 	_goal(u, "army", "then tanks")
+	var gun: Ent = s.island("cinder").buildings.filter(func(b: Ent) -> bool: return b.type == "tower")[0]
+	gun.type = "flak"
+	t.same(UiAdvice._missing(u, s.island("cinder")), 0, "an anti-air gun takes a place too: a tower more is silent")
+	gun.type = "tower"
 	t.check("press 3" in u.goals.text and "%" not in u.goals.text, u.goals.text)
 	s.sides[0].men = 2.0
 	_goal(u, "house_cinder", "few people: a house")
