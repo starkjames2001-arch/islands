@@ -195,14 +195,18 @@ func _row(r: Array) -> Control:
 	return K.col(0, [K.gap(6), K.row(8, [K.icon(r[0], 20, r[3]), K.label(r[1], 19, T.TEXT, "title"), K.grow(K.label(r[2], 21, T.TEXT, "num")), K.label(r[4], 21, T.DANGER if r[4].begins_with("-") else T.TEXT, "num")])])
 
 
-## "Trade 20 for" and a button for each other good.
+## "Trade 20 for" and a button for each other good. When it is not possible now, the buttons stay, but off: so the list does not move.
 func _trade(give: String, why: String) -> Control:
-	var line := K.row(8, [K.gap(0, 10), K.grow(K.label("Trade %d for" % int(SupplyRules.GIVE) if why == "" else why.trim_suffix("."), 15, T.TEXT if why == "" else T.MUTED))])
-	for g: Array in GOODS if why == "" else []:
+	var wait: float = ui.me().trade_t
+	var words := "Trade %d for" % int(SupplyRules.GIVE) if why == "" else "Trade in %d s" % ceili(wait) if wait > 0.0 else "Enemies at Port"
+	var line := K.row(8, [K.gap(0, 10), K.grow(K.label(words, 15, T.TEXT if why == "" else T.MUTED))])
+	for g: Array in GOODS:
 		if g[0] == give:
 			continue
 		var b := K.button("%d %s" % [int(SupplyRules.GET), g[1]], "", "", func(): ui.result(ui.sim.trade(0, give, g[0])))
 		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		b.disabled = why != ""
+		b.tooltip_text = why
 		line.add_child(b)
 	return line
 
