@@ -434,6 +434,11 @@ func _marks(s: Sim) -> void:
 	# a free place shows what can be upgraded
 	ui.ship.open("fore_star")
 	await shot("ship_mark_plan")
+	r.slots.star_room.mark = "dock_shop" # the list shows what fits it
+	RefitRules.refresh(s)
+	ui.ship.open("engine")
+	ui.ship.open("fore_star")
+	await shot("ship_mark_fits")
 	# two of three, the next one makes the role
 	r.slots.star_room.mark = "shell_shop"
 	r.slots.engine.mark = "race_engine"

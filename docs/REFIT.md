@@ -53,6 +53,8 @@ A ship carries only **4 upgrades** (`MARKS_MAX`). They are the lasting decision:
 
 In full: Gun ship: all weapons load 25% faster. Plane ship: attack planes hit 50% harder (`Ent.ship.hit`, used in `Combat.hit`), and all planes take 30% less damage (`Ent.ship.skin`). Yard ship: the hangar builds `queue[0]` and `queue[1]` at the same time, each at 70% speed: 40% more in total (`ROLE_YARD`), and each unit needs 1 Manpower less (`ROLE_MEN`). One unit alone has the full speed.
 
+The build list puts what fits the leading role first and says it (`UiPlace.next_mark`).
+
 `Ent.ship` holds all effects. `RefitRules._does` makes it for the war and for the preview (`after`), so both say the same.
 
 ## Posts (`sim/crew.gd`)

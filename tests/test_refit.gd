@@ -42,6 +42,17 @@ static func _slot(s: Sim, id: String) -> Dictionary:
 	return s.sides[0].refit.slots[id]
 
 
+func test_next_mark() -> void:
+	var s := _wreck()
+	var r := s.sides[0].refit
+	t.same(UiPlace.next_mark(r, "mast"), "", "no upgrade yet: no advice")
+	_put(s, "star_room", "workshop", "shell_shop")
+	t.same(UiPlace.next_mark(r, "mast"), "gun_radar", "one for a gun ship")
+	t.same(UiPlace.next_mark(r, "stores"), "", "stores have none for a gun ship")
+	_put(s, "bow_mount", "mast", "search_radar")
+	t.same([UiPlace.next_mark(r, "big_engine"), UiPlace.next_mark(r, "stores")], ["race_engine", "flight_store"], "one of each: both go on")
+
+
 func test_refit_start() -> void:
 	var s := Sim.new("normal", 7)
 	var r := s.sides[0].refit

@@ -131,6 +131,19 @@ static func count(them: Dictionary) -> Dictionary:
 	return out
 
 
+## The upgrade of this thing that goes on with the role that the ship has the most upgrades of. "" = none, or the ship has all it needs.
+static func next_mark(r: ShipRefit, item: String) -> String:
+	var them := plan(r)
+	var n := count(them)
+	var most: int = n.values().max()
+	if most == 0 or most >= RefitRules.ROLE_AT or them.size() >= RefitRules.MARKS_MAX:
+		return ""
+	for b: String in branches(item):
+		if n[RefitRules.MARKS[b].role] == most:
+			return b
+	return ""
+
+
 ## Units of power, tonnes, Fuel and people of a thing with its upgrade
 static func numbers_of(item: String, mark := "") -> Dictionary:
 	return {"power": int(RefitRules._num("power", item, mark)), "weight": RefitRules._num("weight", item, mark), "fuel": RefitRules._num("fuel", item, mark), "crew": RefitRules.people(item, mark)}
@@ -234,12 +247,12 @@ func _list(do: String, items: Array) -> void:
 		_choice(do, item)
 
 
-## What the player can build now, then what is too dear, then what needs an island.
+## What the player can build now, then what is too dear, then what needs an island. In each part first what fits the role of the ship.
 func _sort(items: Array) -> Array:
 	var out := []
-	for part in 3:
+	for part in 6:
 		for item: String in RefitRules.ITEMS:
-			if item in items and part == _rank(item):
+			if item in items and part == _rank(item) * 2 + int(next_mark(ui.refit(), item) == ""):
 				out.append(item)
 	return out
 
@@ -891,9 +904,15 @@ class Choice:
 			flow.add_child(K.row(5, [K.icon(q[0], 15, q[2]), K.label(q[1], 16, q[2], "medium")]))
 		if not ways.is_empty(): # so that the player can plan
 			var h := K.row(5)
-			for b: String in ways:
+			var next := UiPlace.next_mark(ui.refit(), item)
+			for b: String in ways if next == "" else [next]:
 				h.add_child(Lamp.make(RefitRules.MARKS[b].role, "on", 15))
-			h.add_child(K.label("Later: %s upgrade" % " or ".join(ways.map(func(b: String) -> String: return UiPlace.short_role(RefitRules.MARKS[b].role))), 16, T.TEXT))
+			if next != "":
+				var role: String = RefitRules.MARKS[next].role
+				var have: int = UiPlace.count(UiPlace.plan(ui.refit()))[role]
+				h.add_child(K.label("Fits: its upgrade makes %s %d of %d" % [RefitRules.ROLES[role].name, have + 1, RefitRules.ROLE_AT], 16, ROLE_COLOR[role], "medium"))
+			else:
+				h.add_child(K.label("Later: %s upgrade" % " or ".join(ways.map(func(b: String) -> String: return UiPlace.short_role(RefitRules.MARKS[b].role))), 16, T.TEXT))
 			flow.add_child(h)
 
 	## What the player gets when the place is cleared
