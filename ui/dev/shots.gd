@@ -238,6 +238,17 @@ func _ship() -> void:
 	ui.opening.show_card()
 	await shot("ship_opening")
 	ui.opening.close()
+	ui.toasts.reset()
+	ui.toast("Tank lost.", "danger", Vector2(500, 700))
+	ui.event({"type": "say", "text": Rival.LINES.fight.patient, "at": null, "kind": Rival.SPEAKS})
+	ui.event({"type": "say", "text": "She looks at Anvil: \"All units meet there. No hurry.\" Send units there, or build a gun tower.", "at": {"x": 1200.0, "z": 700.0}, "kind": Rival.RADIO})
+	await shot("ship_rival")
+	ui.mode = "map"
+	ui.toasts.page.toggle()
+	await shot("ship_rival_page")
+	ui.toasts.page.close()
+	ui.toasts.reset()
+	ui.mode = "bridge"
 	ui.build.open("port_room")
 	await shot("ship_e_rests")
 	r.slots.fore_star.state = "empty"
@@ -320,6 +331,10 @@ func _ship() -> void:
 	ui.mode = "map"
 	above(s.carrier(0).x, s.carrier(0).z, 500)
 	await shot("ship_map")
+	s.over = {"win": true, "t": 1500.0}
+	ui.mode = "end"
+	await shot("ship_end")
+	ui.mode = "map"
 	ui.setup(sim)
 
 

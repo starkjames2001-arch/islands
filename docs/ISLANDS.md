@@ -13,7 +13,7 @@ Each island has its own coast, landscape, special rule and events. Position, siz
 
 ## Traits
 Cinder erupts. Saltmarsh: slow water. Foundry: factory 50% faster. Harrow: rockfalls. Tern: buildings see 60% further. Maren: repair 3 times as fast.
-Anvil: gun towers reach 15% further. Skerry: others see things there from 60% of the distance. Lantern: the owner sees ships within 330 m.
+Anvil: gun towers reach 15% further. Skerry: others see things there from 60% of the distance. Lantern: the owner sees ships within 330 m, and the radio of the player hears the plans of the enemy (`sim/rival.gd`).
 Black Tor: planes take 40% less damage. Redoubt: buildings 30% stronger. Kettle: ships do 25% less damage to buildings.
 
 ## Nature

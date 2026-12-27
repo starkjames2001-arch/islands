@@ -92,6 +92,7 @@ const D := {
 	"shield": "<path d='M3 3h18v9c0 5-4 8-9 10.500C7 20 3 17 3 12z'/>",
 	"star": "<path d='M12 1.500l3.200 6.900 7.300 1-5.300 5.200 1.300 7.400L12 18.400 5.500 22l1.300-7.400L1.500 9.400l7.300-1z'/>",
 	# system
+	"radio": "<path fill-rule='evenodd' d='M2 9h20v12H2z M4.500 11.500v7h7v-7z M14 12v2h5.500v-2z M14 16v2h5.500v-2z'/><path "+S+" d='M6 9L18 2'/>",
 	"messages": "<path fill-rule='evenodd' d='M2 3h20v14H11l-5 5v-5H2z M5 6.500v2h14v-2z M5 11v2h9v-2z'/>",
 	"clock": "<path "+S+" d='M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 7v5.500l4 2.500'/>",
 	"sound": "<path d='M2 8h5l6-5v18l-6-5H2z'/><path "+S+" d='M16 8a5.500 5.500 0 0 1 0 8 M18.500 4.500a10 10 0 0 1 0 15'/>",

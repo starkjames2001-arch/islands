@@ -41,7 +41,12 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 16. Messages (`ui/toasts.gd`) are never in the way. They have only the free part of the screen (`area()`), at each text size: no panel, button or station strip under them.
     A click goes through them, only "Show" takes it. A red one is not pushed out by a green or blue one: it waits until there is room. A new yellow one, often the answer to a click, comes first for 4 s.
     Equal news within 10 s joins ("3 tanks lost"). "The enemy took X" is larger and stays 14 s. When the station changes, its limit counts at once (Crew, Ship 1; Power 2; others 3).
+<<<<<<< HEAD
 17. The state of a thing is always its health in %, not its damage. Broken is "Broken".
+=======
+    The enemy commander has a violet message with a radio and a name line ("Enemy radio", "Commander Korr"). It is never red, has no alarm, takes only a free place, and waits for one like a red message.
+16. The state of a thing is always its health in %, not its damage. Broken is "Broken".
+>>>>>>> wip/rival
 
 ## Stations
 | Key | Station | Mouse | What the player does |
@@ -74,7 +79,7 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 - Messages on Crew and Ship are low and wide, so that they cover no button. On Ship the reason of the goal goes away for as long as there is a message.
 
 ## The start and the goals
-- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim with the clock of the shield (`Rules.LAST_BATTLE`), the first job. The time stands still until a click or Enter.
+- **Opening card** (`ui/opening.gd`): only in a new war. Who you are, the aim with the clock of the shield (`Rules.LAST_BATTLE`), the first job, and the enemy commander with her character. The time stands still until a click or Enter.
 - **Goals** (`ui/goals.gd`): each step has `text` and `why`. A step can have other words for a station (`"ship": ...`), at the place (`near`) and in its panel (`panel`),
   so the goal never names a key that does something else there. A step with `wait` stands aside while it makes no sense (the engineers still work, no wreck is known),
   comes back later, and goes away after 3 minutes. A step with `most` goes away after so many seconds: the gun tower on Foundry, one more ship part, driving a tank.
@@ -85,6 +90,10 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
   No tanks: build some. An enemy who stops the building: who it is, and what to send. In the last 5 minutes of the shield the line counts down. Code: `UiGoals._tell()`.
 - **People in the water** (`ui/swimmers.gd`, docs/RESCUE.md): the first time in a war the goal line says how to send a boat. It stands aside when the case is over.
 - **Save:** `Sim.notes` keeps the step and `used`. A war without it finds the step from the islands that were taken.
+- **The enemy commander** (`sim/rival.gd`): Korr is proud, patient or reckless (the seed decides). Only her words change, never a rule: no line may promise what the rules do not do.
+  At most one message each 45 s. The radio reads her orders only when they are still true and matter to the player: an island of his, or one that his units go to. "She looks at", until she attacks.
+  Without a radar mast or the island Lantern the name of the island is missing. The rule stands in the first such message, on the page Last messages and on Lantern.
+  She speaks one time each: the first gunboat, the first island in both directions, a hunt that failed, the middle of the shield clock, no shield, her flight. Her last words are on the end screen.
 - **End screen:** who sank the ship, how the islands stood, one piece of advice, up to 7 moments of the war and the names of the dead. Data: `sim/war_log.gd`.
 - **Station strip:** a red number on Ship, Power and Crew = things that are wrong there, with the words in the tooltip (`Ui.problems()`).
   A small orange bar on Ship = the engineers have no job, and there is something that they can do (`Ui.idle_engineers()`).

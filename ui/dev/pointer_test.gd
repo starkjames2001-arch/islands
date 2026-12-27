@@ -249,6 +249,17 @@ func _messages() -> void:
 	ui.event({"type": "capture", "side": 1, "old": 0, "island": "cinder"})
 	ui.toast("Red one.", "danger")
 	check("the loss of an island is larger", ui.toasts.list[0].note.big and ui.toasts.list[0].l.get_theme_font_size("font_size") > ui.toasts.list[1].l.get_theme_font_size("font_size"))
+	# the enemy commander
+	ui.toasts.reset()
+	ui.toast("Red one.", "danger")
+	for i in 3: ui.event({"type": "say", "who": "Radio", "text": "She attacks Anvil now: \"Go in %d.\" Your people there need help." % i, "at": {"x": 500.0, "z": 700.0}, "kind": Rival.RADIO})
+	check("her messages do not push out a red one %s" % [on.call()], "Red one." in on.call() and on.call().size() == 3)
+	check("they have a name and an own colour", ui.toasts.list[-1].name.is_visible_in_tree() and ui.toasts.list[-1].name.text == "Enemy radio" and UiToasts.COLOR[Rival.RADIO] not in [UiTheme.DANGER, UiTheme.TEAL, UiTheme.GOOD])
+	ui.mode = "crew"
+	check("the red one stays alone in a station with one line %s" % [on.call()], on.call() == ["Red one."])
+	for i in 48: ui.toasts.sync(0.2)
+	check("then she comes, with her name %s" % [on.call()], on.call().size() == 1 and (ui.toasts.list[0].name.visible or ui.toasts.list[0].l.text.begins_with("Enemy radio: ")))
+	ui.mode = "map"
 	# the page
 	for i in 25: ui.toast("Old %d." % i)
 	await click(centre(ui.top.messages))
@@ -304,6 +315,11 @@ func _messages() -> void:
 				var name := "%s %s text %d" % [m, size_, text]
 				var hit := covers()
 				check("messages cover nothing: %s %s" % [name, hit], hit.is_empty() and on.call().size() > 0)
+				ui.toasts.reset()
+				ui.event({"type": "say", "text": "She also wants Saltmarsh: \"All units meet there. No hurry.\" Take it before she comes.", "at": {"x": foe.x, "z": foe.z}, "kind": Rival.RADIO})
+				await tick()
+				hit = covers()
+				check("nor does the enemy radio: %s %s" % [name, hit], hit.is_empty() and on.call().size() == 1)
 			ui.mode = "map"
 			ui.toasts.reset()
 			for i in 3: ui.toast("The enemy sank the supply boat of Cinder with %d Fuel. A new one is ready in 40 s." % i, "danger", foe)

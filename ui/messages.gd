@@ -11,6 +11,7 @@ var ui: Ui
 var panel: PanelContainer
 var box: VBoxContainer
 var scroll: ScrollContainer
+var ears: Label ## what the radio hears of the enemy
 
 
 func _ready() -> void:
@@ -23,7 +24,8 @@ func _ready() -> void:
 	var x := K.button("", "close", "FlatButton", close)
 	x.icon = UiIcons.tex("close", 14)
 	x.tooltip_text = "Close (Esc)"
-	panel.add_child(K.col(6, [K.row(8, [K.grow(K.label("Last messages", 22, T.TEXT, "title")), x]), scroll]))
+	ears = K.label("", 16, T.MUTED)
+	panel.add_child(K.col(6, [K.row(8, [K.grow(K.label("Last messages", 22, T.TEXT, "title")), x]), K.row(8, [K.icon("radio", 18, UiToasts.VOICE), ears]), scroll]))
 	panel.hide()
 
 
@@ -67,6 +69,7 @@ func refresh() -> void:
 	if not panel.visible:
 		return
 	K.clear(box)
+	ears.text = "\n".join(UiDraw.lines(Rival.signal_words(ui.sim) if ui.sim is Sim else Rival.HEARS, T.u(WIDE) - 36.0 - T.u(18) - 8.0, 16))
 	var all: Array[Dictionary] = ui.toasts.log
 	if all.is_empty():
 		box.add_child(K.label("No messages yet.", 16, T.MUTED))
@@ -86,7 +89,7 @@ func _row(q: Dictionary) -> Control:
 		show.tooltip_text = "Show the place on the map"
 		show.add_theme_color_override("font_color", T.TEAL)
 		room -= show.get_combined_minimum_size().x
-	h.add_child(K.grow(K.label("\n".join(UiDraw.lines(q.text, room, 16, "medium" if q.big else "text", 9)), 16, T.TEXT, "medium" if q.big else "text")))
+	h.add_child(K.grow(K.label("\n".join(UiDraw.lines(UiToasts.words(q), room, 16, "medium" if q.big else "text", 9)), 16, T.TEXT, "medium" if q.big else "text")))
 	if show:
 		h.add_child(show)
 	return h
@@ -94,5 +97,5 @@ func _row(q: Dictionary) -> Control:
 
 func _fit() -> void:
 	var low := maxf(ui.strip.height(), ui.tray.height() if ui.mode == "map" else 0.0)
-	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y, maxf(120.0, ui.root.size.y - panel.position.y - low - T.EDGE - T.u(T.BTN) - 50.0))
+	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y, maxf(120.0, ui.root.size.y - panel.position.y - low - T.EDGE - T.u(T.BTN) - 56.0 - ears.get_combined_minimum_size().y))
 	panel.reset_size()

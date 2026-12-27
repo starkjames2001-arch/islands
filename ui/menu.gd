@@ -206,6 +206,8 @@ func _end() -> void:
 		var words := WarLog.defeat(real)
 		col.add_child(K.label(words[0], 20, T.TEXT))
 		col.add_child(K.label("Next time: " + Keys.fill(words[1][0].to_lower() + words[1].substr(1)), 18, Color("e8c25a")))
+	if real:
+		col.add_child(K.row(10, [K.icon("radio", 22, UiToasts.VOICE), K.label("%s: \"%s\"" % [Rival.TITLE, Rival.end_words(real)], 20, UiToasts.VOICE, "medium")]))
 	col.add_child(K.gap(10))
 	var left := K.col(6)
 	left.size_flags_vertical = SIZE_SHRINK_BEGIN

@@ -38,6 +38,7 @@ var harm := {} ## who hurt the ship of the player in the last attack: type -> da
 var harm_t := -999.0 ## time of the last hit on it
 var clock_said := INF ## the last message about the end of the shield: seconds before it
 var raid := 0 ## id of the gunboat that opens a war with a player
+var rival := {} ## what the enemy commander said to the player, and what waits. See Rival
 var notes := {} ## for the UI: the step of the goals. The rules do not read it
 
 var leaders: Array[Leader] = [] ## one for each side that a computer commands
@@ -122,6 +123,7 @@ func emit(type: String, data := {}) -> void:
 ## A text for the player. at: null, or a thing with x and z.
 func say(side: int, who: String, text: String, at = null, kind := "info") -> void:
 	if side != 0:
+		Rival.hear(self, text, at)
 		return
 	var place = null
 	if at is Vector2:
