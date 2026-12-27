@@ -32,6 +32,7 @@ var focus := -1 ## the choice of the keys, or -1
 var rows: Array[Choice] = []
 var sure := false ## the next click on Remove does it
 var have: Choice ## the upgrade that stands here already. It is not one of the rows
+var apart := false ## the two upgrades miss different things: each card says its own
 var listing := false ## the panel shows what can replace the thing
 var _sorted: Array = [] ## the items of the list, in the order of the cards
 var _key := "-"
@@ -351,8 +352,10 @@ func _upgrades(one: Dictionary, ways: Array) -> void:
 		var short := K.wrap("", 16, AMBER, "medium") # both cost the same, so it is said one time
 		add_child(short)
 		_live.append(func() -> void:
-			K.put(short, ". ".join(RefitRules.blocks(ui.sim, slot, "mark", ways[0] if ways[0] != now else ways[1])))
-			short.visible = short.text != "")
+			var no := ways.filter(func(b: String) -> bool: return b != now).map(func(b: String) -> String: return ". ".join(RefitRules.blocks(ui.sim, slot, "mark", b)))
+			apart = no[0] != no[-1]
+			K.put(short, no[0])
+			short.visible = short.text != "" and not apart)
 	for b: String in ways:
 		var d: Dictionary = RefitRules.MARKS[b]
 		var c := Choice.new()
@@ -845,7 +848,7 @@ class Choice:
 			K.tint(icon, T.TEXT if free else T.FAINT)
 		else:
 			K.put(makes, _role_words())
-		why.visible = not free and mark == "" # for an upgrade it is over the cards
+		why.visible = not free and (mark == "" or own.apart and not small) # for an upgrade it is over the cards
 		K.put(why, "\n".join(no)) # the reason is one more line: what the thing does stays there
 		if do == "clear" and one.state == "ok":
 			K.put(name_l, ("Click again" if small else "Click again to remove it") if danger else "Remove")
