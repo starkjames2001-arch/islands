@@ -14,7 +14,7 @@ const JOB := {"engineer": "engineer", "gunner": "gunner", "deck": "deck hand", "
 const GO := {"engine": "Open Power", "crew": "Hire people"} ## a station that helps: the words of the button
 const WORSE := T.DANGER
 const FIXED := ["engine", "gun", "hull"] ## in these places Replace takes the place of Remove
-const HALF := 2 ## upgrades of one colour for half a role
+const HALF := RefitRules.ROLE_HALF ## upgrades of one colour for half a role
 const QUIET := ["first", "cancel", "list", "back"] ## choices that change nothing in the totals
 ## Which numbers of changes() say the same as the sentences good and bad of an upgrade: then the card has only the numbers.
 const SAYS := {

@@ -107,7 +107,7 @@ func show_refit(r: ShipRefit) -> void:
 		"build": text = item
 	if job:
 		c = "work"
-		text = "%s  %d%%" % [{"build": item, "repair": "Repair: " + item, "clear": "Clear it", "open": "Open the door"}.get(job.do, item), int(job.done * 100.0)]
+		text = "%s  %d%%" % [{"build": item, "swap": RefitRules.ITEMS.get(job.item, {}).get("name", ""), "repair": "Repair: " + item, "clear": "Clear it", "open": "Open the door"}.get(job.do, item), int(job.done * 100.0)]
 	if text + c == _shown:
 		return
 	_shown = text + c

@@ -661,7 +661,7 @@ static func refresh(s: Sim) -> void:
 		crew.tired = _tired(crew, parts)
 		c.hands = CrewRules.hands(s, crew.posts, crew.tired)
 	if r.role != now or r.part != part:
-		s.emit("role", {"role": now, "part": part, "text": _role_words(r, now, part)})
+		s.emit("role", {"role": now, "part": part, "less": part < r.part, "text": _role_words(r, now, part)})
 		r.role = now
 		r.part = part
 

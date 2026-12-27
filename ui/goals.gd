@@ -65,7 +65,7 @@ func _init() -> void:
 			"done": func(u: Ui) -> bool: return u.refit() == null or u.refit().found > 0 or _own(u, "foundry"),
 			"wait": func(u: Ui) -> bool: return u.wrecks().is_empty()},
 		{"id": "mark", "text": "Choose what your ship is for: upgrade one thing (press {to_ship})", "bridge": "Choose what your ship is for: go to the %s, or press {to_ship}", "near": "Press {use} and choose one upgrade", "panel": "Choose one of the two upgrades", "ship": "Click %s and choose one upgrade",
-			"why": "%d upgrades of one colour give your ship a strong ability" % RefitRules.ROLE_AT,
+			"why": "%d upgrades of one colour give your ship half of a strong ability, %d all of it" % [RefitRules.ROLE_HALF, RefitRules.ROLE_AT],
 			"again": "ship", # after its time it still stands in this station
 			"done": func(u: Ui) -> bool: return u.refit() == null or RefitRules.marks(u.sim) > 0,
 			"wait": func(u: Ui) -> bool: return _built(u) < 3 or best_mark(u) == ""},

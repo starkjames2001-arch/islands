@@ -731,7 +731,7 @@ func event(e: Dictionary) -> void:
 		"refit":
 			toast(_refit_words(e), "good", null)
 		"role":
-			toast(e.text, "good" if e.get("role", "") != "" else "warn")
+			toast(e.text, "warn" if e.get("less", e.get("role", "") == "") else "good")
 		"learned":
 			toast(e.text, "good")
 		"refit_lost":
