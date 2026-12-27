@@ -91,7 +91,8 @@ a mouse that had to be captured again and again, hard cuts between stations. Thi
 - **The next island** (`ui/next.gd`, `UiNext`): "Take Tern next: no guns (key 2). You have 4 of 6 islands". It is the weakest near one, from what the player knows, and it stays at least 60 s.
   An island that was ours comes a little earlier: "Take Foundry back: 5 guns. Bomb it first". An island without a scout: "Scout Harrow next".
 - **What holds an island** (`ui/advice.gd`, `UiAdvice`): after Foundry, or when Foundry takes more than 2 minutes, the goal line asks for 3 gun towers on each island, 10 tanks when there is enough Steel and Manpower,
-  a house when Manpower is under 12, an upgrade, and enough tanks before an attack. Each one stays 100 s at most, then it is away for 200 s. The reason always says how much the player has.
+  a house when Manpower is under 12, an upgrade, and enough tanks before an attack.
+  With one upgrade on the ship it names the next one of the same role, or a thing to build that can get it. Each one stays 100 s at most, then it is away for 200 s. The reason always says how much the player has.
   Measured with a scripted player who does only what the goals say: before, he had 341 Steel and no island at the end. On easy he now keeps 2 or 3 islands for 30 minutes.
 - **Time after a capture** (`Leader._must_turn`, `_in_the_way`, `grace` in `Rules.LEVELS`): the enemy does not attack an island that the player took just now, and no enemy group drives over it on its way to another one.
 - **Goals that come back** (`UiNext.step`), never in a fight for an island and up to 15 s after it: Fuel below 5 without a Fuel island that works (names the island, then 3 minutes rest),

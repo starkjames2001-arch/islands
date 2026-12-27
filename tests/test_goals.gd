@@ -789,6 +789,17 @@ func test_goals_lead_to_a_role() -> void:
 	s.sides[0].steel = 40.0
 	u.goals.update(u)
 	t.check(u.goals.id != "mark", "the second one costs more")
+	r.slots.aft_port.item = "bunks"
+	r.slots.fore_port.state = "empty"
+	r.slots.fore_port.item = ""
+	s.sides[0].steel = 100.0
+	s.sides[0].fuel = 5.0 # too little for more tanks
+	u.mode = "ship"
+	_goal(u, "fit", "nothing on the ship fits: build a thing that does")
+	t.check("Fuel tanks" in u.goals.text and "%" not in u.goals.text, u.goals.text)
+	t.check("Yard ship" in u.goals.why and "Ship tanks" in u.goals.why and u.goals.why.length() <= 80, u.goals.why)
+	t.same(RefitRules.can(s, u.goals.slot, "build", "tanks"), "", "it is possible at this place")
+	r.slots.aft_port.item = "stores"
 	for at: String in ["aft_port", "roof_mount"]:
 		r.slots[at].mark = "assembly" if at == "aft_port" else "gun_radar"
 	t.same(u.goals.best_mark(u), "", "all things have an upgrade")

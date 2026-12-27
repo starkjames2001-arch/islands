@@ -28,7 +28,10 @@ static func look(g: UiGoals, s: Dictionary, u: Ui) -> Dictionary:
 			return one
 	if s.id == "next" or stuck:
 		return s
-	if _upgrades(g, u) and _fresh(g, "mark", u.sim.t):
+	var fit := _fit(u)
+	if not fit.is_empty() and _fresh(g, "fit", u.sim.t):
+		return fit
+	if fit.is_empty() and _upgrades(g, u) and _fresh(g, "mark", u.sim.t):
 		return _mark(g, u)
 	if s.id == "farm":
 		var isle: Island = u.sim.island(s.isle)
@@ -122,6 +125,25 @@ static func _mark(g: UiGoals, u: Ui) -> Dictionary:
 					"near": "Press {use} and choose %s" % name, "panel": "Choose %s" % name,
 					"why": "%s: you have %d of %d upgrades. With %d you get half of its ability" % [RefitRules.ROLES[kind].name, count[kind], RefitRules.ROLE_AT, RefitRules.ROLE_HALF] if count[kind] < RefitRules.ROLE_HALF else "%s: you have %d of %d upgrades" % [RefitRules.ROLES[kind].name, count[kind], RefitRules.ROLE_AT]}
 	return s
+
+
+## Nothing on the ship goes on with the role that began: a thing to build in a free place, whose upgrade does. {}: not needed, or not possible now.
+static func _fit(u: Ui) -> Dictionary:
+	var r: ShipRefit = u.refit()
+	if not r.queue.is_empty() or u.me().steel < RICH or r.slots.values().any(func(one: Dictionary) -> bool: return one.state == "ok" and one.get("mark", "") == "" and UiPlace.next_mark(r, one.item) != ""):
+		return {}
+	for item: String in RefitRules.ITEMS:
+		var mark := UiPlace.next_mark(r, item)
+		if mark == "":
+			continue
+		for at: String in r.slots:
+			if r.slots[at].state != "empty" or RefitRules.can(u.sim, at, "build", item) != "":
+				continue
+			var name: String = RefitRules.ITEMS[item].name
+			return {"id": "fit", "slot": at, "do": "ship", "text": "Build %s on your ship: press {to_ship}" % name, "ship": "Click %s and build: %s" % [RefitRules.SLOTS[at].name, name],
+				"near": "Press {use} and build: %s" % name, "panel": "Build: %s" % name,
+				"why": "%s: its upgrade %s is the next one for this role" % [RefitRules.ROLES[RefitRules.MARKS[mark].role].name, RefitRules.MARKS[mark].name]}
+	return {}
 
 
 static func _tanks(u: Ui, at: Island, n: int, need: int) -> Dictionary:
